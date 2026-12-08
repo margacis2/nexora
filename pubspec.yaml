@@ -32,6 +32,11 @@ dependencies:
   url_launcher: ^6.3.3
   image: ^4.13.1
   table_calendar: ^3.3.0
+  just_audio: ^0.10.6
+  video_player: ^2.14.1
+  xml: ^7.2.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:

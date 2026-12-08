@@ -26,8 +26,11 @@ class MainActivity : FlutterActivity() {
         private const val GCM_TAG_BITS = 128
     }
 
+    private val pdfToolboxPlugin = PdfToolboxPlugin()
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        pdfToolboxPlugin.register(flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)
             .setMethodCallHandler { call, result ->

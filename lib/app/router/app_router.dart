@@ -2,10 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/documents/pdf_tools_screen.dart';
 import '../../features/explore/explore_screen.dart';
+import '../../features/file_manager/file_manager_screen.dart';
+import '../../features/finance/expenses_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/miniapp_runtime/miniapp_runtime_screen.dart';
 import '../../features/miniapp_store/miniapp_store_screen.dart';
+import '../../features/productivity/browser_screen.dart';
+import '../../features/productivity/calculator_screen.dart';
+import '../../features/productivity/calendar_screen.dart';
+import '../../features/productivity/converter_screen.dart';
+import '../../features/productivity/image_editor_screen.dart';
+import '../../features/productivity/notes_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
@@ -76,59 +85,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/converter',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Universal Converter',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const ConverterScreen(),
       ),
       GoRoute(
         path: '/tools/pdf',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'PDF Tools',
-          milestone: 'Milestone 4',
+        builder: (context, state) => PdfToolsScreen(
+          initialFilePath: state.uri.queryParameters['path'],
         ),
       ),
       GoRoute(
         path: '/tools/image-editor',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Basic Image Editor',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const ImageEditorScreen(),
       ),
       GoRoute(
         path: '/tools/notes',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Notes',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const NotesScreen(),
       ),
       GoRoute(
         path: '/tools/calendar',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Calendar',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const CalendarScreen(),
       ),
       GoRoute(
         path: '/tools/browser',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Browser',
-          milestone: 'Milestone 4',
+        builder: (context, state) => BrowserScreen(
+          initialUrl: state.uri.queryParameters['url'],
         ),
       ),
       GoRoute(
         path: '/tools/expenses',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Expense Tracker',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const ExpensesScreen(),
       ),
       GoRoute(
         path: '/tools/calculator',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Calculator',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const CalculatorScreen(),
       ),
       GoRoute(
         path: '/media',
@@ -146,10 +135,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/files',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'File Manager',
-          milestone: 'Milestone 4',
-        ),
+        builder: (context, state) => const FileManagerScreen(),
       ),
       GoRoute(
         path: '/communication',

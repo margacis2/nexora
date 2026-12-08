@@ -1,0 +1,14 @@
+{
+  "id": "com.nexora.example.scratchpad",
+  "name": "Quick Scratchpad",
+  "version": "1.0.0",
+  "developer": "NEXORA Ecosystem",
+  "description": "Offline scratchpad supporting local storage, clipboard paste/copy, file import, and system sharing.",
+  "type": "native",
+  "entry": "index.html",
+  "minimumHostVersion": "0.1.0",
+  "permissions": ["storage", "clipboard.read", "clipboard.write", "share", "files.read"],
+  "network": false,
+  "offline": true,
+  "license": "MIT"
+}

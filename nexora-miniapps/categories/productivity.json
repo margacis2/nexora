@@ -1,0 +1,31 @@
+{
+  "category": "productivity",
+  "apps": [
+    {
+      "id": "com.nexora.example.focus",
+      "slug": "focus-timer",
+      "name": "Focus Timer",
+      "developer": "NEXORA Ecosystem",
+      "description": "Offline Pomodoro focus and break timer with local session history.",
+      "category": "productivity",
+      "type": "native",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/focus-timer/focus-timer.nexora",
+      "bundledAsset": "assets/miniapps/focus-timer.nexora",
+      "sha256": "0e1105fe06d6db1318378be791f43565e826682cd2110d47d71ebb8e2ca2f655",
+      "packageSizeBytes": 3567,
+      "permissions": [
+        "storage",
+        "notifications"
+      ],
+      "network": false,
+      "offline": true,
+      "license": "MIT",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/focus-timer",
+      "screenshots": [],
+      "featured": true,
+      "addedAt": "2026-12-09T00:00:00Z"
+    }
+  ]
+}

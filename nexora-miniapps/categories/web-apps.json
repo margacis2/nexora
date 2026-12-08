@@ -1,0 +1,55 @@
+{
+  "category": "web-apps",
+  "apps": [
+    {
+      "id": "com.nexora.web.whatsapp",
+      "slug": "whatsapp-bridge",
+      "name": "WhatsApp Web / App Bridge",
+      "developer": "NEXORA Integrations",
+      "description": "Compatibility-tested WhatsApp integration. WhatsApp Web blocks standard mobile WebViews; opens official WhatsApp app or desktop-UA browser fallback.",
+      "category": "web-apps",
+      "type": "external",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://web.whatsapp.com/",
+      "externalPackage": "com.whatsapp",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "packageSizeBytes": 0,
+      "permissions": [
+        "navigation"
+      ],
+      "network": true,
+      "offline": false,
+      "license": "Proprietary External Service",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-09T00:00:00Z"
+    },
+    {
+      "id": "com.nexora.web.instagram",
+      "slug": "instagram-bridge",
+      "name": "Instagram Web / App Bridge",
+      "developer": "NEXORA Integrations",
+      "description": "Compatibility-tested Instagram integration. Uses external Custom Tabs / official app when embedded auth restrictions apply.",
+      "category": "web-apps",
+      "type": "external",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://www.instagram.com/",
+      "externalPackage": "com.instagram.android",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "packageSizeBytes": 0,
+      "permissions": [
+        "navigation"
+      ],
+      "network": true,
+      "offline": false,
+      "license": "Proprietary External Service",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-09T00:00:00Z"
+    }
+  ]
+}

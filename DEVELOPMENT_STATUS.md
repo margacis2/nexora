@@ -11,20 +11,18 @@ Updated: 2026-12-09
 
 ## Milestone Progress
 - [x] **Milestone 1 — Core Foundation**
-  - Project scaffolded with `com.nexora.app`, `minSdk = 26`, custom Material 3 Light/Dark theme, adaptive `NavigationBar` / `NavigationRail`, and `GoRouter` navigation across Home, Explore, Search, Settings, and Notification Center.
-  - Persistent Drift SQLite schema (`21` tables with indexes and versioned `MigrationStrategy`) using `drift_sqflite` + system SQLite to avoid native `.so` APK bloat.
-  - Android Keystore AES-256-GCM platform channel (`MainActivity.kt`), `FlutterSecureStorage`, PBKDF2 + AES-256-GCM encrypted backup/restore, Ed25519 verification primitive, and redacted `NexoraLogger`.
-  - Customizable Home Dashboard (reorder, pin/unpin, hide/show persisted in SQLite), Universal Local-First Search, and Shared Notification Center (lock-screen private visibility by default).
-  - **Verification:** `flutter analyze` (0 issues), `flutter test` (10/10 passing including 320px + 1.3x text scale and 840px tablet layout checks).
-  - **Baseline Core APK Sizes:**
-    - `app-armeabi-v7a-release.apk`: `16.0 MB` (`16,790,438` bytes)
-    - `app-arm64-v8a-release.apk`: `18.2 MB` (`19,072,172` bytes)
-    - `app-x86_64-release.apk`: `19.4 MB` (`20,373,123` bytes)
-    - `app-release.apk` (universal 3-ABI): `52.5 MB` (`55,025,711` bytes)
-    - `app-debug.apk`: `165.0 MB` (`173,002,088` bytes)
-- [ ] **Milestone 2 — Mini-App Platform** (Next)
-- [ ] **Milestone 3 — Mini-App Store & GitHub Repository**
-- [ ] **Milestone 4 — Basic Built-in Applications**
+  - Core architecture, Drift SQLite DB (`21` tables + indexes), Material 3 Light/Dark themes, adaptive navigation shell, Android Keystore AES-256-GCM channel, encrypted backup/restore, Universal Search, Notification Center.
+  - **Baseline Core APK Sizes:** `16.0 MB` (`armeabi-v7a`), `18.2 MB` (`arm64-v8a`), `19.4 MB` (`x86_64`), `52.5 MB` (universal).
+- [x] **Milestone 2 — Mini-App Platform**
+  - `.nexora` ZIP package spec & strict `MiniAppManifest` validator (reverse-DNS ID, semver, minimumHostVersion, allowlisted permissions, license).
+  - `MiniAppInstallerService` with Zip Slip path-traversal protection, symlink rejection, ZIP bomb size/entry caps, SHA-256 integrity verification, Ed25519 signature verification, atomic install/update, version rollback, enable/disable, uninstall cleanup, and install logs.
+  - Origin-isolated `MiniAppLocalOriginServer` (`127.0.0.1:<ephemeralPort>`), strict CSP headers (`connect-src 'self'` for offline mini-apps), hardened `AndroidWebViewController` (`setAllowFileAccess(false)`, `setMixedContentMode(MixedContentMode.neverAllow)`), narrow permission-gated `MiniAppBridgeHandler`, and official `miniapp-sdk/` (JS + TS definitions + 3 working offline example mini-apps).
+- [x] **Milestone 3 — Mini-App Store & GitHub Repository**
+  - `MiniAppRegistryService` fetching raw `registry/apps.json` with fallback URL, rate-limit handling, SQLite cache, and offline bundled seed support.
+  - `MiniAppStoreScreen` with browse, search, category filters, details/permissions/SHA-256 sheet, local `.nexora` import, update, rollback, uninstall, and issue logging.
+  - Complete `nexora-miniapps/` repository template (`registry/`, `categories/`, `apps/`, `developer/`, `.github/workflows/validate.yml`, `.github/PULL_REQUEST_TEMPLATE.md`).
+  - **Verification:** `flutter analyze` (0 issues), `flutter test` (18/18 passing).
+- [ ] **Milestone 4 — Basic Built-in Applications** (In Progress)
 - [ ] **Milestone 5 — Media & Documents**
 - [ ] **Milestone 6 — External Integrations**
 - [ ] **Milestone 7 — Advanced Ecosystem**

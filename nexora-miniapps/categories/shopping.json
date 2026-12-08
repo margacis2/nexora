@@ -1,0 +1,29 @@
+{
+  "category": "shopping",
+  "apps": [
+    {
+      "id": "com.nexora.web.openstreet",
+      "slug": "openstreetmap-web",
+      "name": "OpenStreetMap Web",
+      "developer": "NEXORA Web Catalogue",
+      "description": "Interactive OpenStreetMap web portal.",
+      "category": "shopping",
+      "type": "external",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://www.openstreetmap.org/",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "packageSizeBytes": 0,
+      "permissions": [
+        "navigation"
+      ],
+      "network": true,
+      "offline": false,
+      "license": "ODbL-1.0",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-09T00:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "category": "utilities",
+  "apps": [
+    {
+      "id": "com.nexora.example.dicepass",
+      "slug": "password-dice",
+      "name": "DicePass Generator",
+      "developer": "NEXORA Ecosystem",
+      "description": "Offline cryptographic password and passphrase generator using Web Crypto CSPRNG.",
+      "category": "utilities",
+      "type": "native",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/password-dice/password-dice.nexora",
+      "bundledAsset": "assets/miniapps/password-dice.nexora",
+      "sha256": "35908d3f750ebb9c0664ca714e82bee90c8cfbad1c880123f58f06878e8af0bc",
+      "packageSizeBytes": 2241,
+      "permissions": [
+        "clipboard.write"
+      ],
+      "network": false,
+      "offline": true,
+      "license": "MIT",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/password-dice",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-09T00:00:00Z"
+    },
+    {
+      "id": "com.nexora.example.scratchpad",
+      "slug": "quick-scratchpad",
+      "name": "Quick Scratchpad",
+      "developer": "NEXORA Ecosystem",
+      "description": "Offline scratchpad supporting local storage, clipboard paste/copy, file import, and system sharing.",
+      "category": "utilities",
+      "type": "native",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/quick-scratchpad/quick-scratchpad.nexora",
+      "bundledAsset": "assets/miniapps/quick-scratchpad.nexora",
+      "sha256": "aa8ad049a001052ed316be876cdb6d7e6bb202e4c0cdcfc63aa060f88ab13f61",
+      "packageSizeBytes": 2299,
+      "permissions": [
+        "storage",
+        "clipboard.read",
+        "clipboard.write",
+        "share",
+        "files.read"
+      ],
+      "network": false,
+      "offline": true,
+      "license": "MIT",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/quick-scratchpad",
+      "screenshots": [],
+      "featured": true,
+      "addedAt": "2026-12-09T00:00:00Z"
+    }
+  ]
+}

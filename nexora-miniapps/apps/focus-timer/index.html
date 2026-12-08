@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Timer</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="/__nexora_sdk.js"></script>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <h1>Focus Timer</h1>
+      <span id="status-badge" class="badge">Offline</span>
+    </header>
+    <section class="timer-card">
+      <div id="mode-label" class="mode">Focus Session</div>
+      <div id="clock" class="clock">25:00</div>
+      <div class="controls">
+        <button id="toggle-btn" class="btn primary">Start</button>
+        <button id="reset-btn" class="btn">Reset</button>
+        <button id="mode-btn" class="btn">Switch to Break</button>
+      </div>
+    </section>
+    <section class="stats-card">
+      <div>Completed sessions: <strong id="sessions-count">0</strong></div>
+      <button id="clear-stats-btn" class="btn subtle">Reset Stats</button>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

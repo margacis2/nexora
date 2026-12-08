@@ -1,0 +1,15 @@
+{
+  "id": "com.nexora.example.focus",
+  "name": "Focus Timer",
+  "version": "1.0.0",
+  "developer": "NEXORA Ecosystem",
+  "description": "Offline Pomodoro focus and break timer with local session history.",
+  "type": "native",
+  "entry": "index.html",
+  "minimumHostVersion": "0.1.0",
+  "permissions": ["storage", "notifications"],
+  "network": false,
+  "offline": true,
+  "icon": "assets/icon.svg",
+  "license": "MIT"
+}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DicePass Generator</title>
+  <script src="/__nexora_sdk.js"></script>
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --text:#f8fafc; --border:#334155; --primary:#2563eb; }
+    body.light { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --border:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:16px; background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; }
+    .card { max-width:480px; margin:0 auto; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; display:grid; gap:14px; }
+    .out { padding:14px; border-radius:10px; border:1px solid var(--border); font-family:monospace; font-size:1.05rem; word-break:break-all; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; }
+    button { min-height:44px; padding:10px 16px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text); font-weight:600; cursor:pointer; }
+    button.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>DicePass Generator</h1>
+    <label>Length: <span id="len-val">20</span>
+      <input id="len" type="range" min="12" max="48" value="20" style="width:100%" />
+    </label>
+    <div id="output" class="out">Tap Generate</div>
+    <div class="row">
+      <button id="gen" class="primary">Generate</button>
+      <button id="copy">Copy</button>
+    </div>
+    <div id="msg"></div>
+  </main>
+  <script>
+    (function () {
+      var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-';
+      var out = document.getElementById('output');
+      var len = document.getElementById('len');
+      var lenVal = document.getElementById('len-val');
+      var msg = document.getElementById('msg');
+
+      function generate() {
+        var n = parseInt(len.value, 10);
+        lenVal.textContent = String(n);
+        var buf = new Uint32Array(n);
+        crypto.getRandomValues(buf);
+        var res = '';
+        for (var i = 0; i < n; i++) {
+          res += chars[buf[i] % chars.length];
+        }
+        out.textContent = res;
+        msg.textContent = '';
+      }
+
+      len.addEventListener('input', function () { lenVal.textContent = len.value; });
+      document.getElementById('gen').addEventListener('click', generate);
+      document.getElementById('copy').addEventListener('click', async function () {
+        if (!window.Nexora) return;
+        try {
+          await Nexora.clipboard.write(out.textContent);
+          msg.textContent = 'Copied via permission-gated bridge';
+        } catch (e) { msg.textContent = e.message; }
+      });
+
+      if (window.Nexora) {
+        Nexora.theme.get().then(function (t) {
+          if (t && t.brightness === 'light') document.body.classList.add('light');
+        }).catch(function () {});
+      }
+      generate();
+    })();
+  </script>
+</body>
+</html>

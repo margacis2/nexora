@@ -1,0 +1,29 @@
+{
+  "category": "education",
+  "apps": [
+    {
+      "id": "com.nexora.web.wikipedia",
+      "slug": "wikipedia-reader",
+      "name": "Wikipedia Mobile Reader",
+      "developer": "NEXORA Web Catalogue",
+      "description": "Lightweight encyclopedia web mini-app (requires connectivity; falls back cleanly to browser if offline).",
+      "category": "education",
+      "type": "external",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://en.m.wikipedia.org/",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "packageSizeBytes": 0,
+      "permissions": [
+        "navigation"
+      ],
+      "network": true,
+      "offline": false,
+      "license": "CC-BY-SA-4.0",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-09T00:00:00Z"
+    }
+  ]
+}

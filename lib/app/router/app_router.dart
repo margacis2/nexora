@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/explore/explore_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/miniapp_runtime/miniapp_runtime_screen.dart';
+import '../../features/miniapp_store/miniapp_store_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
@@ -64,16 +66,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/store',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Mini-App Store',
-          milestone: 'Milestone 2 & 3',
-        ),
+        builder: (context, state) => const MiniAppStoreScreen(),
       ),
       GoRoute(
         path: '/miniapp/:appId',
-        builder: (context, state) => _PendingMilestoneScreen(
-          title: 'Mini-App: ${state.pathParameters['appId'] ?? ''}',
-          milestone: 'Milestone 2',
+        builder: (context, state) => MiniAppRuntimeScreen(
+          appId: Uri.decodeComponent(state.pathParameters['appId'] ?? ''),
         ),
       ),
       GoRoute(

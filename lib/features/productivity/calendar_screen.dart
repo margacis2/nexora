@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide Column;
 import 'package:file_picker/file_picker.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy_material;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -308,23 +310,22 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
           body: SafeArea(
             child: ResponsivePageContainer(
-              child: Column(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 84),
                 children: [
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            hintText: 'Search events...',
-                            prefixIcon: Icon(Icons.search_rounded),
-                          ),
+                  LayoutBuilder(
+                    builder: (ctx, constraints) {
+                      final searchField = TextField(
+                        onChanged: (v) =>
+                            setState(() => _searchQuery = v.trim()),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'Search events...',
+                          prefixIcon: Icon(Icons.search_rounded),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      SegmentedButton<CalendarFormat>(
+                      );
+                      final fmtBtn = SegmentedButton<CalendarFormat>(
                         segments: const [
                           ButtonSegment(
                             value: CalendarFormat.month,
@@ -342,66 +343,79 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         selected: {_format},
                         onSelectionChanged: (s) =>
                             setState(() => _format = s.first),
-                      ),
-                    ],
+                      );
+                      if (constraints.maxWidth < 500) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            searchField,
+                            const SizedBox(height: 8),
+                            fmtBtn,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: searchField),
+                          const SizedBox(width: 8),
+                          fmtBtn,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 6),
-                  TableCalendar<CalendarEvent>(
-                    firstDay: DateTime.utc(2020, 1, 1),
-                    lastDay: DateTime.utc(2035, 12, 31),
-                    focusedDay: _focusedDay,
-                    calendarFormat: _format,
-                    selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-                    eventLoader: (day) =>
-                        allEvents.where((e) => _occursOnDay(e, day)).toList(),
-                    onDaySelected: (selected, focused) {
-                      setState(() {
-                        _selectedDay = selected;
-                        _focusedDay = focused;
-                      });
-                    },
-                    onFormatChanged: (fmt) => setState(() => _format = fmt),
+                  legacy_material.Material(
+                    type: legacy_material.MaterialType.transparency,
+                    child: TableCalendar<CalendarEvent>(
+                      firstDay: DateTime.utc(2020, 1, 1),
+                      lastDay: DateTime.utc(2035, 12, 31),
+                      focusedDay: _focusedDay,
+                      calendarFormat: _format,
+                      selectedDayPredicate: (day) =>
+                          isSameDay(_selectedDay, day),
+                      eventLoader: (day) =>
+                          allEvents.where((e) => _occursOnDay(e, day)).toList(),
+                      onDaySelected: (selected, focused) {
+                        setState(() {
+                          _selectedDay = selected;
+                          _focusedDay = focused;
+                        });
+                      },
+                      onFormatChanged: (fmt) => setState(() => _format = fmt),
+                    ),
                   ),
                   const Divider(),
-                  Expanded(
-                    child: dayEvents.isEmpty
-                        ? Center(
-                            child: NexoraEmptyState(
-                              icon: Icons.event_available_outlined,
-                              title: DateFormat('yMMMd').format(_selectedDay),
-                              message: 'No events scheduled for this day.',
+                  const SizedBox(height: 8),
+                  if (dayEvents.isEmpty)
+                    NexoraEmptyState(
+                      icon: Icons.event_available_outlined,
+                      title: DateFormat('yMMMd').format(_selectedDay),
+                      message: 'No events scheduled for this day.',
+                    )
+                  else
+                    for (final ev in dayEvents)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.event_note_outlined),
+                            title: Text(ev.title),
+                            subtitle: Text(
+                              '${DateFormat('HH:mm').format(ev.startTime.toLocal())}'
+                              '${ev.recurrenceRule != 'none' ? ' • ${ev.recurrenceRule}' : ''}'
+                              '${ev.description.isEmpty ? '' : ' • ${ev.description}'}',
                             ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.only(top: 8, bottom: 80),
-                            itemCount: dayEvents.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (context, idx) {
-                              final ev = dayEvents[idx];
-                              return Card(
-                                child: ListTile(
-                                  leading: const Icon(Icons.event_note_outlined),
-                                  title: Text(ev.title),
-                                  subtitle: Text(
-                                    '${DateFormat('HH:mm').format(ev.startTime.toLocal())}'
-                                    '${ev.recurrenceRule != 'none' ? ' • ${ev.recurrenceRule}' : ''}'
-                                    '${ev.description.isEmpty ? '' : ' • ${ev.description}'}',
-                                  ),
-                                  trailing: IconButton(
-                                    tooltip: 'Delete event',
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: () => (db
-                                            .delete(db.calendarEvents)
-                                          ..where((t) => t.id.equals(ev.id)))
-                                        .go(),
-                                  ),
-                                  onTap: () => _showEventEditor(existing: ev),
-                                ),
-                              );
-                            },
+                            trailing: IconButton(
+                              tooltip: 'Delete event',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => (db.delete(db.calendarEvents)
+                                    ..where((t) => t.id.equals(ev.id)))
+                                  .go(),
+                            ),
+                            onTap: () => _showEventEditor(existing: ev),
                           ),
-                  ),
+                        ),
+                      ),
                 ],
               ),
             ),

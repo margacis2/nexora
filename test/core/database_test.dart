@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Migrator;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora/core/database/app_database.dart';
 import 'package:nexora/core/modules/module_registry.dart';
@@ -84,5 +85,27 @@ void main() {
     expect(names, contains('idx_dashboard_order'));
     expect(names, contains('idx_activity_created'));
     expect(names, contains('idx_notifications_state'));
+  });
+
+  test('beforeOpen enables foreign_keys and onUpgrade preserves existing data',
+      () async {
+    await ModuleRegistry.ensureSeeded(db);
+    await db.setSetting('theme_mode', 'dark');
+
+    expect(db.schemaVersion, 1);
+
+    final userVersionRow =
+        await db.customSelect('PRAGMA user_version').getSingle();
+    expect(userVersionRow.read<int>('user_version'), 1);
+
+    final fkRow = await db.customSelect('PRAGMA foreign_keys').getSingle();
+    expect(fkRow.read<int>('foreign_keys'), 1);
+
+    // Exercise MigrationStrategy.onUpgrade and verify existing data stays intact.
+    await db.migration.onUpgrade(Migrator(db), 1, 2);
+
+    expect(await db.getSetting('theme_mode'), 'dark');
+    final modules = await db.getAllDashboardModules();
+    expect(modules.length, ModuleRegistry.builtInModules.length);
   });
 }

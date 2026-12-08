@@ -1,12 +1,17 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../features/ai_center/ai_center_screen.dart';
+import '../../features/communication/communication_screen.dart';
+import '../../features/documents/documents_center_screen.dart';
 import '../../features/documents/pdf_tools_screen.dart';
 import '../../features/explore/explore_screen.dart';
 import '../../features/file_manager/file_manager_screen.dart';
 import '../../features/finance/expenses_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/maps/maps_screen.dart';
+import '../../features/media_center/media_center_screen.dart';
 import '../../features/miniapp_runtime/miniapp_runtime_screen.dart';
 import '../../features/miniapp_store/miniapp_store_screen.dart';
 import '../../features/productivity/browser_screen.dart';
@@ -19,12 +24,11 @@ import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../shared/widgets/adaptive_shell.dart';
-import '../../shared/widgets/nexora_ui_components.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Application router with 4 primary adaptive destinations (Home, Explore,
-/// Search, Settings) and deep-linkable feature routes.
+/// Search, Settings) and deep-linkable module routes.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -121,17 +125,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/media',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Media Center',
-          milestone: 'Milestone 5',
-        ),
+        builder: (context, state) => const MediaCenterScreen(),
       ),
       GoRoute(
         path: '/documents',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Documents Center',
-          milestone: 'Milestone 5',
-        ),
+        builder: (context, state) => const DocumentsCenterScreen(),
       ),
       GoRoute(
         path: '/files',
@@ -139,54 +137,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/communication',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Communication Center',
-          milestone: 'Milestone 6',
-        ),
+        builder: (context, state) => const CommunicationScreen(),
       ),
       GoRoute(
         path: '/ai',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'AI Center',
-          milestone: 'Milestone 6',
-        ),
+        builder: (context, state) => const AiCenterScreen(),
       ),
       GoRoute(
         path: '/maps',
-        builder: (context, state) => const _PendingMilestoneScreen(
-          title: 'Maps & Explore',
-          milestone: 'Milestone 6',
-        ),
+        builder: (context, state) => const MapsScreen(),
       ),
     ],
   );
 });
-
-class _PendingMilestoneScreen extends StatelessWidget {
-  const _PendingMilestoneScreen({
-    required this.title,
-    required this.milestone,
-  });
-
-  final String title;
-  final String milestone;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SafeArea(
-        child: ResponsivePageContainer(
-          child: Center(
-            child: NexoraEmptyState(
-              icon: Icons.construction_outlined,
-              title: '$title scheduled for $milestone',
-              message:
-                  'Core Milestone 1 foundation is active. This module will be wired in $milestone.',
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

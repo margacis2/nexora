@@ -149,7 +149,7 @@ class NexoraEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(NexoraTokens.spaceLg),
         child: Center(
           child: ConstrainedBox(

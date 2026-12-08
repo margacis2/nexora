@@ -2,24 +2,32 @@
 
 ## Overview
 
-NEXORA is structured as a **feature-first modular monolith** written in Flutter/Dart targeting Android (`com.nexora.app`, `minSdk = 26`). Its primary architectural constraint is keeping the host application lightweight while running extensible mini-apps and optional integrations safely.
+NEXORA is a **feature-first modular monolith** in Flutter (`com.nexora.app`, `minSdk = 26`, `compileSdk = 37`) designed around a thin, security-hardened host shell and an extensible, origin-isolated `.nexora` mini-app ecosystem.
 
-## Architectural Layers
+```text
++-------------------------------------------------------------------+
+|                        NEXORA Flutter UI                          |
+|  Home Dashboard  |  Explore  |  Universal Search  |  Settings     |
+|  Built-in Tools (Converter, PDF, Image, Browser, Calendar, etc.)  |
+|  Mini-App Store  |  Media Center  |  Documents  |  AI / Maps      |
++-------------------------------+-----------------------------------+
+                                |
+      +-------------------------+-------------------------+
+      v                         v                         v
++------------+       +--------------------+      +-----------------+
+| Drift +    |       | Mini-App Runtime   |      | Platform Channels|
+| System     |       | - Local Origin HTTP|      | - Keystore AES  |
+| SQLite     |       | - CSP & Token Gate |      | - PdfRenderer / |
+| (21 Tables)|       | - Permission Mgr   |      |   PdfDocument   |
++------------+       +--------------------+      | - Intents & PiP |
+                                                 +-----------------+
+```
 
-1. **`lib/app/` — Application Shell & Wiring**
-   - `bootstrap/` & `providers/`: Riverpod 3 dependency injection and startup initialization (`appBootstrapProvider`, `themeModeProvider`).
-   - `router/`: Declarative `GoRouter` navigation with `StatefulShellRoute.indexedStack` across the 4 primary destinations (`Home`, `Explore`, `Search`, `Settings`) and deep-linkable feature routes.
-   - `theme/`: Material 3 semantic tokens (`NexoraTokens`, `NexoraTheme`) supporting dark/light themes, contrast >= 4.5:1, and reduced-motion transitions.
+## Directory Structure
 
-2. **`lib/core/` — Platform Core Services**
-   - `database/`: Drift + SQLite via `drift_sqflite` (`sqflite` -> Android system SQLite, zero bundled native `.so` SQLite overhead) with indexed tables and versioned `MigrationStrategy`.
-   - `security/`: Android Keystore AES-256-GCM master key wrapper (`MainActivity.kt` channel `com.nexora.app/security`), `FlutterSecureStorage`, PBKDF2-HMAC-SHA256 + AES-256-GCM encrypted backup/restore, SHA-256 verification, and Ed25519 signature verification.
-   - `notifications/`: Shared on-device Notification Center paired with Android `NotificationManager` (`flutter_local_notifications`), per-module toggles, and lock-screen private visibility by default.
-   - `search/`: Local-first `UniversalSearchService` indexing modules, mini-apps, notes, events, expenses, bookmarks, map places, and recent activities without external telemetry.
-   - `logging/`: `NexoraLogger` with automatic token/API-key redaction.
-
-3. **`lib/platform/android/` — Native Platform Channel**
-   - Bridges Flutter to Android Keystore, vetted package visibility checks (`<queries>`), and scheme-allowlisted external intents (`https`, `http`, `tel`, `sms`, `smsto`, `mailto`, `geo`).
-
-4. **`lib/features/` & `lib/shared/` — Feature Modules & Shared UI**
-   - `AdaptiveShell` switches dynamically between `NavigationBar` (`<= 600dp`) and `NavigationRail` (`> 600dp`), adapting to phones from `320px` width up to tablets and landscape windows.
+- `lib/app/` — App bootstrap, Riverpod providers, Material 3 Light/Dark theme tokens, GoRouter navigation.
+- `lib/core/` — Database (`AppDatabase` + Drift migrations), Security (`SecurityService`), Mini-App Installer (`MiniAppInstallerService`, `MiniAppManifest`), Runtime (`MiniAppLocalOriginServer`, `MiniAppBridgeHandler`), Registry (`MiniAppRegistryService`), Permissions, Notifications, Search, Redacting Logger.
+- `lib/features/` — Self-contained UI modules (`home`, `explore`, `search`, `miniapp_store`, `miniapp_runtime`, `productivity`, `documents`, `media_center`, `finance`, `file_manager`, `communication`, `ai_center`, `maps`, `settings`).
+- `lib/platform/android/` — Typed Dart wrappers over Kotlin `MainActivity.kt` & `PdfToolboxPlugin.kt`.
+- `miniapp-sdk/` — Official JS SDK, TypeScript `.d.ts` definitions, docs, and 3 offline example mini-apps.
+- `nexora-miniapps/` — Complete GitHub registry repository template (`registry/`, `categories/`, `apps/`, `developer/`, `.github/workflows/`).

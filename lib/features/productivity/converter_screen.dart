@@ -187,12 +187,19 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen>
                       const SizedBox(height: NexoraTokens.spaceMd),
                       DropdownButtonFormField<ConverterCategory>(
                         initialValue: _category,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Category',
                         ),
                         items: [
                           for (final c in ConverterEngine.categories)
-                            DropdownMenuItem(value: c, child: Text(c.name)),
+                            DropdownMenuItem(
+                              value: c,
+                              child: Text(
+                                c.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                         ],
                         onChanged: (cat) {
                           if (cat == null) return;
@@ -220,59 +227,82 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen>
                         ),
                       ),
                       const SizedBox(height: NexoraTokens.spaceMd),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<UnitDef>(
-                              initialValue: _fromUnit,
-                              isExpanded: true,
-                              decoration:
-                                  const InputDecoration(labelText: 'From'),
-                              items: [
-                                for (final u in _category.units)
-                                  DropdownMenuItem(
-                                    value: u,
-                                    child: Text('${u.label} (${u.symbol})'),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final fromDropdown = DropdownButtonFormField<UnitDef>(
+                            initialValue: _fromUnit,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'From'),
+                            items: [
+                              for (final u in _category.units)
+                                DropdownMenuItem(
+                                  value: u,
+                                  child: Text(
+                                    '${u.label} (${u.symbol})',
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                              ],
-                              onChanged: (u) {
-                                if (u != null) setState(() => _fromUnit = u);
-                              },
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: IconButton.filledTonal(
-                              tooltip: 'Swap units',
-                              onPressed: () {
-                                setState(() {
-                                  final tmp = _fromUnit;
-                                  _fromUnit = _toUnit;
-                                  _toUnit = tmp;
-                                });
-                              },
-                              icon: const Icon(Icons.swap_horiz_rounded),
-                            ),
-                          ),
-                          Expanded(
-                            child: DropdownButtonFormField<UnitDef>(
-                              initialValue: _toUnit,
-                              isExpanded: true,
-                              decoration:
-                                  const InputDecoration(labelText: 'To'),
-                              items: [
-                                for (final u in _category.units)
-                                  DropdownMenuItem(
-                                    value: u,
-                                    child: Text('${u.label} (${u.symbol})'),
+                                ),
+                            ],
+                            onChanged: (u) {
+                              if (u != null) setState(() => _fromUnit = u);
+                            },
+                          );
+                          final swapButton = IconButton.filledTonal(
+                            tooltip: 'Swap units',
+                            onPressed: () {
+                              setState(() {
+                                final tmp = _fromUnit;
+                                _fromUnit = _toUnit;
+                                _toUnit = tmp;
+                              });
+                            },
+                            icon: const Icon(Icons.swap_horiz_rounded),
+                          );
+                          final toDropdown = DropdownButtonFormField<UnitDef>(
+                            initialValue: _toUnit,
+                            isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'To'),
+                            items: [
+                              for (final u in _category.units)
+                                DropdownMenuItem(
+                                  value: u,
+                                  child: Text(
+                                    '${u.label} (${u.symbol})',
+                                    overflow: TextOverflow.ellipsis,
                                   ),
+                                ),
+                            ],
+                            onChanged: (u) {
+                              if (u != null) setState(() => _toUnit = u);
+                            },
+                          );
+
+                          if (constraints.maxWidth < 460) {
+                            return Column(
+                              children: [
+                                fromDropdown,
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: swapButton,
+                                ),
+                                const SizedBox(height: 8),
+                                toDropdown,
                               ],
-                              onChanged: (u) {
-                                if (u != null) setState(() => _toUnit = u);
-                              },
-                            ),
-                          ),
-                        ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: fromDropdown),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6),
+                                child: swapButton,
+                              ),
+                              Expanded(child: toDropdown),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: NexoraTokens.spaceMd),
                       Card(
@@ -281,19 +311,25 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  const StatusBadge(
-                                    label: '100% Offline',
-                                    icon: Icons.offline_pin_outlined,
-                                    color: NexoraTokens.successGreen,
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    'Precision: $_precision dp',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    const StatusBadge(
+                                      label: '100% Offline',
+                                      icon: Icons.offline_pin_outlined,
+                                      color: NexoraTokens.successGreen,
+                                    ),
+                                    Text(
+                                      'Precision: $_precision dp',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 12),
                               SelectableText(

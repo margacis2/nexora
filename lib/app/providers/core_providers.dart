@@ -1,0 +1,117 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/database/app_database.dart';
+import '../../core/modules/module_registry.dart';
+import '../../core/notifications/notification_service.dart';
+import '../../core/search/universal_search_service.dart';
+import '../../core/security/security_service.dart';
+import '../../platform/android/android_platform_bridge.dart';
+
+/// Singleton Drift database instance provider (override in tests with in-memory DB).
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final androidPlatformBridgeProvider = Provider<AndroidPlatformBridge>((ref) {
+  return const AndroidPlatformBridge();
+});
+
+final securityServiceProvider = Provider<SecurityService>((ref) {
+  return SecurityService(
+    platformBridge: ref.watch(androidPlatformBridgeProvider),
+  );
+});
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService(database: ref.watch(appDatabaseProvider));
+});
+
+final universalSearchServiceProvider = Provider<UniversalSearchService>((ref) {
+  return UniversalSearchService(ref.watch(appDatabaseProvider));
+});
+
+/// Initializes core database seed data and local notification subsystem once.
+final appBootstrapProvider = FutureProvider<void>((ref) async {
+  final db = ref.watch(appDatabaseProvider);
+  final notifications = ref.watch(notificationServiceProvider);
+  await ModuleRegistry.ensureSeeded(db);
+  await notifications.initialize();
+});
+
+/// Manages and persists the active [ThemeMode] in SQLite (`app_settings`).
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  static const _settingKey = 'theme_mode';
+
+  @override
+  ThemeMode build() {
+    _loadPersisted();
+    return ThemeMode.system;
+  }
+
+  Future<void> _loadPersisted() async {
+    final db = ref.read(appDatabaseProvider);
+    final raw = await db.getSetting(_settingKey);
+    final loaded = switch (raw) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    if (loaded != state) {
+      state = loaded;
+    }
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = mode;
+    final db = ref.read(appDatabaseProvider);
+    final encoded = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await db.setSetting(_settingKey, encoded);
+  }
+}
+
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
+
+/// Watches visible dashboard modules ordered by pin status and custom sort order.
+final dashboardModulesProvider = StreamProvider<List<DashboardModule>>((ref) {
+  return ref.watch(appDatabaseProvider).watchDashboardModules();
+});
+
+/// Watches all dashboard modules (including hidden) for customization UI.
+final allDashboardModulesProvider =
+    StreamProvider<List<DashboardModule>>((ref) {
+  return ref
+      .watch(appDatabaseProvider)
+      .watchDashboardModules(includeHidden: true);
+});
+
+/// Watches recent user activities across modules.
+final recentActivitiesProvider = StreamProvider<List<ActivityLog>>((ref) {
+  return ref.watch(appDatabaseProvider).watchRecentActivities();
+});
+
+/// Watches notification entries in the shared notification center.
+final notificationsStreamProvider =
+    StreamProvider<List<NotificationEntry>>((ref) {
+  return ref.watch(appDatabaseProvider).watchNotifications();
+});
+
+/// Watches unread notification count for navigation/header badges.
+final unreadNotificationCountProvider = StreamProvider<int>((ref) {
+  return ref.watch(appDatabaseProvider).watchUnreadNotificationCount();
+});
+
+/// Watches installed mini-apps (persisted in Drift).
+final installedMiniAppsProvider =
+    StreamProvider<List<InstalledMiniApp>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.select(db.installedMiniApps).watch();
+});

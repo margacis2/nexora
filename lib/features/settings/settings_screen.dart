@@ -1,0 +1,429 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../app/providers/core_providers.dart';
+import '../../app/theme/nexora_theme.dart';
+import '../../core/modules/module_registry.dart';
+import '../../core/notifications/notification_service.dart';
+import '../../core/security/security_service.dart';
+import '../../shared/widgets/nexora_ui_components.dart';
+
+/// Application settings covering theming, privacy & Keystore security,
+/// encrypted backups, per-module notification rules, and user data deletion.
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  SecurityStatusSnapshot? _securityStatus;
+  bool _lockScreenPreview = false;
+  final Map<String, bool> _moduleNotifStates = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDiagnostics();
+  }
+
+  Future<void> _loadDiagnostics() async {
+    final sec = ref.read(securityServiceProvider);
+    final notif = ref.read(notificationServiceProvider);
+    final status = await sec.inspectSecurityStatus();
+    final lockPreview = await notif.isLockScreenPreviewAllowed();
+    final toggles = <String, bool>{};
+    for (final mod in NotificationService.configurableModules) {
+      toggles[mod] = await notif.isModuleEnabled(mod);
+    }
+    if (!mounted) return;
+    setState(() {
+      _securityStatus = status;
+      _lockScreenPreview = lockPreview;
+      _moduleNotifStates
+        ..clear()
+        ..addAll(toggles);
+    });
+  }
+
+  Future<void> _exportEncryptedBackup() async {
+    final passController = TextEditingController();
+    final passphrase = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Export Encrypted Backup'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Protected with PBKDF2-HMAC-SHA256 (120k iterations) + AES-256-GCM.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Backup passphrase (min 8 chars)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, passController.text),
+            child: const Text('Encrypt & Save'),
+          ),
+        ],
+      ),
+    );
+    passController.dispose();
+    if (passphrase == null || passphrase.length < 8) {
+      if (passphrase != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Passphrase must be at least 8 characters.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    final db = ref.read(appDatabaseProvider);
+    final sec = ref.read(securityServiceProvider);
+    final rawJson = await db.exportUserBackupJson();
+    final encrypted = await sec.encryptBackup(
+      plaintextJson: rawJson,
+      passphrase: passphrase,
+    );
+
+    final dir = await getApplicationDocumentsDirectory();
+    final fileName =
+        'nexora_backup_${DateTime.now().toUtc().millisecondsSinceEpoch}.nexorabak';
+    final file = File(p.join(dir.path, fileName));
+    await file.writeAsString(encrypted);
+    await Clipboard.setData(ClipboardData(text: encrypted));
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Saved encrypted backup to ${file.path} (also copied)'),
+      ),
+    );
+  }
+
+  Future<void> _importEncryptedBackup() async {
+    final jsonController = TextEditingController();
+    final passController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restore Encrypted Backup'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: jsonController,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Encrypted backup JSON envelope',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: passController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Backup passphrase',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Decrypt & Restore'),
+          ),
+        ],
+      ),
+    );
+
+    final envelope = jsonController.text.trim();
+    final pass = passController.text;
+    jsonController.dispose();
+    passController.dispose();
+
+    if (confirmed != true || envelope.isEmpty) return;
+
+    try {
+      final sec = ref.read(securityServiceProvider);
+      final db = ref.read(appDatabaseProvider);
+      final clearJson = await sec.decryptBackup(
+        encryptedEnvelopeJson: envelope,
+        passphrase: pass,
+      );
+      await db.importUserBackupJson(clearJson);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backup restored cleanly.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not decrypt backup. Check passphrase & JSON.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmClearAllData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Erase all NEXORA data?'),
+        content: const Text(
+          'This removes notes, events, expenses, bookmarks, mini-app storage, '
+          'installed mini-app records, and stored credentials from this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Erase Everything'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final db = ref.read(appDatabaseProvider);
+    final sec = ref.read(securityServiceProvider);
+    await db.clearAllUserData();
+    await sec.deleteAllSecrets();
+    await ModuleRegistry.ensureSeeded(db);
+    await ref.read(themeModeProvider.notifier).setThemeMode(ThemeMode.system);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('All local NEXORA data erased.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final themeMode = ref.watch(themeModeProvider);
+    final miniAppsCount =
+        ref.watch(installedMiniAppsProvider).value?.length ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Settings'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: NexoraTokens.spaceXl),
+          children: [
+            ResponsivePageContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: NexoraTokens.spaceSm),
+                  const NexoraSectionHeader(
+                    title: 'Appearance',
+                    subtitle: 'Material 3 adaptive theme persisted locally',
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceSm),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(NexoraTokens.spaceMd),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<ThemeMode>(
+                          segments: const [
+                            ButtonSegment(
+                              value: ThemeMode.system,
+                              label: Text('System'),
+                              icon: Icon(Icons.brightness_auto_outlined),
+                            ),
+                            ButtonSegment(
+                              value: ThemeMode.light,
+                              label: Text('Light'),
+                              icon: Icon(Icons.light_mode_outlined),
+                            ),
+                            ButtonSegment(
+                              value: ThemeMode.dark,
+                              label: Text('Dark'),
+                              icon: Icon(Icons.dark_mode_outlined),
+                            ),
+                          ],
+                          selected: {themeMode},
+                          onSelectionChanged: (selection) {
+                            ref
+                                .read(themeModeProvider.notifier)
+                                .setThemeMode(selection.first);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceLg),
+                  NexoraSectionHeader(
+                    title: 'Notifications',
+                    subtitle: 'Per-module alerts & lock-screen privacy',
+                    actionLabel: 'Inbox',
+                    onAction: () => context.push('/notifications'),
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceSm),
+                  Card(
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          title: const Text('Show details on lock screen'),
+                          subtitle: const Text(
+                            'Disabled by default to hide sensitive reminders',
+                          ),
+                          value: _lockScreenPreview,
+                          onChanged: (val) async {
+                            await ref
+                                .read(notificationServiceProvider)
+                                .setLockScreenPreviewAllowed(val);
+                            setState(() => _lockScreenPreview = val);
+                          },
+                        ),
+                        const Divider(),
+                        for (final mod
+                            in NotificationService.configurableModules)
+                          SwitchListTile(
+                            title: Text('Alerts: $mod'),
+                            value: _moduleNotifStates[mod] ?? true,
+                            onChanged: (val) async {
+                              await ref
+                                  .read(notificationServiceProvider)
+                                  .setModuleEnabled(mod, val);
+                              setState(() => _moduleNotifStates[mod] = val);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const NexoraSectionHeader(
+                    title: 'Privacy & Security',
+                    subtitle: 'Zero ads, zero trackers, Keystore-backed keys',
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceSm),
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: Icon(
+                            Icons.verified_user_outlined,
+                            color: theme.colorScheme.secondary,
+                          ),
+                          title: const Text('Android Keystore & Vault'),
+                          subtitle: Text(
+                            _securityStatus == null
+                                ? 'Inspecting device keystore...'
+                                : 'Keystore: ${_securityStatus!.keystoreAvailable ? "Active" : "Desktop/Unavailable"} • '
+                                    'SecureStorage: ${_securityStatus!.secureStorageAvailable ? "Ready" : "Error"} • '
+                                    'API ${_securityStatus!.apiLevel}',
+                          ),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.lock_reset_outlined),
+                          title: const Text('Export Encrypted Backup'),
+                          subtitle: const Text('AES-256-GCM encrypted archive'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _exportEncryptedBackup,
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.restore_outlined),
+                          title: const Text('Restore Encrypted Backup'),
+                          subtitle: const Text('Decrypt & merge local data'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _importEncryptedBackup,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const NexoraSectionHeader(
+                    title: 'Ecosystem & Data Control',
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceSm),
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.widgets_outlined),
+                          title: const Text('Installed Mini-Apps'),
+                          subtitle: Text('$miniAppsCount mini-apps registered'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => context.push('/store'),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.folder_outlined),
+                          title: const Text('Storage & File Manager'),
+                          subtitle: const Text(
+                            'Inspect local sandbox files & cache',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => context.push('/files'),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: Icon(
+                            Icons.delete_forever_outlined,
+                            color: theme.colorScheme.error,
+                          ),
+                          title: Text(
+                            'Erase All Local Data',
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                          subtitle: const Text(
+                            'Permanently delete user content and stored keys',
+                          ),
+                          onTap: _confirmClearAllData,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

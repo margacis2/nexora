@@ -1,0 +1,197 @@
+package com.nexora.app
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+class MainActivity : FlutterActivity() {
+    companion object {
+        private const val SECURITY_CHANNEL = "com.nexora.app/security"
+        private const val PLATFORM_CHANNEL = "com.nexora.app/platform"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val MASTER_KEY_ALIAS = "nexora_master_aes_key_v1"
+        private const val GCM_TAG_BITS = 128
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isKeystoreAvailable" -> {
+                        result.success(ensureKeystoreKeyExists())
+                    }
+                    "encryptWithKeystore" -> {
+                        val plaintext = call.argument<String>("plaintext")
+                        if (plaintext == null) {
+                            result.error("INVALID_ARGS", "Missing plaintext", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            result.success(encryptString(plaintext))
+                        } catch (e: Exception) {
+                            result.error("KEYSTORE_ENCRYPT_ERROR", e.message, null)
+                        }
+                    }
+                    "decryptWithKeystore" -> {
+                        val payload = call.argument<String>("payload")
+                        if (payload == null) {
+                            result.error("INVALID_ARGS", "Missing payload", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            result.success(decryptString(payload))
+                        } catch (e: Exception) {
+                            result.error("KEYSTORE_DECRYPT_ERROR", e.message, null)
+                        }
+                    }
+                    "getSecurityMetadata" -> {
+                        val info = mapOf(
+                            "keystoreBacked" to ensureKeystoreKeyExists(),
+                            "apiLevel" to Build.VERSION.SDK_INT,
+                            "securityPatch" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Build.VERSION.SECURITY_PATCH else "unknown"),
+                            "hardwareBackedExpected" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                        )
+                        result.success(info)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PLATFORM_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isPackageInstalled" -> {
+                        val pkg = call.argument<String>("packageName")
+                        if (pkg.isNullOrBlank()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        result.success(isAppInstalled(pkg))
+                    }
+                    "launchExternalIntent" -> {
+                        val uriString = call.argument<String>("uri")
+                        val pkg = call.argument<String>("packageName")
+                        if (uriString.isNullOrBlank()) {
+                            result.error("INVALID_ARGS", "Missing uri", null)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val parsed = Uri.parse(uriString)
+                            val scheme = parsed.scheme?.lowercase() ?: ""
+                            val allowedSchemes = setOf("https", "http", "tel", "sms", "smsto", "mailto", "geo")
+                            if (scheme !in allowedSchemes) {
+                                result.error("DISALLOWED_SCHEME", "URI scheme '$scheme' is not allowed", null)
+                                return@setMethodCallHandler
+                            }
+                            val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                if (!pkg.isNullOrBlank()) {
+                                    setPackage(pkg)
+                                }
+                            }
+                            if (intent.resolveActivity(packageManager) != null) {
+                                startActivity(intent)
+                                result.success(true)
+                            } else {
+                                result.success(false)
+                            }
+                        } catch (e: Exception) {
+                            result.error("INTENT_ERROR", e.message, null)
+                        }
+                    }
+                    "enterPictureInPicture" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            try {
+                                val entered = enterPictureInPictureMode(
+                                    android.app.PictureInPictureParams.Builder().build()
+                                )
+                                result.success(entered)
+                            } catch (e: Exception) {
+                                result.success(false)
+                            }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun isAppInstalled(packageName: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existing = keyStore.getKey(MASTER_KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val builder = KeyGenParameterSpec.Builder(
+            MASTER_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+        keyGenerator.init(builder.build())
+        return keyGenerator.generateKey()
+    }
+
+    private fun ensureKeystoreKeyExists(): Boolean {
+        return try {
+            getOrCreateKey()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun encryptString(plaintext: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
+        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + ciphertext.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
+        return Base64.encodeToString(combined, Base64.NO_WRAP)
+    }
+
+    private fun decryptString(payload: String): String {
+        val combined = Base64.decode(payload, Base64.NO_WRAP)
+        require(combined.size > 12) { "Invalid encrypted payload" }
+        val iv = combined.copyOfRange(0, 12)
+        val ciphertext = combined.copyOfRange(12, combined.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val spec = GCMParameterSpec(GCM_TAG_BITS, iv)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), spec)
+        return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+    }
+}

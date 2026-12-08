@@ -1,0 +1,59 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'providers/core_providers.dart';
+import 'router/app_router.dart';
+import 'theme/nexora_theme.dart';
+
+/// Root Material 3 widget configuring bootstrap initialization, theme modes,
+/// reduced-motion page transitions, and GoRouter navigation.
+class NexoraApp extends ConsumerWidget {
+  const NexoraApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bootstrap = ref.watch(appBootstrapProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final router = ref.watch(appRouterProvider);
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    return MaterialApp.router(
+      title: 'NEXORA',
+      debugShowCheckedModeBanner: false,
+      theme: NexoraTheme.light(reduceMotion: reduceMotion),
+      darkTheme: NexoraTheme.dark(reduceMotion: reduceMotion),
+      themeMode: themeMode,
+      routerConfig: router,
+      builder: (context, child) {
+        return bootstrap.when(
+          data: (_) => child ?? const SizedBox.shrink(),
+          loading: () => const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (err, _) => Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline, size: 42),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'NEXORA startup error',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(err.toString(), textAlign: TextAlign.center),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "com.nexora.example.dicepass",
+  "name": "DicePass Generator",
+  "version": "1.0.0",
+  "developer": "NEXORA Ecosystem",
+  "description": "Offline cryptographic password and passphrase generator using Web Crypto CSPRNG.",
+  "type": "native",
+  "entry": "index.html",
+  "minimumHostVersion": "0.1.0",
+  "permissions": ["clipboard.write"],
+  "network": false,
+  "offline": true,
+  "license": "MIT"
+}

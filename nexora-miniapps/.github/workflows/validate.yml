@@ -1,0 +1,61 @@
+name: Validate Mini-App Submission
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'registry/**'
+      - 'categories/**'
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate manifests, registry consistency, licenses, and sizes
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, zipfile
+
+          ID_RE = re.compile(r'^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$')
+          SEMVER_RE = re.compile(r'^\d+\.\d+\.\d+$')
+          ALLOWED_PERMS = {
+              'storage', 'files.read', 'share',
+              'clipboard.read', 'clipboard.write',
+              'notifications', 'navigation', 'camera'
+          }
+
+          with open('registry/apps.json', 'r', encoding='utf-8') as f:
+              registry = json.load(f)
+
+          seen_ids = set()
+          for entry in registry.get('apps', []):
+              app_id = entry['id']
+              assert ID_RE.match(app_id), f'Invalid app id: {app_id}'
+              assert app_id not in seen_ids, f'Duplicate app id: {app_id}'
+              seen_ids.add(app_id)
+              assert SEMVER_RE.match(entry['version']), f'Invalid version: {entry["version"]}'
+              assert len(entry.get('sha256', '')) == 64, f'Missing sha256 for {app_id}'
+              assert entry.get('packageSizeBytes', 0) <= 10 * 1024 * 1024, f'Package too large: {app_id}'
+
+          for root, _, files in os.walk('apps'):
+              if 'manifest.json' in files:
+                  mpath = os.path.join(root, 'manifest.json')
+                  with open(mpath, 'r', encoding='utf-8') as f:
+                      m = json.load(f)
+                  assert ID_RE.match(m['id']), f'Bad manifest id in {mpath}'
+                  assert SEMVER_RE.match(m['version']), f'Bad version in {mpath}'
+                  assert m['type'] in ('web', 'native', 'external'), f'Bad type in {mpath}'
+                  assert 'LICENSE' in files or os.path.exists(os.path.join(root, 'LICENSE')), f'Missing LICENSE in {root}'
+                  for perm in m.get('permissions', []):
+                      assert perm in ALLOWED_PERMS, f'Disallowed permission {perm} in {mpath}'
+                  if m['type'] in ('web', 'native'):
+                      entry_file = os.path.join(root, m['entry'])
+                      assert os.path.isfile(entry_file), f'Missing entry {m["entry"]} in {root}'
+          print(f'Validated {len(seen_ids)} registry entries successfully.')
+          PY

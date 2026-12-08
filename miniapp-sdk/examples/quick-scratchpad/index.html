@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Scratchpad</title>
+  <script src="/__nexora_sdk.js"></script>
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --text:#f8fafc; --border:#334155; --primary:#2563eb; }
+    body.light { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --border:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+    .wrap { max-width: 600px; margin: 0 auto; display: grid; gap: 12px; }
+    textarea {
+      width: 100%; min-height: 240px; padding: 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-size: 1rem; line-height: 1.5; resize: vertical;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      min-height: 44px; padding: 10px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .status { font-size: 0.85rem; opacity: 0.8; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Quick Scratchpad</h1>
+    <textarea id="pad" placeholder="Write offline notes, paste snippets, or import text files..."></textarea>
+    <div class="row">
+      <button id="save-btn" class="primary">Save</button>
+      <button id="paste-btn">Paste</button>
+      <button id="copy-btn">Copy</button>
+      <button id="import-btn">Open File</button>
+      <button id="share-btn">Share</button>
+    </div>
+    <div id="status" class="status">Ready offline</div>
+  </main>
+  <script>
+    (function () {
+      var pad = document.getElementById('pad');
+      var status = document.getElementById('status');
+      function setStatus(msg) { status.textContent = msg; }
+
+      async function boot() {
+        if (!window.Nexora) return;
+        try {
+          var theme = await Nexora.theme.get();
+          if (theme && theme.brightness === 'light') document.body.classList.add('light');
+          var saved = await Nexora.storage.get('draft_text');
+          if (saved) pad.value = saved;
+        } catch (e) { setStatus(e.message); }
+      }
+
+      document.getElementById('save-btn').addEventListener('click', async function () {
+        try {
+          await Nexora.storage.set('draft_text', pad.value);
+          setStatus('Saved locally');
+        } catch (e) { setStatus(e.message); }
+      });
+
+      document.getElementById('paste-btn').addEventListener('click', async function () {
+        try {
+          var clip = await Nexora.clipboard.read();
+          pad.value = (pad.value ? pad.value + '\n' : '') + clip;
+          setStatus('Pasted from clipboard');
+        } catch (e) { setStatus(e.message); }
+      });
+
+      document.getElementById('copy-btn').addEventListener('click', async function () {
+        try {
+          await Nexora.clipboard.write(pad.value);
+          setStatus('Copied to clipboard');
+        } catch (e) { setStatus(e.message); }
+      });
+
+      document.getElementById('import-btn').addEventListener('click', async function () {
+        try {
+          var file = await Nexora.files.pick({ allowedExtensions: ['txt', 'md', 'csv'], readTextPreview: true });
+          if (file && file.textContent) {
+            pad.value = file.textContent;
+            setStatus('Loaded ' + file.name);
+          }
+        } catch (e) { setStatus(e.message); }
+      });
+
+      document.getElementById('share-btn').addEventListener('click', async function () {
+        try {
+          await Nexora.share.open({ title: 'Quick Scratchpad', text: pad.value });
+        } catch (e) { setStatus(e.message); }
+      });
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

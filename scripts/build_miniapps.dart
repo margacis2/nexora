@@ -1,0 +1,248 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+
+/// Packages example and repository mini-apps into `.nexora` ZIP archives,
+/// computes SHA-256 digests and sizes, and generates `nexora-miniapps/registry/apps.json`
+/// plus category index files.
+Future<void> main(List<String> args) async {
+  final root = Directory.current.path;
+  final examplesDir = Directory(p.join(root, 'miniapp-sdk', 'examples'));
+  final repoDir = Directory(p.join(root, 'nexora-miniapps'));
+  final repoAppsDir = Directory(p.join(repoDir.path, 'apps'));
+  final assetsMiniAppsDir = Directory(p.join(root, 'assets', 'miniapps'));
+  final assetsRegistryDir = Directory(p.join(root, 'assets', 'registry'));
+
+  await repoAppsDir.create(recursive: true);
+  await Directory(p.join(repoDir.path, 'registry')).create(recursive: true);
+  await Directory(p.join(repoDir.path, 'categories')).create(recursive: true);
+  await assetsMiniAppsDir.create(recursive: true);
+  await assetsRegistryDir.create(recursive: true);
+
+  final categoriesByAppId = <String, String>{
+    'com.nexora.example.focus': 'productivity',
+    'com.nexora.example.scratchpad': 'utilities',
+    'com.nexora.example.dicepass': 'utilities',
+  };
+
+  final featuredIds = <String>{
+    'com.nexora.example.focus',
+    'com.nexora.example.scratchpad',
+  };
+
+  final registryApps = <Map<String, Object?>>[];
+
+  if (examplesDir.existsSync()) {
+    final dirs = examplesDir.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+
+    for (final appDir in dirs) {
+      final slug = p.basename(appDir.path);
+      final manifestFile = File(p.join(appDir.path, 'manifest.json'));
+      if (!manifestFile.existsSync()) continue;
+
+      final manifest =
+          jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>;
+      final appId = manifest['id'] as String;
+
+      // Mirror source files into nexora-miniapps/apps/<slug>/
+      final repoAppSlugDir = Directory(p.join(repoAppsDir.path, slug));
+      await repoAppSlugDir.create(recursive: true);
+
+      final archive = Archive();
+      final files = appDir
+          .listSync(recursive: true)
+          .whereType<File>()
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+
+      for (final file in files) {
+        final rel = p.relative(file.path, from: appDir.path).replaceAll('\\', '/');
+        final bytes = await file.readAsBytes();
+        archive.addFile(ArchiveFile(rel, bytes.length, bytes));
+
+        final destMirror = File(p.join(repoAppSlugDir.path, rel));
+        await destMirror.parent.create(recursive: true);
+        await destMirror.writeAsBytes(bytes);
+      }
+
+      final zipBytes = ZipEncoder().encode(archive);
+      final sha = sha256.convert(zipBytes).toString();
+      final packageFileName = '$slug.nexora';
+
+      await File(p.join(repoAppSlugDir.path, packageFileName))
+          .writeAsBytes(zipBytes);
+      await File(p.join(assetsMiniAppsDir.path, packageFileName))
+          .writeAsBytes(zipBytes);
+
+      final category = categoriesByAppId[appId] ?? 'utilities';
+      registryApps.add({
+        'id': appId,
+        'slug': slug,
+        'name': manifest['name'],
+        'developer': manifest['developer'],
+        'description': manifest['description'],
+        'category': category,
+        'type': manifest['type'],
+        'version': manifest['version'],
+        'minimumHostVersion': manifest['minimumHostVersion'],
+        'packageUrl':
+            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$packageFileName',
+        'bundledAsset': 'assets/miniapps/$packageFileName',
+        'sha256': sha,
+        'packageSizeBytes': zipBytes.length,
+        'permissions': manifest['permissions'] ?? const <String>[],
+        'network': manifest['network'] ?? false,
+        'offline': manifest['offline'] ?? true,
+        'license': manifest['license'] ?? 'MIT',
+        'sourceRepo':
+            'https://github.com/margacis2/nexora-miniapps/tree/main/apps/$slug',
+        'screenshots': const <String>[],
+        'featured': featuredIds.contains(appId),
+        'addedAt': '2026-12-09T00:00:00Z',
+      });
+    }
+  }
+
+  // Add curated external/web mini-app descriptors with honest compatibility notes.
+  registryApps.addAll([
+    {
+      'id': 'com.nexora.web.wikipedia',
+      'slug': 'wikipedia-reader',
+      'name': 'Wikipedia Mobile Reader',
+      'developer': 'NEXORA Web Catalogue',
+      'description':
+          'Lightweight encyclopedia web mini-app (requires connectivity; falls back cleanly to browser if offline).',
+      'category': 'education',
+      'type': 'external',
+      'version': '1.0.0',
+      'minimumHostVersion': '0.1.0',
+      'packageUrl': 'https://en.m.wikipedia.org/',
+      'sha256':
+          '0000000000000000000000000000000000000000000000000000000000000000',
+      'packageSizeBytes': 0,
+      'permissions': const <String>['navigation'],
+      'network': true,
+      'offline': false,
+      'license': 'CC-BY-SA-4.0',
+      'sourceRepo': 'https://github.com/margacis2/nexora-miniapps',
+      'screenshots': const <String>[],
+      'featured': false,
+      'addedAt': '2026-12-09T00:00:00Z',
+    },
+    {
+      'id': 'com.nexora.web.whatsapp',
+      'slug': 'whatsapp-bridge',
+      'name': 'WhatsApp Web / App Bridge',
+      'developer': 'NEXORA Integrations',
+      'description':
+          'Compatibility-tested WhatsApp integration. WhatsApp Web blocks standard mobile WebViews; opens official WhatsApp app or desktop-UA browser fallback.',
+      'category': 'web-apps',
+      'type': 'external',
+      'version': '1.0.0',
+      'minimumHostVersion': '0.1.0',
+      'packageUrl': 'https://web.whatsapp.com/',
+      'externalPackage': 'com.whatsapp',
+      'sha256':
+          '0000000000000000000000000000000000000000000000000000000000000000',
+      'packageSizeBytes': 0,
+      'permissions': const <String>['navigation'],
+      'network': true,
+      'offline': false,
+      'license': 'Proprietary External Service',
+      'sourceRepo': 'https://github.com/margacis2/nexora-miniapps',
+      'screenshots': const <String>[],
+      'featured': false,
+      'addedAt': '2026-12-09T00:00:00Z',
+    },
+    {
+      'id': 'com.nexora.web.instagram',
+      'slug': 'instagram-bridge',
+      'name': 'Instagram Web / App Bridge',
+      'developer': 'NEXORA Integrations',
+      'description':
+          'Compatibility-tested Instagram integration. Uses external Custom Tabs / official app when embedded auth restrictions apply.',
+      'category': 'web-apps',
+      'type': 'external',
+      'version': '1.0.0',
+      'minimumHostVersion': '0.1.0',
+      'packageUrl': 'https://www.instagram.com/',
+      'externalPackage': 'com.instagram.android',
+      'sha256':
+          '0000000000000000000000000000000000000000000000000000000000000000',
+      'packageSizeBytes': 0,
+      'permissions': const <String>['navigation'],
+      'network': true,
+      'offline': false,
+      'license': 'Proprietary External Service',
+      'sourceRepo': 'https://github.com/margacis2/nexora-miniapps',
+      'screenshots': const <String>[],
+      'featured': false,
+      'addedAt': '2026-12-09T00:00:00Z',
+    },
+    {
+      'id': 'com.nexora.web.openstreet',
+      'slug': 'openstreetmap-web',
+      'name': 'OpenStreetMap Web',
+      'developer': 'NEXORA Web Catalogue',
+      'description': 'Interactive OpenStreetMap web portal.',
+      'category': 'shopping',
+      'type': 'external',
+      'version': '1.0.0',
+      'minimumHostVersion': '0.1.0',
+      'packageUrl': 'https://www.openstreetmap.org/',
+      'sha256':
+          '0000000000000000000000000000000000000000000000000000000000000000',
+      'packageSizeBytes': 0,
+      'permissions': const <String>['navigation'],
+      'network': true,
+      'offline': false,
+      'license': 'ODbL-1.0',
+      'sourceRepo': 'https://github.com/margacis2/nexora-miniapps',
+      'screenshots': const <String>[],
+      'featured': false,
+      'addedAt': '2026-12-09T00:00:00Z',
+    },
+  ]);
+
+  final masterRegistry = {
+    'registryVersion': 1,
+    'repository': 'https://github.com/margacis2/nexora-miniapps',
+    'generatedAt': '2026-12-09T00:00:00Z',
+    'apps': registryApps,
+  };
+  final encodedRegistry =
+      const JsonEncoder.withIndent('  ').convert(masterRegistry);
+
+  await File(p.join(repoDir.path, 'registry', 'apps.json'))
+      .writeAsString(encodedRegistry);
+  await File(p.join(assetsRegistryDir.path, 'apps.json'))
+      .writeAsString(encodedRegistry);
+
+  const allCategories = [
+    'productivity',
+    'utilities',
+    'entertainment',
+    'education',
+    'shopping',
+    'development',
+    'web-apps',
+  ];
+  for (final cat in allCategories) {
+    final matching =
+        registryApps.where((e) => e['category'] == cat).toList(growable: false);
+    final catJson = const JsonEncoder.withIndent('  ').convert({
+      'category': cat,
+      'apps': matching,
+    });
+    await File(p.join(repoDir.path, 'categories', '$cat.json'))
+        .writeAsString(catJson);
+  }
+
+  stdout.writeln(
+    'Packaged ${registryApps.length} registry entries cleanly.',
+  );
+}

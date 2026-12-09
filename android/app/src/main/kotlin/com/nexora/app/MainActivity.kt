@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var pdfToolboxPlugin: PdfToolboxPlugin
     private lateinit var storagePlugin: NexoraStoragePlugin
     private lateinit var webViewPlugin: NexoraWebViewPlugin
+    private lateinit var mediaPlugin: NexoraMediaPlugin
     private lateinit var platformChannel: MethodChannel
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingRequestedPermissions: List<String> = emptyList()
@@ -44,6 +45,9 @@ class MainActivity : FlutterActivity() {
         }
         webViewPlugin = NexoraWebViewPlugin(flutterEngine, applicationContext).also {
             it.register()
+        }
+        mediaPlugin = NexoraMediaPlugin(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)

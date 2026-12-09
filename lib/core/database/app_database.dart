@@ -341,6 +341,33 @@ class PdfLibraryItems extends Table {
   Set<Column<Object>> get primaryKey => {path};
 }
 
+@TableIndex(
+  name: 'idx_media_library_kind',
+  columns: {#kind, #modifiedAt},
+)
+class MediaLibraryItems extends Table {
+  TextColumn get uri => text()();
+  TextColumn get path => text()();
+  TextColumn get kind => text()(); // 'video' | 'audio'
+  TextColumn get title => text()();
+  TextColumn get artist => text().withDefault(const Constant(''))();
+  TextColumn get album => text().withDefault(const Constant(''))();
+  TextColumn get albumId => text().withDefault(const Constant(''))();
+  TextColumn get folderId => text().withDefault(const Constant(''))();
+  TextColumn get folderName => text().withDefault(const Constant(''))();
+  IntColumn get durationMs => integer().withDefault(const Constant(0))();
+  IntColumn get sizeBytes => integer().withDefault(const Constant(0))();
+  IntColumn get width => integer().withDefault(const Constant(0))();
+  IntColumn get height => integer().withDefault(const Constant(0))();
+  IntColumn get trackNumber => integer().withDefault(const Constant(0))();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get modifiedAt => dateTime()();
+  DateTimeColumn get indexedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {uri};
+}
+
 @DriftDatabase(
   tables: [
     DashboardModules,
@@ -369,6 +396,7 @@ class PdfLibraryItems extends Table {
     CommunicationShortcuts,
     ConverterRecords,
     PdfLibraryItems,
+    MediaLibraryItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -376,7 +404,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? openPersistentExecutor());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -413,6 +441,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(calendarHistory);
             await m.createTable(calendarBookmarks);
             await m.createIndex(idxCalendarHistoryViewed);
+          }
+          if (from < 5) {
+            await m.createTable(mediaLibraryItems);
+            await m.createIndex(idxMediaLibraryKind);
           }
         },
         beforeOpen: (details) async {
@@ -829,6 +861,50 @@ class AppDatabase extends _$AppDatabase {
   }
 
   // ---------------------------------------------------------------------------
+  // Media Library helpers
+  // ---------------------------------------------------------------------------
+
+  Stream<List<MediaLibraryItem>> watchMediaLibrary(String kind) {
+    return (select(mediaLibraryItems)
+          ..where((t) => t.kind.equals(kind))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.modifiedAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Stream<List<MediaPlaybackState>> watchMediaPlaybackStates() =>
+      select(mediaPlaybackStates).watch();
+
+  Future<void> syncMediaLibraryKind(
+    String kind,
+    List<MediaLibraryItemsCompanion> rows,
+  ) async {
+    await transaction(() async {
+      final existingFavs = <String, bool>{};
+      final existingRows = await (select(mediaLibraryItems)
+            ..where((t) => t.kind.equals(kind)))
+          .get();
+      for (final row in existingRows) {
+        if (row.isFavorite) existingFavs[row.uri] = true;
+      }
+      await (delete(mediaLibraryItems)..where((t) => t.kind.equals(kind))).go();
+      for (final r in rows) {
+        final fav = existingFavs[r.uri.value] ?? false;
+        await into(mediaLibraryItems).insertOnConflictUpdate(
+          r.copyWith(isFavorite: Value(fav)),
+        );
+      }
+    });
+  }
+
+  Future<void> setMediaFavorite(String uri, bool favorite) {
+    return (update(mediaLibraryItems)..where((t) => t.uri.equals(uri))).write(
+      MediaLibraryItemsCompanion(isFavorite: Value(favorite)),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Export / Backup / Wipe user data
   // ---------------------------------------------------------------------------
 
@@ -1043,6 +1119,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(localAiModels).go();
       await delete(mediaPlaylists).go();
       await delete(mediaPlaybackStates).go();
+      await delete(mediaLibraryItems).go();
       await delete(communicationShortcuts).go();
       await delete(converterRecords).go();
       await delete(pdfLibraryItems).go();

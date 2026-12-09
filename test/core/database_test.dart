@@ -76,7 +76,7 @@ void main() {
     expect(notes.first.title, 'Architecture Note');
   });
 
-  test('database schemaVersion is 4 and indexes exist', () async {
+  test('database schemaVersion is 5 and indexes exist', () async {
     await ModuleRegistry.ensureSeeded(db);
     final indexes = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -88,18 +88,19 @@ void main() {
     expect(names, contains('idx_miniapp_recents_updated'));
     expect(names, contains('idx_pdf_library_recent'));
     expect(names, contains('idx_calendar_history_viewed'));
+    expect(names, contains('idx_media_library_kind'));
   });
 
-  test('beforeOpen enables foreign_keys and v1->v4 migration preserves data',
+  test('beforeOpen enables foreign_keys and v1->v5 migration preserves data',
       () async {
     await ModuleRegistry.ensureSeeded(db);
     await db.setSetting('theme_mode', 'dark');
 
-    expect(db.schemaVersion, 4);
+    expect(db.schemaVersion, 5);
 
     final userVersionRow =
         await db.customSelect('PRAGMA user_version').getSingle();
-    expect(userVersionRow.read<int>('user_version'), 4);
+    expect(userVersionRow.read<int>('user_version'), 5);
 
     final fkRow = await db.customSelect('PRAGMA foreign_keys').getSingle();
     expect(fkRow.read<int>('foreign_keys'), 1);

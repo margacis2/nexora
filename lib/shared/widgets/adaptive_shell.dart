@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/nexora_theme.dart';
+import '../../features/media_center/nexora_audio_controller.dart';
 
 /// Top-level adaptive shell switching between a bottom [NavigationBar] on narrow
 /// viewports and a [NavigationRail] when `constraints.maxWidth > 600`.
@@ -88,7 +89,14 @@ class AdaptiveShell extends StatelessWidget {
                     ],
                   ),
                   const VerticalDivider(width: 1),
-                  Expanded(child: navigationShell),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(child: navigationShell),
+                        const NexoraMiniPlayerBar(),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -96,7 +104,12 @@ class AdaptiveShell extends StatelessWidget {
         }
 
         return Scaffold(
-          body: navigationShell,
+          body: Column(
+            children: [
+              Expanded(child: navigationShell),
+              const NexoraMiniPlayerBar(),
+            ],
+          ),
           bottomNavigationBar: NavigationBar(
             labelBehavior: constraints.maxWidth < 360
                 ? NavigationDestinationLabelBehavior.onlyShowSelected

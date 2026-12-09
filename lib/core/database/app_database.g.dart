@@ -13012,6 +13012,934 @@ class PdfLibraryItemsCompanion extends UpdateCompanion<PdfLibraryItem> {
   }
 }
 
+class $MediaLibraryItemsTable extends MediaLibraryItems
+    with TableInfo<$MediaLibraryItemsTable, MediaLibraryItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MediaLibraryItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uriMeta = const VerificationMeta('uri');
+  @override
+  late final GeneratedColumn<String> uri = GeneratedColumn<String>(
+    'uri',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _artistMeta = const VerificationMeta('artist');
+  @override
+  late final GeneratedColumn<String> artist = GeneratedColumn<String>(
+    'artist',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _albumMeta = const VerificationMeta('album');
+  @override
+  late final GeneratedColumn<String> album = GeneratedColumn<String>(
+    'album',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _albumIdMeta = const VerificationMeta(
+    'albumId',
+  );
+  @override
+  late final GeneratedColumn<String> albumId = GeneratedColumn<String>(
+    'album_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _folderIdMeta = const VerificationMeta(
+    'folderId',
+  );
+  @override
+  late final GeneratedColumn<String> folderId = GeneratedColumn<String>(
+    'folder_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _folderNameMeta = const VerificationMeta(
+    'folderName',
+  );
+  @override
+  late final GeneratedColumn<String> folderName = GeneratedColumn<String>(
+    'folder_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _widthMeta = const VerificationMeta('width');
+  @override
+  late final GeneratedColumn<int> width = GeneratedColumn<int>(
+    'width',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _heightMeta = const VerificationMeta('height');
+  @override
+  late final GeneratedColumn<int> height = GeneratedColumn<int>(
+    'height',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _trackNumberMeta = const VerificationMeta(
+    'trackNumber',
+  );
+  @override
+  late final GeneratedColumn<int> trackNumber = GeneratedColumn<int>(
+    'track_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
+    'isFavorite',
+  );
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+    'is_favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _modifiedAtMeta = const VerificationMeta(
+    'modifiedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> modifiedAt = GeneratedColumn<DateTime>(
+    'modified_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _indexedAtMeta = const VerificationMeta(
+    'indexedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> indexedAt = GeneratedColumn<DateTime>(
+    'indexed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    uri,
+    path,
+    kind,
+    title,
+    artist,
+    album,
+    albumId,
+    folderId,
+    folderName,
+    durationMs,
+    sizeBytes,
+    width,
+    height,
+    trackNumber,
+    isFavorite,
+    modifiedAt,
+    indexedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'media_library_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MediaLibraryItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uri')) {
+      context.handle(
+        _uriMeta,
+        uri.isAcceptableOrUnknown(data['uri']!, _uriMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uriMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('artist')) {
+      context.handle(
+        _artistMeta,
+        artist.isAcceptableOrUnknown(data['artist']!, _artistMeta),
+      );
+    }
+    if (data.containsKey('album')) {
+      context.handle(
+        _albumMeta,
+        album.isAcceptableOrUnknown(data['album']!, _albumMeta),
+      );
+    }
+    if (data.containsKey('album_id')) {
+      context.handle(
+        _albumIdMeta,
+        albumId.isAcceptableOrUnknown(data['album_id']!, _albumIdMeta),
+      );
+    }
+    if (data.containsKey('folder_id')) {
+      context.handle(
+        _folderIdMeta,
+        folderId.isAcceptableOrUnknown(data['folder_id']!, _folderIdMeta),
+      );
+    }
+    if (data.containsKey('folder_name')) {
+      context.handle(
+        _folderNameMeta,
+        folderName.isAcceptableOrUnknown(data['folder_name']!, _folderNameMeta),
+      );
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    }
+    if (data.containsKey('width')) {
+      context.handle(
+        _widthMeta,
+        width.isAcceptableOrUnknown(data['width']!, _widthMeta),
+      );
+    }
+    if (data.containsKey('height')) {
+      context.handle(
+        _heightMeta,
+        height.isAcceptableOrUnknown(data['height']!, _heightMeta),
+      );
+    }
+    if (data.containsKey('track_number')) {
+      context.handle(
+        _trackNumberMeta,
+        trackNumber.isAcceptableOrUnknown(
+          data['track_number']!,
+          _trackNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+        _isFavoriteMeta,
+        isFavorite.isAcceptableOrUnknown(data['is_favorite']!, _isFavoriteMeta),
+      );
+    }
+    if (data.containsKey('modified_at')) {
+      context.handle(
+        _modifiedAtMeta,
+        modifiedAt.isAcceptableOrUnknown(data['modified_at']!, _modifiedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modifiedAtMeta);
+    }
+    if (data.containsKey('indexed_at')) {
+      context.handle(
+        _indexedAtMeta,
+        indexedAt.isAcceptableOrUnknown(data['indexed_at']!, _indexedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_indexedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {uri};
+  @override
+  MediaLibraryItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MediaLibraryItem(
+      uri: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uri'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      artist: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist'],
+      )!,
+      album: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album'],
+      )!,
+      albumId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_id'],
+      )!,
+      folderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder_id'],
+      )!,
+      folderName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder_name'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      width: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}width'],
+      )!,
+      height: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}height'],
+      )!,
+      trackNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}track_number'],
+      )!,
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
+      modifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}modified_at'],
+      )!,
+      indexedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}indexed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MediaLibraryItemsTable createAlias(String alias) {
+    return $MediaLibraryItemsTable(attachedDatabase, alias);
+  }
+}
+
+class MediaLibraryItem extends DataClass
+    implements Insertable<MediaLibraryItem> {
+  final String uri;
+  final String path;
+  final String kind;
+  final String title;
+  final String artist;
+  final String album;
+  final String albumId;
+  final String folderId;
+  final String folderName;
+  final int durationMs;
+  final int sizeBytes;
+  final int width;
+  final int height;
+  final int trackNumber;
+  final bool isFavorite;
+  final DateTime modifiedAt;
+  final DateTime indexedAt;
+  const MediaLibraryItem({
+    required this.uri,
+    required this.path,
+    required this.kind,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.albumId,
+    required this.folderId,
+    required this.folderName,
+    required this.durationMs,
+    required this.sizeBytes,
+    required this.width,
+    required this.height,
+    required this.trackNumber,
+    required this.isFavorite,
+    required this.modifiedAt,
+    required this.indexedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['uri'] = Variable<String>(uri);
+    map['path'] = Variable<String>(path);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    map['artist'] = Variable<String>(artist);
+    map['album'] = Variable<String>(album);
+    map['album_id'] = Variable<String>(albumId);
+    map['folder_id'] = Variable<String>(folderId);
+    map['folder_name'] = Variable<String>(folderName);
+    map['duration_ms'] = Variable<int>(durationMs);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['width'] = Variable<int>(width);
+    map['height'] = Variable<int>(height);
+    map['track_number'] = Variable<int>(trackNumber);
+    map['is_favorite'] = Variable<bool>(isFavorite);
+    map['modified_at'] = Variable<DateTime>(modifiedAt);
+    map['indexed_at'] = Variable<DateTime>(indexedAt);
+    return map;
+  }
+
+  MediaLibraryItemsCompanion toCompanion(bool nullToAbsent) {
+    return MediaLibraryItemsCompanion(
+      uri: Value(uri),
+      path: Value(path),
+      kind: Value(kind),
+      title: Value(title),
+      artist: Value(artist),
+      album: Value(album),
+      albumId: Value(albumId),
+      folderId: Value(folderId),
+      folderName: Value(folderName),
+      durationMs: Value(durationMs),
+      sizeBytes: Value(sizeBytes),
+      width: Value(width),
+      height: Value(height),
+      trackNumber: Value(trackNumber),
+      isFavorite: Value(isFavorite),
+      modifiedAt: Value(modifiedAt),
+      indexedAt: Value(indexedAt),
+    );
+  }
+
+  factory MediaLibraryItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MediaLibraryItem(
+      uri: serializer.fromJson<String>(json['uri']),
+      path: serializer.fromJson<String>(json['path']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      artist: serializer.fromJson<String>(json['artist']),
+      album: serializer.fromJson<String>(json['album']),
+      albumId: serializer.fromJson<String>(json['albumId']),
+      folderId: serializer.fromJson<String>(json['folderId']),
+      folderName: serializer.fromJson<String>(json['folderName']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      width: serializer.fromJson<int>(json['width']),
+      height: serializer.fromJson<int>(json['height']),
+      trackNumber: serializer.fromJson<int>(json['trackNumber']),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
+      modifiedAt: serializer.fromJson<DateTime>(json['modifiedAt']),
+      indexedAt: serializer.fromJson<DateTime>(json['indexedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uri': serializer.toJson<String>(uri),
+      'path': serializer.toJson<String>(path),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'artist': serializer.toJson<String>(artist),
+      'album': serializer.toJson<String>(album),
+      'albumId': serializer.toJson<String>(albumId),
+      'folderId': serializer.toJson<String>(folderId),
+      'folderName': serializer.toJson<String>(folderName),
+      'durationMs': serializer.toJson<int>(durationMs),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'width': serializer.toJson<int>(width),
+      'height': serializer.toJson<int>(height),
+      'trackNumber': serializer.toJson<int>(trackNumber),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
+      'modifiedAt': serializer.toJson<DateTime>(modifiedAt),
+      'indexedAt': serializer.toJson<DateTime>(indexedAt),
+    };
+  }
+
+  MediaLibraryItem copyWith({
+    String? uri,
+    String? path,
+    String? kind,
+    String? title,
+    String? artist,
+    String? album,
+    String? albumId,
+    String? folderId,
+    String? folderName,
+    int? durationMs,
+    int? sizeBytes,
+    int? width,
+    int? height,
+    int? trackNumber,
+    bool? isFavorite,
+    DateTime? modifiedAt,
+    DateTime? indexedAt,
+  }) => MediaLibraryItem(
+    uri: uri ?? this.uri,
+    path: path ?? this.path,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    artist: artist ?? this.artist,
+    album: album ?? this.album,
+    albumId: albumId ?? this.albumId,
+    folderId: folderId ?? this.folderId,
+    folderName: folderName ?? this.folderName,
+    durationMs: durationMs ?? this.durationMs,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    trackNumber: trackNumber ?? this.trackNumber,
+    isFavorite: isFavorite ?? this.isFavorite,
+    modifiedAt: modifiedAt ?? this.modifiedAt,
+    indexedAt: indexedAt ?? this.indexedAt,
+  );
+  MediaLibraryItem copyWithCompanion(MediaLibraryItemsCompanion data) {
+    return MediaLibraryItem(
+      uri: data.uri.present ? data.uri.value : this.uri,
+      path: data.path.present ? data.path.value : this.path,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      artist: data.artist.present ? data.artist.value : this.artist,
+      album: data.album.present ? data.album.value : this.album,
+      albumId: data.albumId.present ? data.albumId.value : this.albumId,
+      folderId: data.folderId.present ? data.folderId.value : this.folderId,
+      folderName: data.folderName.present
+          ? data.folderName.value
+          : this.folderName,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      width: data.width.present ? data.width.value : this.width,
+      height: data.height.present ? data.height.value : this.height,
+      trackNumber: data.trackNumber.present
+          ? data.trackNumber.value
+          : this.trackNumber,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
+      modifiedAt: data.modifiedAt.present
+          ? data.modifiedAt.value
+          : this.modifiedAt,
+      indexedAt: data.indexedAt.present ? data.indexedAt.value : this.indexedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaLibraryItem(')
+          ..write('uri: $uri, ')
+          ..write('path: $path, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('artist: $artist, ')
+          ..write('album: $album, ')
+          ..write('albumId: $albumId, ')
+          ..write('folderId: $folderId, ')
+          ..write('folderName: $folderName, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('trackNumber: $trackNumber, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('modifiedAt: $modifiedAt, ')
+          ..write('indexedAt: $indexedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    uri,
+    path,
+    kind,
+    title,
+    artist,
+    album,
+    albumId,
+    folderId,
+    folderName,
+    durationMs,
+    sizeBytes,
+    width,
+    height,
+    trackNumber,
+    isFavorite,
+    modifiedAt,
+    indexedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MediaLibraryItem &&
+          other.uri == this.uri &&
+          other.path == this.path &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.artist == this.artist &&
+          other.album == this.album &&
+          other.albumId == this.albumId &&
+          other.folderId == this.folderId &&
+          other.folderName == this.folderName &&
+          other.durationMs == this.durationMs &&
+          other.sizeBytes == this.sizeBytes &&
+          other.width == this.width &&
+          other.height == this.height &&
+          other.trackNumber == this.trackNumber &&
+          other.isFavorite == this.isFavorite &&
+          other.modifiedAt == this.modifiedAt &&
+          other.indexedAt == this.indexedAt);
+}
+
+class MediaLibraryItemsCompanion extends UpdateCompanion<MediaLibraryItem> {
+  final Value<String> uri;
+  final Value<String> path;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<String> artist;
+  final Value<String> album;
+  final Value<String> albumId;
+  final Value<String> folderId;
+  final Value<String> folderName;
+  final Value<int> durationMs;
+  final Value<int> sizeBytes;
+  final Value<int> width;
+  final Value<int> height;
+  final Value<int> trackNumber;
+  final Value<bool> isFavorite;
+  final Value<DateTime> modifiedAt;
+  final Value<DateTime> indexedAt;
+  final Value<int> rowid;
+  const MediaLibraryItemsCompanion({
+    this.uri = const Value.absent(),
+    this.path = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.artist = const Value.absent(),
+    this.album = const Value.absent(),
+    this.albumId = const Value.absent(),
+    this.folderId = const Value.absent(),
+    this.folderName = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    this.trackNumber = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    this.modifiedAt = const Value.absent(),
+    this.indexedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MediaLibraryItemsCompanion.insert({
+    required String uri,
+    required String path,
+    required String kind,
+    required String title,
+    this.artist = const Value.absent(),
+    this.album = const Value.absent(),
+    this.albumId = const Value.absent(),
+    this.folderId = const Value.absent(),
+    this.folderName = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    this.trackNumber = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    required DateTime modifiedAt,
+    required DateTime indexedAt,
+    this.rowid = const Value.absent(),
+  }) : uri = Value(uri),
+       path = Value(path),
+       kind = Value(kind),
+       title = Value(title),
+       modifiedAt = Value(modifiedAt),
+       indexedAt = Value(indexedAt);
+  static Insertable<MediaLibraryItem> custom({
+    Expression<String>? uri,
+    Expression<String>? path,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<String>? artist,
+    Expression<String>? album,
+    Expression<String>? albumId,
+    Expression<String>? folderId,
+    Expression<String>? folderName,
+    Expression<int>? durationMs,
+    Expression<int>? sizeBytes,
+    Expression<int>? width,
+    Expression<int>? height,
+    Expression<int>? trackNumber,
+    Expression<bool>? isFavorite,
+    Expression<DateTime>? modifiedAt,
+    Expression<DateTime>? indexedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (uri != null) 'uri': uri,
+      if (path != null) 'path': path,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (artist != null) 'artist': artist,
+      if (album != null) 'album': album,
+      if (albumId != null) 'album_id': albumId,
+      if (folderId != null) 'folder_id': folderId,
+      if (folderName != null) 'folder_name': folderName,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (width != null) 'width': width,
+      if (height != null) 'height': height,
+      if (trackNumber != null) 'track_number': trackNumber,
+      if (isFavorite != null) 'is_favorite': isFavorite,
+      if (modifiedAt != null) 'modified_at': modifiedAt,
+      if (indexedAt != null) 'indexed_at': indexedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MediaLibraryItemsCompanion copyWith({
+    Value<String>? uri,
+    Value<String>? path,
+    Value<String>? kind,
+    Value<String>? title,
+    Value<String>? artist,
+    Value<String>? album,
+    Value<String>? albumId,
+    Value<String>? folderId,
+    Value<String>? folderName,
+    Value<int>? durationMs,
+    Value<int>? sizeBytes,
+    Value<int>? width,
+    Value<int>? height,
+    Value<int>? trackNumber,
+    Value<bool>? isFavorite,
+    Value<DateTime>? modifiedAt,
+    Value<DateTime>? indexedAt,
+    Value<int>? rowid,
+  }) {
+    return MediaLibraryItemsCompanion(
+      uri: uri ?? this.uri,
+      path: path ?? this.path,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      albumId: albumId ?? this.albumId,
+      folderId: folderId ?? this.folderId,
+      folderName: folderName ?? this.folderName,
+      durationMs: durationMs ?? this.durationMs,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      trackNumber: trackNumber ?? this.trackNumber,
+      isFavorite: isFavorite ?? this.isFavorite,
+      modifiedAt: modifiedAt ?? this.modifiedAt,
+      indexedAt: indexedAt ?? this.indexedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uri.present) {
+      map['uri'] = Variable<String>(uri.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (artist.present) {
+      map['artist'] = Variable<String>(artist.value);
+    }
+    if (album.present) {
+      map['album'] = Variable<String>(album.value);
+    }
+    if (albumId.present) {
+      map['album_id'] = Variable<String>(albumId.value);
+    }
+    if (folderId.present) {
+      map['folder_id'] = Variable<String>(folderId.value);
+    }
+    if (folderName.present) {
+      map['folder_name'] = Variable<String>(folderName.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (width.present) {
+      map['width'] = Variable<int>(width.value);
+    }
+    if (height.present) {
+      map['height'] = Variable<int>(height.value);
+    }
+    if (trackNumber.present) {
+      map['track_number'] = Variable<int>(trackNumber.value);
+    }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
+    if (modifiedAt.present) {
+      map['modified_at'] = Variable<DateTime>(modifiedAt.value);
+    }
+    if (indexedAt.present) {
+      map['indexed_at'] = Variable<DateTime>(indexedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaLibraryItemsCompanion(')
+          ..write('uri: $uri, ')
+          ..write('path: $path, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('artist: $artist, ')
+          ..write('album: $album, ')
+          ..write('albumId: $albumId, ')
+          ..write('folderId: $folderId, ')
+          ..write('folderName: $folderName, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('trackNumber: $trackNumber, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('modifiedAt: $modifiedAt, ')
+          ..write('indexedAt: $indexedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -13060,6 +13988,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PdfLibraryItemsTable pdfLibraryItems = $PdfLibraryItemsTable(
     this,
   );
+  late final $MediaLibraryItemsTable mediaLibraryItems =
+      $MediaLibraryItemsTable(this);
   late final Index idxDashboardOrder = Index(
     'idx_dashboard_order',
     'CREATE INDEX idx_dashboard_order ON dashboard_modules (is_hidden, sort_order)',
@@ -13116,6 +14046,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_pdf_library_recent',
     'CREATE INDEX idx_pdf_library_recent ON pdf_library_items (is_starred, last_opened_at, modified_at)',
   );
+  late final Index idxMediaLibraryKind = Index(
+    'idx_media_library_kind',
+    'CREATE INDEX idx_media_library_kind ON media_library_items (kind, modified_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -13147,6 +14081,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     communicationShortcuts,
     converterRecords,
     pdfLibraryItems,
+    mediaLibraryItems,
     idxDashboardOrder,
     idxActivityCreated,
     idxMiniappEnabled,
@@ -13161,6 +14096,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxBrowserHistoryVisited,
     idxConverterCreated,
     idxPdfLibraryRecent,
+    idxMediaLibraryKind,
   ];
 }
 
@@ -20221,6 +21157,466 @@ typedef $$PdfLibraryItemsTableProcessedTableManager =
       PdfLibraryItem,
       PrefetchHooks Function()
     >;
+typedef $$MediaLibraryItemsTableCreateCompanionBuilder =
+    MediaLibraryItemsCompanion Function({
+      required String uri,
+      required String path,
+      required String kind,
+      required String title,
+      Value<String> artist,
+      Value<String> album,
+      Value<String> albumId,
+      Value<String> folderId,
+      Value<String> folderName,
+      Value<int> durationMs,
+      Value<int> sizeBytes,
+      Value<int> width,
+      Value<int> height,
+      Value<int> trackNumber,
+      Value<bool> isFavorite,
+      required DateTime modifiedAt,
+      required DateTime indexedAt,
+      Value<int> rowid,
+    });
+typedef $$MediaLibraryItemsTableUpdateCompanionBuilder =
+    MediaLibraryItemsCompanion Function({
+      Value<String> uri,
+      Value<String> path,
+      Value<String> kind,
+      Value<String> title,
+      Value<String> artist,
+      Value<String> album,
+      Value<String> albumId,
+      Value<String> folderId,
+      Value<String> folderName,
+      Value<int> durationMs,
+      Value<int> sizeBytes,
+      Value<int> width,
+      Value<int> height,
+      Value<int> trackNumber,
+      Value<bool> isFavorite,
+      Value<DateTime> modifiedAt,
+      Value<DateTime> indexedAt,
+      Value<int> rowid,
+    });
+
+class $$MediaLibraryItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $MediaLibraryItemsTable> {
+  $$MediaLibraryItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uri => $composableBuilder(
+    column: $table.uri,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get artist => $composableBuilder(
+    column: $table.artist,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get album => $composableBuilder(
+    column: $table.album,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get albumId => $composableBuilder(
+    column: $table.albumId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folderId => $composableBuilder(
+    column: $table.folderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folderName => $composableBuilder(
+    column: $table.folderName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get indexedAt => $composableBuilder(
+    column: $table.indexedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MediaLibraryItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MediaLibraryItemsTable> {
+  $$MediaLibraryItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uri => $composableBuilder(
+    column: $table.uri,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get artist => $composableBuilder(
+    column: $table.artist,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get album => $composableBuilder(
+    column: $table.album,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get albumId => $composableBuilder(
+    column: $table.albumId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folderId => $composableBuilder(
+    column: $table.folderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folderName => $composableBuilder(
+    column: $table.folderName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get indexedAt => $composableBuilder(
+    column: $table.indexedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MediaLibraryItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MediaLibraryItemsTable> {
+  $$MediaLibraryItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uri =>
+      $composableBuilder(column: $table.uri, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get artist =>
+      $composableBuilder(column: $table.artist, builder: (column) => column);
+
+  GeneratedColumn<String> get album =>
+      $composableBuilder(column: $table.album, builder: (column) => column);
+
+  GeneratedColumn<String> get albumId =>
+      $composableBuilder(column: $table.albumId, builder: (column) => column);
+
+  GeneratedColumn<String> get folderId =>
+      $composableBuilder(column: $table.folderId, builder: (column) => column);
+
+  GeneratedColumn<String> get folderName => $composableBuilder(
+    column: $table.folderName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<int> get width =>
+      $composableBuilder(column: $table.width, builder: (column) => column);
+
+  GeneratedColumn<int> get height =>
+      $composableBuilder(column: $table.height, builder: (column) => column);
+
+  GeneratedColumn<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get indexedAt =>
+      $composableBuilder(column: $table.indexedAt, builder: (column) => column);
+}
+
+class $$MediaLibraryItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MediaLibraryItemsTable,
+          MediaLibraryItem,
+          $$MediaLibraryItemsTableFilterComposer,
+          $$MediaLibraryItemsTableOrderingComposer,
+          $$MediaLibraryItemsTableAnnotationComposer,
+          $$MediaLibraryItemsTableCreateCompanionBuilder,
+          $$MediaLibraryItemsTableUpdateCompanionBuilder,
+          (
+            MediaLibraryItem,
+            BaseReferences<
+              _$AppDatabase,
+              $MediaLibraryItemsTable,
+              MediaLibraryItem
+            >,
+          ),
+          MediaLibraryItem,
+          PrefetchHooks Function()
+        > {
+  $$MediaLibraryItemsTableTableManager(
+    _$AppDatabase db,
+    $MediaLibraryItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MediaLibraryItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MediaLibraryItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MediaLibraryItemsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> uri = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> artist = const Value.absent(),
+                Value<String> album = const Value.absent(),
+                Value<String> albumId = const Value.absent(),
+                Value<String> folderId = const Value.absent(),
+                Value<String> folderName = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<int> width = const Value.absent(),
+                Value<int> height = const Value.absent(),
+                Value<int> trackNumber = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
+                Value<DateTime> modifiedAt = const Value.absent(),
+                Value<DateTime> indexedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MediaLibraryItemsCompanion(
+                uri: uri,
+                path: path,
+                kind: kind,
+                title: title,
+                artist: artist,
+                album: album,
+                albumId: albumId,
+                folderId: folderId,
+                folderName: folderName,
+                durationMs: durationMs,
+                sizeBytes: sizeBytes,
+                width: width,
+                height: height,
+                trackNumber: trackNumber,
+                isFavorite: isFavorite,
+                modifiedAt: modifiedAt,
+                indexedAt: indexedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String uri,
+                required String path,
+                required String kind,
+                required String title,
+                Value<String> artist = const Value.absent(),
+                Value<String> album = const Value.absent(),
+                Value<String> albumId = const Value.absent(),
+                Value<String> folderId = const Value.absent(),
+                Value<String> folderName = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<int> width = const Value.absent(),
+                Value<int> height = const Value.absent(),
+                Value<int> trackNumber = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
+                required DateTime modifiedAt,
+                required DateTime indexedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MediaLibraryItemsCompanion.insert(
+                uri: uri,
+                path: path,
+                kind: kind,
+                title: title,
+                artist: artist,
+                album: album,
+                albumId: albumId,
+                folderId: folderId,
+                folderName: folderName,
+                durationMs: durationMs,
+                sizeBytes: sizeBytes,
+                width: width,
+                height: height,
+                trackNumber: trackNumber,
+                isFavorite: isFavorite,
+                modifiedAt: modifiedAt,
+                indexedAt: indexedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MediaLibraryItemsTable, MediaLibraryItem>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MediaLibraryItemsTable,
+                    MediaLibraryItem
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MediaLibraryItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MediaLibraryItemsTable,
+      MediaLibraryItem,
+      $$MediaLibraryItemsTableFilterComposer,
+      $$MediaLibraryItemsTableOrderingComposer,
+      $$MediaLibraryItemsTableAnnotationComposer,
+      $$MediaLibraryItemsTableCreateCompanionBuilder,
+      $$MediaLibraryItemsTableUpdateCompanionBuilder,
+      (
+        MediaLibraryItem,
+        BaseReferences<
+          _$AppDatabase,
+          $MediaLibraryItemsTable,
+          MediaLibraryItem
+        >,
+      ),
+      MediaLibraryItem,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -20280,4 +21676,6 @@ class $AppDatabaseManager {
       $$ConverterRecordsTableTableManager(_db, _db.converterRecords);
   $$PdfLibraryItemsTableTableManager get pdfLibraryItems =>
       $$PdfLibraryItemsTableTableManager(_db, _db.pdfLibraryItems);
+  $$MediaLibraryItemsTableTableManager get mediaLibraryItems =>
+      $$MediaLibraryItemsTableTableManager(_db, _db.mediaLibraryItems);
 }

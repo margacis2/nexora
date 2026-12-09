@@ -26,7 +26,8 @@ class MainActivity : FlutterActivity() {
         private const val GCM_TAG_BITS = 128
     }
 
-    private val pdfToolboxPlugin = PdfToolboxPlugin()
+    private lateinit var pdfToolboxPlugin: PdfToolboxPlugin
+    private lateinit var storagePlugin: NexoraStoragePlugin
     private lateinit var webViewPlugin: NexoraWebViewPlugin
     private lateinit var platformChannel: MethodChannel
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -35,7 +36,12 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        pdfToolboxPlugin.register(flutterEngine.dartExecutor.binaryMessenger)
+        pdfToolboxPlugin = PdfToolboxPlugin(applicationContext).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
+        storagePlugin = NexoraStoragePlugin(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
         webViewPlugin = NexoraWebViewPlugin(flutterEngine).also { it.register() }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)
@@ -193,6 +199,14 @@ class MainActivity : FlutterActivity() {
                 res.success(map)
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (::storagePlugin.isInitialized && storagePlugin.handleActivityResult(requestCode, resultCode, data)) {
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onTrimMemory(level: Int) {

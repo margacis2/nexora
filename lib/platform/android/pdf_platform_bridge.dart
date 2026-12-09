@@ -105,4 +105,55 @@ class PdfPlatformBridge {
     });
     return res ?? const [];
   }
+
+  Future<({int pageCount, String thumbnailPath})?> renderThumbnail({
+    required String path,
+    required String outputPath,
+    int maxWidth = 260,
+  }) async {
+    if (!isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>(
+        'renderThumbnail',
+        {
+          'path': path,
+          'outputPath': outputPath,
+          'maxWidth': maxWidth,
+        },
+      );
+      if (raw == null) return null;
+      return (
+        pageCount: (raw['pageCount'] as num?)?.toInt() ?? 0,
+        thumbnailPath: (raw['thumbnailPath'] as String?) ?? outputPath,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> compressPdf({
+    required String sourcePath,
+    required String outputPath,
+    int quality = 65,
+    double scale = 1.2,
+  }) async {
+    final res = await _channel.invokeMethod<String>('compressPdf', {
+      'sourcePath': sourcePath,
+      'outputPath': outputPath,
+      'quality': quality,
+      'scale': scale,
+    });
+    return res ?? outputPath;
+  }
+
+  Future<String> imagesToPdf({
+    required List<String> imagePaths,
+    required String outputPath,
+  }) async {
+    final res = await _channel.invokeMethod<String>('imagesToPdf', {
+      'imagePaths': imagePaths,
+      'outputPath': outputPath,
+    });
+    return res ?? outputPath;
+  }
 }

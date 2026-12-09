@@ -11,6 +11,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/permissions/permission_manager.dart';
 import '../../core/search/universal_search_service.dart';
 import '../../core/security/security_service.dart';
+import '../../core/storage/storage_permission_service.dart';
 import '../../platform/android/android_platform_bridge.dart';
 
 /// Singleton Drift database instance provider (override in tests with in-memory DB).
@@ -22,6 +23,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final androidPlatformBridgeProvider = Provider<AndroidPlatformBridge>((ref) {
   return const AndroidPlatformBridge();
+});
+
+final storagePermissionServiceProvider = Provider<StoragePermissionService>((ref) {
+  return const StoragePermissionService();
 });
 
 final securityServiceProvider = Provider<SecurityService>((ref) {

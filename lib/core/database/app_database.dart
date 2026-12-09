@@ -300,6 +300,27 @@ class ConverterRecords extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+@TableIndex(
+  name: 'idx_pdf_library_recent',
+  columns: {#isStarred, #lastOpenedAt, #modifiedAt},
+)
+class PdfLibraryItems extends Table {
+  TextColumn get path => text()();
+  TextColumn get name => text()();
+  TextColumn get folder => text()();
+  IntColumn get sizeBytes => integer()();
+  DateTimeColumn get modifiedAt => dateTime()();
+  IntColumn get pageCount => integer().nullable()();
+  TextColumn get thumbnailPath => text().nullable()();
+  BoolColumn get isStarred => boolean().withDefault(const Constant(false))();
+  IntColumn get lastPage => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastOpenedAt => dateTime().nullable()();
+  DateTimeColumn get indexedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {path};
+}
+
 @DriftDatabase(
   tables: [
     DashboardModules,
@@ -325,6 +346,7 @@ class ConverterRecords extends Table {
     MediaPlaybackStates,
     CommunicationShortcuts,
     ConverterRecords,
+    PdfLibraryItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -332,7 +354,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? openPersistentExecutor());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -360,6 +382,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(miniAppRecents);
             await m.createTable(miniAppCssOverrides);
             await m.createIndex(idxMiniappRecentsUpdated);
+          }
+          if (from < 3) {
+            await m.createTable(pdfLibraryItems);
+            await m.createIndex(idxPdfLibraryRecent);
           }
         },
         beforeOpen: (details) async {
@@ -651,6 +677,50 @@ class AppDatabase extends _$AppDatabase {
   }
 
   // ---------------------------------------------------------------------------
+  // PDF Library index helpers
+  // ---------------------------------------------------------------------------
+
+  Stream<List<PdfLibraryItem>> watchPdfLibraryItems() {
+    return (select(pdfLibraryItems)
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.modifiedAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Future<List<PdfLibraryItem>> getPdfLibraryItems() {
+    return select(pdfLibraryItems).get();
+  }
+
+  Future<void> setPdfStarred(String path, bool starred) {
+    return (update(pdfLibraryItems)..where((t) => t.path.equals(path))).write(
+      PdfLibraryItemsCompanion(isStarred: Value(starred)),
+    );
+  }
+
+  Future<void> updatePdfLastPage(String path, int pageIndex) {
+    return (update(pdfLibraryItems)..where((t) => t.path.equals(path))).write(
+      PdfLibraryItemsCompanion(
+        lastPage: Value(pageIndex),
+        lastOpenedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  Future<void> updatePdfMetadata(
+    String path, {
+    int? pageCount,
+    String? thumbnailPath,
+  }) {
+    return (update(pdfLibraryItems)..where((t) => t.path.equals(path))).write(
+      PdfLibraryItemsCompanion(
+        pageCount: Value.absentIfNull(pageCount),
+        thumbnailPath: Value.absentIfNull(thumbnailPath),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Export / Backup / Wipe user data
   // ---------------------------------------------------------------------------
 
@@ -865,6 +935,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(mediaPlaybackStates).go();
       await delete(communicationShortcuts).go();
       await delete(converterRecords).go();
+      await delete(pdfLibraryItems).go();
       await delete(appSettings).go();
     });
   }

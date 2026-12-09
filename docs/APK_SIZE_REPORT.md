@@ -121,4 +121,5 @@ Tracked against the Milestone 8 (`50517a9`) `arm64-v8a` release split baseline o
 | **Section 1** | Mini-app `webapp` type, `NexoraWebViewPlugin.kt` (`androidx.webkit:1.15.0`), `PopScope`, `MiniAppSessionManager` & Recents UI/Drift v2 | `25,319,069` B (`24.15 MiB` / `24.1MB`) | `+131,912` B (`+128.82 KiB`) | `+131,912` B (`+0.13 MiB`) |
 | **Section 2** | `nexora-miniapps/apps/instagram` webapp package (`cssVersion` support; NOT bundled in APK, seed index JSON only) | `25,319,225` B (`24.15 MiB` / `24.1MB`) | `+156` B (`+0.15 KiB`) | `+132,068` B (`+0.13 MiB`) |
 | **Section 3** | Converter unit+value swap (`swapUnitAndValue`, animated rotation) & searchable flag currency picker with stale/favorite/last-pair support | `25,319,361` B (`24.15 MiB` / `24.1MB`) | `+136` B (`+0.13 KiB`) | `+132,204` B (`+0.13 MiB`) |
+| **Section 4** | PDF Library first (`PdfLibraryItems` Drift v3), `NexoraStoragePlugin.kt` (`MediaStore`/SAF/`FileProvider`/`Print`), LRU continuous Viewer, `Compress` & `Images -> PDF` | `25,452,265` B (`24.27 MiB` / `24.3MB`) | `+132,904` B (`+129.79 KiB`) | `+265,108` B (`+0.25 MiB`) |
 

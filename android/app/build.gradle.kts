@@ -4,10 +4,28 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val isPlayFlavor: Boolean =
+    project.findProperty("playFlavor")?.toString()?.toBooleanStrictOrNull() == true
+
 android {
     namespace = "com.nexora.app"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    sourceSets {
+        getByName("main") {
+            if (!isPlayFlavor) {
+                // Merges MANAGE_EXTERNAL_STORAGE only for sideload builds (default);
+                // pass -PplayFlavor=true to produce a Play-compliant SAF + MediaStore build.
+                getByName("release").manifest.srcFile("src/sideload/AndroidManifest.xml")
+                getByName("debug").manifest.srcFile("src/sideload/AndroidManifest.xml")
+            }
+        }
+    }
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -22,6 +40,7 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+        buildConfigField("boolean", "IS_PLAY_FLAVOR", isPlayFlavor.toString())
     }
 
     buildTypes {

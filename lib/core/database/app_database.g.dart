@@ -11498,6 +11498,677 @@ class ConverterRecordsCompanion extends UpdateCompanion<ConverterRecord> {
   }
 }
 
+class $PdfLibraryItemsTable extends PdfLibraryItems
+    with TableInfo<$PdfLibraryItemsTable, PdfLibraryItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PdfLibraryItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _folderMeta = const VerificationMeta('folder');
+  @override
+  late final GeneratedColumn<String> folder = GeneratedColumn<String>(
+    'folder',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modifiedAtMeta = const VerificationMeta(
+    'modifiedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> modifiedAt = GeneratedColumn<DateTime>(
+    'modified_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pageCountMeta = const VerificationMeta(
+    'pageCount',
+  );
+  @override
+  late final GeneratedColumn<int> pageCount = GeneratedColumn<int>(
+    'page_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _thumbnailPathMeta = const VerificationMeta(
+    'thumbnailPath',
+  );
+  @override
+  late final GeneratedColumn<String> thumbnailPath = GeneratedColumn<String>(
+    'thumbnail_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isStarredMeta = const VerificationMeta(
+    'isStarred',
+  );
+  @override
+  late final GeneratedColumn<bool> isStarred = GeneratedColumn<bool>(
+    'is_starred',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_starred" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _lastPageMeta = const VerificationMeta(
+    'lastPage',
+  );
+  @override
+  late final GeneratedColumn<int> lastPage = GeneratedColumn<int>(
+    'last_page',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastOpenedAtMeta = const VerificationMeta(
+    'lastOpenedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastOpenedAt = GeneratedColumn<DateTime>(
+    'last_opened_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _indexedAtMeta = const VerificationMeta(
+    'indexedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> indexedAt = GeneratedColumn<DateTime>(
+    'indexed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    path,
+    name,
+    folder,
+    sizeBytes,
+    modifiedAt,
+    pageCount,
+    thumbnailPath,
+    isStarred,
+    lastPage,
+    lastOpenedAt,
+    indexedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pdf_library_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PdfLibraryItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('folder')) {
+      context.handle(
+        _folderMeta,
+        folder.isAcceptableOrUnknown(data['folder']!, _folderMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_folderMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sizeBytesMeta);
+    }
+    if (data.containsKey('modified_at')) {
+      context.handle(
+        _modifiedAtMeta,
+        modifiedAt.isAcceptableOrUnknown(data['modified_at']!, _modifiedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modifiedAtMeta);
+    }
+    if (data.containsKey('page_count')) {
+      context.handle(
+        _pageCountMeta,
+        pageCount.isAcceptableOrUnknown(data['page_count']!, _pageCountMeta),
+      );
+    }
+    if (data.containsKey('thumbnail_path')) {
+      context.handle(
+        _thumbnailPathMeta,
+        thumbnailPath.isAcceptableOrUnknown(
+          data['thumbnail_path']!,
+          _thumbnailPathMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_starred')) {
+      context.handle(
+        _isStarredMeta,
+        isStarred.isAcceptableOrUnknown(data['is_starred']!, _isStarredMeta),
+      );
+    }
+    if (data.containsKey('last_page')) {
+      context.handle(
+        _lastPageMeta,
+        lastPage.isAcceptableOrUnknown(data['last_page']!, _lastPageMeta),
+      );
+    }
+    if (data.containsKey('last_opened_at')) {
+      context.handle(
+        _lastOpenedAtMeta,
+        lastOpenedAt.isAcceptableOrUnknown(
+          data['last_opened_at']!,
+          _lastOpenedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('indexed_at')) {
+      context.handle(
+        _indexedAtMeta,
+        indexedAt.isAcceptableOrUnknown(data['indexed_at']!, _indexedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_indexedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {path};
+  @override
+  PdfLibraryItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PdfLibraryItem(
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      folder: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      modifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}modified_at'],
+      )!,
+      pageCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page_count'],
+      ),
+      thumbnailPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thumbnail_path'],
+      ),
+      isStarred: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_starred'],
+      )!,
+      lastPage: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_page'],
+      )!,
+      lastOpenedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_opened_at'],
+      ),
+      indexedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}indexed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PdfLibraryItemsTable createAlias(String alias) {
+    return $PdfLibraryItemsTable(attachedDatabase, alias);
+  }
+}
+
+class PdfLibraryItem extends DataClass implements Insertable<PdfLibraryItem> {
+  final String path;
+  final String name;
+  final String folder;
+  final int sizeBytes;
+  final DateTime modifiedAt;
+  final int? pageCount;
+  final String? thumbnailPath;
+  final bool isStarred;
+  final int lastPage;
+  final DateTime? lastOpenedAt;
+  final DateTime indexedAt;
+  const PdfLibraryItem({
+    required this.path,
+    required this.name,
+    required this.folder,
+    required this.sizeBytes,
+    required this.modifiedAt,
+    this.pageCount,
+    this.thumbnailPath,
+    required this.isStarred,
+    required this.lastPage,
+    this.lastOpenedAt,
+    required this.indexedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['path'] = Variable<String>(path);
+    map['name'] = Variable<String>(name);
+    map['folder'] = Variable<String>(folder);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['modified_at'] = Variable<DateTime>(modifiedAt);
+    if (!nullToAbsent || pageCount != null) {
+      map['page_count'] = Variable<int>(pageCount);
+    }
+    if (!nullToAbsent || thumbnailPath != null) {
+      map['thumbnail_path'] = Variable<String>(thumbnailPath);
+    }
+    map['is_starred'] = Variable<bool>(isStarred);
+    map['last_page'] = Variable<int>(lastPage);
+    if (!nullToAbsent || lastOpenedAt != null) {
+      map['last_opened_at'] = Variable<DateTime>(lastOpenedAt);
+    }
+    map['indexed_at'] = Variable<DateTime>(indexedAt);
+    return map;
+  }
+
+  PdfLibraryItemsCompanion toCompanion(bool nullToAbsent) {
+    return PdfLibraryItemsCompanion(
+      path: Value(path),
+      name: Value(name),
+      folder: Value(folder),
+      sizeBytes: Value(sizeBytes),
+      modifiedAt: Value(modifiedAt),
+      pageCount: pageCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pageCount),
+      thumbnailPath: thumbnailPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(thumbnailPath),
+      isStarred: Value(isStarred),
+      lastPage: Value(lastPage),
+      lastOpenedAt: lastOpenedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastOpenedAt),
+      indexedAt: Value(indexedAt),
+    );
+  }
+
+  factory PdfLibraryItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PdfLibraryItem(
+      path: serializer.fromJson<String>(json['path']),
+      name: serializer.fromJson<String>(json['name']),
+      folder: serializer.fromJson<String>(json['folder']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      modifiedAt: serializer.fromJson<DateTime>(json['modifiedAt']),
+      pageCount: serializer.fromJson<int?>(json['pageCount']),
+      thumbnailPath: serializer.fromJson<String?>(json['thumbnailPath']),
+      isStarred: serializer.fromJson<bool>(json['isStarred']),
+      lastPage: serializer.fromJson<int>(json['lastPage']),
+      lastOpenedAt: serializer.fromJson<DateTime?>(json['lastOpenedAt']),
+      indexedAt: serializer.fromJson<DateTime>(json['indexedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'path': serializer.toJson<String>(path),
+      'name': serializer.toJson<String>(name),
+      'folder': serializer.toJson<String>(folder),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'modifiedAt': serializer.toJson<DateTime>(modifiedAt),
+      'pageCount': serializer.toJson<int?>(pageCount),
+      'thumbnailPath': serializer.toJson<String?>(thumbnailPath),
+      'isStarred': serializer.toJson<bool>(isStarred),
+      'lastPage': serializer.toJson<int>(lastPage),
+      'lastOpenedAt': serializer.toJson<DateTime?>(lastOpenedAt),
+      'indexedAt': serializer.toJson<DateTime>(indexedAt),
+    };
+  }
+
+  PdfLibraryItem copyWith({
+    String? path,
+    String? name,
+    String? folder,
+    int? sizeBytes,
+    DateTime? modifiedAt,
+    Value<int?> pageCount = const Value.absent(),
+    Value<String?> thumbnailPath = const Value.absent(),
+    bool? isStarred,
+    int? lastPage,
+    Value<DateTime?> lastOpenedAt = const Value.absent(),
+    DateTime? indexedAt,
+  }) => PdfLibraryItem(
+    path: path ?? this.path,
+    name: name ?? this.name,
+    folder: folder ?? this.folder,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    modifiedAt: modifiedAt ?? this.modifiedAt,
+    pageCount: pageCount.present ? pageCount.value : this.pageCount,
+    thumbnailPath: thumbnailPath.present
+        ? thumbnailPath.value
+        : this.thumbnailPath,
+    isStarred: isStarred ?? this.isStarred,
+    lastPage: lastPage ?? this.lastPage,
+    lastOpenedAt: lastOpenedAt.present ? lastOpenedAt.value : this.lastOpenedAt,
+    indexedAt: indexedAt ?? this.indexedAt,
+  );
+  PdfLibraryItem copyWithCompanion(PdfLibraryItemsCompanion data) {
+    return PdfLibraryItem(
+      path: data.path.present ? data.path.value : this.path,
+      name: data.name.present ? data.name.value : this.name,
+      folder: data.folder.present ? data.folder.value : this.folder,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      modifiedAt: data.modifiedAt.present
+          ? data.modifiedAt.value
+          : this.modifiedAt,
+      pageCount: data.pageCount.present ? data.pageCount.value : this.pageCount,
+      thumbnailPath: data.thumbnailPath.present
+          ? data.thumbnailPath.value
+          : this.thumbnailPath,
+      isStarred: data.isStarred.present ? data.isStarred.value : this.isStarred,
+      lastPage: data.lastPage.present ? data.lastPage.value : this.lastPage,
+      lastOpenedAt: data.lastOpenedAt.present
+          ? data.lastOpenedAt.value
+          : this.lastOpenedAt,
+      indexedAt: data.indexedAt.present ? data.indexedAt.value : this.indexedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PdfLibraryItem(')
+          ..write('path: $path, ')
+          ..write('name: $name, ')
+          ..write('folder: $folder, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('modifiedAt: $modifiedAt, ')
+          ..write('pageCount: $pageCount, ')
+          ..write('thumbnailPath: $thumbnailPath, ')
+          ..write('isStarred: $isStarred, ')
+          ..write('lastPage: $lastPage, ')
+          ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('indexedAt: $indexedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    path,
+    name,
+    folder,
+    sizeBytes,
+    modifiedAt,
+    pageCount,
+    thumbnailPath,
+    isStarred,
+    lastPage,
+    lastOpenedAt,
+    indexedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PdfLibraryItem &&
+          other.path == this.path &&
+          other.name == this.name &&
+          other.folder == this.folder &&
+          other.sizeBytes == this.sizeBytes &&
+          other.modifiedAt == this.modifiedAt &&
+          other.pageCount == this.pageCount &&
+          other.thumbnailPath == this.thumbnailPath &&
+          other.isStarred == this.isStarred &&
+          other.lastPage == this.lastPage &&
+          other.lastOpenedAt == this.lastOpenedAt &&
+          other.indexedAt == this.indexedAt);
+}
+
+class PdfLibraryItemsCompanion extends UpdateCompanion<PdfLibraryItem> {
+  final Value<String> path;
+  final Value<String> name;
+  final Value<String> folder;
+  final Value<int> sizeBytes;
+  final Value<DateTime> modifiedAt;
+  final Value<int?> pageCount;
+  final Value<String?> thumbnailPath;
+  final Value<bool> isStarred;
+  final Value<int> lastPage;
+  final Value<DateTime?> lastOpenedAt;
+  final Value<DateTime> indexedAt;
+  final Value<int> rowid;
+  const PdfLibraryItemsCompanion({
+    this.path = const Value.absent(),
+    this.name = const Value.absent(),
+    this.folder = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.modifiedAt = const Value.absent(),
+    this.pageCount = const Value.absent(),
+    this.thumbnailPath = const Value.absent(),
+    this.isStarred = const Value.absent(),
+    this.lastPage = const Value.absent(),
+    this.lastOpenedAt = const Value.absent(),
+    this.indexedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PdfLibraryItemsCompanion.insert({
+    required String path,
+    required String name,
+    required String folder,
+    required int sizeBytes,
+    required DateTime modifiedAt,
+    this.pageCount = const Value.absent(),
+    this.thumbnailPath = const Value.absent(),
+    this.isStarred = const Value.absent(),
+    this.lastPage = const Value.absent(),
+    this.lastOpenedAt = const Value.absent(),
+    required DateTime indexedAt,
+    this.rowid = const Value.absent(),
+  }) : path = Value(path),
+       name = Value(name),
+       folder = Value(folder),
+       sizeBytes = Value(sizeBytes),
+       modifiedAt = Value(modifiedAt),
+       indexedAt = Value(indexedAt);
+  static Insertable<PdfLibraryItem> custom({
+    Expression<String>? path,
+    Expression<String>? name,
+    Expression<String>? folder,
+    Expression<int>? sizeBytes,
+    Expression<DateTime>? modifiedAt,
+    Expression<int>? pageCount,
+    Expression<String>? thumbnailPath,
+    Expression<bool>? isStarred,
+    Expression<int>? lastPage,
+    Expression<DateTime>? lastOpenedAt,
+    Expression<DateTime>? indexedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (path != null) 'path': path,
+      if (name != null) 'name': name,
+      if (folder != null) 'folder': folder,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (modifiedAt != null) 'modified_at': modifiedAt,
+      if (pageCount != null) 'page_count': pageCount,
+      if (thumbnailPath != null) 'thumbnail_path': thumbnailPath,
+      if (isStarred != null) 'is_starred': isStarred,
+      if (lastPage != null) 'last_page': lastPage,
+      if (lastOpenedAt != null) 'last_opened_at': lastOpenedAt,
+      if (indexedAt != null) 'indexed_at': indexedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PdfLibraryItemsCompanion copyWith({
+    Value<String>? path,
+    Value<String>? name,
+    Value<String>? folder,
+    Value<int>? sizeBytes,
+    Value<DateTime>? modifiedAt,
+    Value<int?>? pageCount,
+    Value<String?>? thumbnailPath,
+    Value<bool>? isStarred,
+    Value<int>? lastPage,
+    Value<DateTime?>? lastOpenedAt,
+    Value<DateTime>? indexedAt,
+    Value<int>? rowid,
+  }) {
+    return PdfLibraryItemsCompanion(
+      path: path ?? this.path,
+      name: name ?? this.name,
+      folder: folder ?? this.folder,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      modifiedAt: modifiedAt ?? this.modifiedAt,
+      pageCount: pageCount ?? this.pageCount,
+      thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+      isStarred: isStarred ?? this.isStarred,
+      lastPage: lastPage ?? this.lastPage,
+      lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+      indexedAt: indexedAt ?? this.indexedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (folder.present) {
+      map['folder'] = Variable<String>(folder.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (modifiedAt.present) {
+      map['modified_at'] = Variable<DateTime>(modifiedAt.value);
+    }
+    if (pageCount.present) {
+      map['page_count'] = Variable<int>(pageCount.value);
+    }
+    if (thumbnailPath.present) {
+      map['thumbnail_path'] = Variable<String>(thumbnailPath.value);
+    }
+    if (isStarred.present) {
+      map['is_starred'] = Variable<bool>(isStarred.value);
+    }
+    if (lastPage.present) {
+      map['last_page'] = Variable<int>(lastPage.value);
+    }
+    if (lastOpenedAt.present) {
+      map['last_opened_at'] = Variable<DateTime>(lastOpenedAt.value);
+    }
+    if (indexedAt.present) {
+      map['indexed_at'] = Variable<DateTime>(indexedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PdfLibraryItemsCompanion(')
+          ..write('path: $path, ')
+          ..write('name: $name, ')
+          ..write('folder: $folder, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('modifiedAt: $modifiedAt, ')
+          ..write('pageCount: $pageCount, ')
+          ..write('thumbnailPath: $thumbnailPath, ')
+          ..write('isStarred: $isStarred, ')
+          ..write('lastPage: $lastPage, ')
+          ..write('lastOpenedAt: $lastOpenedAt, ')
+          ..write('indexedAt: $indexedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -11536,6 +12207,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CommunicationShortcutsTable communicationShortcuts =
       $CommunicationShortcutsTable(this);
   late final $ConverterRecordsTable converterRecords = $ConverterRecordsTable(
+    this,
+  );
+  late final $PdfLibraryItemsTable pdfLibraryItems = $PdfLibraryItemsTable(
     this,
   );
   late final Index idxDashboardOrder = Index(
@@ -11586,6 +12260,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_converter_created',
     'CREATE INDEX idx_converter_created ON converter_records (is_favorite, created_at)',
   );
+  late final Index idxPdfLibraryRecent = Index(
+    'idx_pdf_library_recent',
+    'CREATE INDEX idx_pdf_library_recent ON pdf_library_items (is_starred, last_opened_at, modified_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11614,6 +12292,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mediaPlaybackStates,
     communicationShortcuts,
     converterRecords,
+    pdfLibraryItems,
     idxDashboardOrder,
     idxActivityCreated,
     idxMiniappEnabled,
@@ -11626,6 +12305,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxExpensesOccurred,
     idxBrowserHistoryVisited,
     idxConverterCreated,
+    idxPdfLibraryRecent,
   ];
 }
 
@@ -17859,6 +18539,341 @@ typedef $$ConverterRecordsTableProcessedTableManager =
       ConverterRecord,
       PrefetchHooks Function()
     >;
+typedef $$PdfLibraryItemsTableCreateCompanionBuilder =
+    PdfLibraryItemsCompanion Function({
+      required String path,
+      required String name,
+      required String folder,
+      required int sizeBytes,
+      required DateTime modifiedAt,
+      Value<int?> pageCount,
+      Value<String?> thumbnailPath,
+      Value<bool> isStarred,
+      Value<int> lastPage,
+      Value<DateTime?> lastOpenedAt,
+      required DateTime indexedAt,
+      Value<int> rowid,
+    });
+typedef $$PdfLibraryItemsTableUpdateCompanionBuilder =
+    PdfLibraryItemsCompanion Function({
+      Value<String> path,
+      Value<String> name,
+      Value<String> folder,
+      Value<int> sizeBytes,
+      Value<DateTime> modifiedAt,
+      Value<int?> pageCount,
+      Value<String?> thumbnailPath,
+      Value<bool> isStarred,
+      Value<int> lastPage,
+      Value<DateTime?> lastOpenedAt,
+      Value<DateTime> indexedAt,
+      Value<int> rowid,
+    });
+
+class $$PdfLibraryItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $PdfLibraryItemsTable> {
+  $$PdfLibraryItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folder => $composableBuilder(
+    column: $table.folder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pageCount => $composableBuilder(
+    column: $table.pageCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get thumbnailPath => $composableBuilder(
+    column: $table.thumbnailPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isStarred => $composableBuilder(
+    column: $table.isStarred,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPage => $composableBuilder(
+    column: $table.lastPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get indexedAt => $composableBuilder(
+    column: $table.indexedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PdfLibraryItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PdfLibraryItemsTable> {
+  $$PdfLibraryItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folder => $composableBuilder(
+    column: $table.folder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pageCount => $composableBuilder(
+    column: $table.pageCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get thumbnailPath => $composableBuilder(
+    column: $table.thumbnailPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isStarred => $composableBuilder(
+    column: $table.isStarred,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastPage => $composableBuilder(
+    column: $table.lastPage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get indexedAt => $composableBuilder(
+    column: $table.indexedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PdfLibraryItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PdfLibraryItemsTable> {
+  $$PdfLibraryItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get folder =>
+      $composableBuilder(column: $table.folder, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get pageCount =>
+      $composableBuilder(column: $table.pageCount, builder: (column) => column);
+
+  GeneratedColumn<String> get thumbnailPath => $composableBuilder(
+    column: $table.thumbnailPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isStarred =>
+      $composableBuilder(column: $table.isStarred, builder: (column) => column);
+
+  GeneratedColumn<int> get lastPage =>
+      $composableBuilder(column: $table.lastPage, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastOpenedAt => $composableBuilder(
+    column: $table.lastOpenedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get indexedAt =>
+      $composableBuilder(column: $table.indexedAt, builder: (column) => column);
+}
+
+class $$PdfLibraryItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PdfLibraryItemsTable,
+          PdfLibraryItem,
+          $$PdfLibraryItemsTableFilterComposer,
+          $$PdfLibraryItemsTableOrderingComposer,
+          $$PdfLibraryItemsTableAnnotationComposer,
+          $$PdfLibraryItemsTableCreateCompanionBuilder,
+          $$PdfLibraryItemsTableUpdateCompanionBuilder,
+          (
+            PdfLibraryItem,
+            BaseReferences<
+              _$AppDatabase,
+              $PdfLibraryItemsTable,
+              PdfLibraryItem
+            >,
+          ),
+          PdfLibraryItem,
+          PrefetchHooks Function()
+        > {
+  $$PdfLibraryItemsTableTableManager(
+    _$AppDatabase db,
+    $PdfLibraryItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PdfLibraryItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PdfLibraryItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PdfLibraryItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> path = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> folder = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<DateTime> modifiedAt = const Value.absent(),
+                Value<int?> pageCount = const Value.absent(),
+                Value<String?> thumbnailPath = const Value.absent(),
+                Value<bool> isStarred = const Value.absent(),
+                Value<int> lastPage = const Value.absent(),
+                Value<DateTime?> lastOpenedAt = const Value.absent(),
+                Value<DateTime> indexedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PdfLibraryItemsCompanion(
+                path: path,
+                name: name,
+                folder: folder,
+                sizeBytes: sizeBytes,
+                modifiedAt: modifiedAt,
+                pageCount: pageCount,
+                thumbnailPath: thumbnailPath,
+                isStarred: isStarred,
+                lastPage: lastPage,
+                lastOpenedAt: lastOpenedAt,
+                indexedAt: indexedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String path,
+                required String name,
+                required String folder,
+                required int sizeBytes,
+                required DateTime modifiedAt,
+                Value<int?> pageCount = const Value.absent(),
+                Value<String?> thumbnailPath = const Value.absent(),
+                Value<bool> isStarred = const Value.absent(),
+                Value<int> lastPage = const Value.absent(),
+                Value<DateTime?> lastOpenedAt = const Value.absent(),
+                required DateTime indexedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PdfLibraryItemsCompanion.insert(
+                path: path,
+                name: name,
+                folder: folder,
+                sizeBytes: sizeBytes,
+                modifiedAt: modifiedAt,
+                pageCount: pageCount,
+                thumbnailPath: thumbnailPath,
+                isStarred: isStarred,
+                lastPage: lastPage,
+                lastOpenedAt: lastOpenedAt,
+                indexedAt: indexedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PdfLibraryItemsTable, PdfLibraryItem>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PdfLibraryItemsTable,
+                    PdfLibraryItem
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PdfLibraryItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PdfLibraryItemsTable,
+      PdfLibraryItem,
+      $$PdfLibraryItemsTableFilterComposer,
+      $$PdfLibraryItemsTableOrderingComposer,
+      $$PdfLibraryItemsTableAnnotationComposer,
+      $$PdfLibraryItemsTableCreateCompanionBuilder,
+      $$PdfLibraryItemsTableUpdateCompanionBuilder,
+      (
+        PdfLibraryItem,
+        BaseReferences<_$AppDatabase, $PdfLibraryItemsTable, PdfLibraryItem>,
+      ),
+      PdfLibraryItem,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -17912,4 +18927,6 @@ class $AppDatabaseManager {
       );
   $$ConverterRecordsTableTableManager get converterRecords =>
       $$ConverterRecordsTableTableManager(_db, _db.converterRecords);
+  $$PdfLibraryItemsTableTableManager get pdfLibraryItems =>
+      $$PdfLibraryItemsTableTableManager(_db, _db.pdfLibraryItems);
 }

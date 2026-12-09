@@ -120,6 +120,118 @@ class GalleryImageItem {
   }
 }
 
+class DeviceStorageStats {
+  const DeviceStorageStats({
+    required this.totalBytes,
+    required this.freeBytes,
+    required this.usedBytes,
+    required this.internalRoot,
+    required this.downloadsDir,
+    required this.dcimDir,
+    required this.documentsDir,
+    required this.picturesDir,
+    this.whatsappMediaDir,
+  });
+
+  final int totalBytes;
+  final int freeBytes;
+  final int usedBytes;
+  final String internalRoot;
+  final String downloadsDir;
+  final String dcimDir;
+  final String documentsDir;
+  final String picturesDir;
+  final String? whatsappMediaDir;
+
+  factory DeviceStorageStats.fromMap(Map<dynamic, dynamic> m) =>
+      DeviceStorageStats(
+        totalBytes: (m['totalBytes'] as num?)?.toInt() ?? 0,
+        freeBytes: (m['freeBytes'] as num?)?.toInt() ?? 0,
+        usedBytes: (m['usedBytes'] as num?)?.toInt() ?? 0,
+        internalRoot: (m['internalRoot'] as String?) ?? '',
+        downloadsDir: (m['downloadsDir'] as String?) ?? '',
+        dcimDir: (m['dcimDir'] as String?) ?? '',
+        documentsDir: (m['documentsDir'] as String?) ?? '',
+        picturesDir: (m['picturesDir'] as String?) ?? '',
+        whatsappMediaDir: m['whatsappMediaDir'] as String?,
+      );
+}
+
+class MediaStoreFileEntry {
+  const MediaStoreFileEntry({
+    required this.uri,
+    required this.path,
+    required this.name,
+    required this.mimeType,
+    required this.sizeBytes,
+    required this.modifiedAt,
+  });
+
+  final String uri;
+  final String path;
+  final String name;
+  final String mimeType;
+  final int sizeBytes;
+  final DateTime modifiedAt;
+
+  factory MediaStoreFileEntry.fromMap(Map<dynamic, dynamic> m) {
+    final modMs = (m['modifiedMs'] as num?)?.toInt() ?? 0;
+    return MediaStoreFileEntry(
+      uri: (m['uri'] as String?) ?? '',
+      path: (m['path'] as String?) ?? '',
+      name: (m['name'] as String?) ?? 'file',
+      mimeType: (m['mimeType'] as String?) ?? '',
+      sizeBytes: (m['sizeBytes'] as num?)?.toInt() ?? 0,
+      modifiedAt: DateTime.fromMillisecondsSinceEpoch(modMs, isUtc: true),
+    );
+  }
+}
+
+class MediaStoreCategoryResult {
+  const MediaStoreCategoryResult({
+    this.counts = const {},
+    this.sizes = const {},
+    this.items = const [],
+  });
+
+  final Map<String, int> counts;
+  final Map<String, int> sizes;
+  final List<MediaStoreFileEntry> items;
+}
+
+class SafDirectoryEntry {
+  const SafDirectoryEntry({
+    required this.documentId,
+    required this.uri,
+    required this.name,
+    required this.mimeType,
+    required this.isDirectory,
+    required this.sizeBytes,
+    required this.modifiedAt,
+  });
+
+  final String documentId;
+  final String uri;
+  final String name;
+  final String mimeType;
+  final bool isDirectory;
+  final int sizeBytes;
+  final DateTime modifiedAt;
+
+  factory SafDirectoryEntry.fromMap(Map<dynamic, dynamic> m) {
+    final modMs = (m['modifiedMs'] as num?)?.toInt() ?? 0;
+    return SafDirectoryEntry(
+      documentId: (m['documentId'] as String?) ?? '',
+      uri: (m['uri'] as String?) ?? '',
+      name: (m['name'] as String?) ?? '',
+      mimeType: (m['mimeType'] as String?) ?? '',
+      isDirectory: (m['isDirectory'] as bool?) ?? false,
+      sizeBytes: (m['sizeBytes'] as num?)?.toInt() ?? 0,
+      modifiedAt: DateTime.fromMillisecondsSinceEpoch(modMs, isUtc: true),
+    );
+  }
+}
+
 /// Shared storage access, MediaStore, SAF grant, printing, and external
 /// "Open with" service shared across PDF Tools (Section 4), Image Editor (Section 5),
 /// Media Center (Section 8), and File Manager (Section 9).
@@ -385,6 +497,70 @@ class StoragePermissionService {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<DeviceStorageStats?> getDeviceStorageStats() async {
+    if (!isAndroid) return null;
+    try {
+      final raw = await _storageChannel.invokeMapMethod<String, dynamic>(
+        'getDeviceStorageStats',
+      );
+      if (raw == null) return null;
+      return DeviceStorageStats.fromMap(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<MediaStoreCategoryResult> queryMediaStoreFileCategories({
+    String? category,
+  }) async {
+    if (!isAndroid) return const MediaStoreCategoryResult();
+    try {
+      final raw = await _storageChannel.invokeMapMethod<String, dynamic>(
+        'queryMediaStoreFileCategories',
+        {'category': category},
+      );
+      if (raw == null) return const MediaStoreCategoryResult();
+      final countsRaw = raw['counts'] as Map<dynamic, dynamic>? ?? const {};
+      final sizesRaw = raw['sizes'] as Map<dynamic, dynamic>? ?? const {};
+      final itemsRaw = raw['items'] as List<dynamic>? ?? const [];
+      return MediaStoreCategoryResult(
+        counts: {
+          for (final e in countsRaw.entries)
+            e.key.toString(): (e.value as num?)?.toInt() ?? 0,
+        },
+        sizes: {
+          for (final e in sizesRaw.entries)
+            e.key.toString(): (e.value as num?)?.toInt() ?? 0,
+        },
+        items: itemsRaw
+            .whereType<Map<dynamic, dynamic>>()
+            .map(MediaStoreFileEntry.fromMap)
+            .toList(growable: false),
+      );
+    } catch (_) {
+      return const MediaStoreCategoryResult();
+    }
+  }
+
+  Future<List<SafDirectoryEntry>> listSafDirectory(
+    String treeUri, {
+    String? documentId,
+  }) async {
+    if (!isAndroid) return const [];
+    try {
+      final raw = await _storageChannel.invokeListMethod<dynamic>(
+        'listSafDirectory',
+        {'treeUri': treeUri, 'documentId': documentId},
+      );
+      return (raw ?? const [])
+          .whereType<Map<dynamic, dynamic>>()
+          .map(SafDirectoryEntry.fromMap)
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
     }
   }
 

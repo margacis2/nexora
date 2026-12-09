@@ -13,6 +13,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
@@ -27,6 +28,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -231,6 +233,33 @@ class NexoraStoragePlugin(private val activity: Activity) : MethodChannel.Method
                 executor.execute {
                     val savedUri = insertImageIntoMediaStore(sourcePath, displayName, mimeType)
                     mainHandler.post { result.success(savedUri) }
+                }
+            }
+
+            "getDeviceStorageStats" -> {
+                executor.execute {
+                    val stats = collectDeviceStorageStats()
+                    mainHandler.post { result.success(stats) }
+                }
+            }
+
+            "queryMediaStoreFileCategories" -> {
+                val categoryFilter = call.argument<String>("category")
+                executor.execute {
+                    val res = queryFileCategories(categoryFilter)
+                    mainHandler.post { result.success(res) }
+                }
+            }
+
+            "listSafDirectory" -> {
+                val treeUri = call.argument<String>("treeUri")
+                val docId = call.argument<String>("documentId")
+                if (treeUri.isNullOrBlank()) {
+                    return result.success(emptyList<Map<String, Any?>>())
+                }
+                executor.execute {
+                    val rows = listSafChildren(treeUri, docId)
+                    mainHandler.post { result.success(rows) }
                 }
             }
 
@@ -620,5 +649,198 @@ class NexoraStoragePlugin(private val activity: Activity) : MethodChannel.Method
                 callback.onWriteFailed(e.message)
             }
         }
+    }
+
+    private fun collectDeviceStorageStats(): Map<String, Any?> {
+        val extRoot = Environment.getExternalStorageDirectory()
+        val stat = StatFs(extRoot.path)
+        val total = stat.totalBytes
+        val free = stat.availableBytes
+        val used = (total - free).coerceAtLeast(0L)
+
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+        val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM).absolutePath
+        val documents = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS).absolutePath
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).absolutePath
+
+        val waModern = File(extRoot, "Android/media/com.whatsapp/WhatsApp/Media")
+        val waLegacy = File(extRoot, "WhatsApp/Media")
+        val whatsappPath = when {
+            waModern.exists() -> waModern.absolutePath
+            waLegacy.exists() -> waLegacy.absolutePath
+            else -> null
+        }
+
+        return mapOf(
+            "totalBytes" to total,
+            "freeBytes" to free,
+            "usedBytes" to used,
+            "internalRoot" to extRoot.absolutePath,
+            "downloadsDir" to downloads,
+            "dcimDir" to dcim,
+            "documentsDir" to documents,
+            "picturesDir" to pictures,
+            "whatsappMediaDir" to whatsappPath,
+        )
+    }
+
+    private fun queryFileCategories(categoryFilter: String?): Map<String, Any?> {
+        val counts = mutableMapOf(
+            "images" to 0,
+            "videos" to 0,
+            "audio" to 0,
+            "documents" to 0,
+            "downloads" to 0,
+            "apks" to 0,
+            "archives" to 0,
+            "recent" to 0,
+        )
+        val sizes = mutableMapOf(
+            "images" to 0L,
+            "videos" to 0L,
+            "audio" to 0L,
+            "documents" to 0L,
+            "downloads" to 0L,
+            "apks" to 0L,
+            "archives" to 0L,
+            "recent" to 0L,
+        )
+        val items = mutableListOf<Map<String, Any?>>()
+        val filesUri = MediaStore.Files.getContentUri("external")
+        val proj = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.DISPLAY_NAME,
+            MediaStore.Files.FileColumns.DATA,
+            MediaStore.Files.FileColumns.MIME_TYPE,
+            MediaStore.Files.FileColumns.SIZE,
+            MediaStore.Files.FileColumns.DATE_MODIFIED,
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+        )
+        val sevenDaysAgoSec = (System.currentTimeMillis() / 1000L) - (7L * 24L * 3600L)
+        val docExts = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "md", "rtf", "odt")
+        val arcExts = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz")
+        val imgExts = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic")
+        val vidExts = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp")
+        val audExts = setOf("mp3", "aac", "wav", "flac", "ogg", "m4a", "opus")
+
+        runCatching {
+            activity.contentResolver.query(
+                filesUri,
+                proj,
+                "${MediaStore.Files.FileColumns.SIZE} > 0",
+                null,
+                "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC",
+            )?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
+                val dataCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATA)
+                val mimeCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
+                val modCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
+                val typeCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
+
+                var scanned = 0
+                while (c.moveToNext() && scanned < 6000) {
+                    scanned++
+                    val id = c.getLong(idCol)
+                    val path = c.getString(dataCol) ?: ""
+                    val name = c.getString(nameCol) ?: File(path).name
+                    val mime = c.getString(mimeCol) ?: ""
+                    val size = c.getLong(sizeCol)
+                    val modSec = c.getLong(modCol)
+                    val mediaType = c.getInt(typeCol)
+                    val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
+
+                    val matchedCats = mutableListOf<String>()
+                    when {
+                        mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE || imgExts.contains(ext) ->
+                            matchedCats.add("images")
+                        mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO || vidExts.contains(ext) ->
+                            matchedCats.add("videos")
+                        mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO || audExts.contains(ext) ->
+                            matchedCats.add("audio")
+                    }
+                    if (docExts.contains(ext)) matchedCats.add("documents")
+                    if (ext == "apk") matchedCats.add("apks")
+                    if (arcExts.contains(ext)) matchedCats.add("archives")
+                    if (path.contains("/Download/", ignoreCase = true) ||
+                        path.contains("/Downloads/", ignoreCase = true)
+                    ) {
+                        matchedCats.add("downloads")
+                    }
+                    if (modSec >= sevenDaysAgoSec) {
+                        matchedCats.add("recent")
+                    }
+
+                    for (cat in matchedCats) {
+                        counts[cat] = (counts[cat] ?: 0) + 1
+                        sizes[cat] = (sizes[cat] ?: 0L) + size
+                    }
+
+                    if (categoryFilter != null &&
+                        matchedCats.contains(categoryFilter) &&
+                        items.size < 400
+                    ) {
+                        val contentUri = Uri.withAppendedPath(filesUri, id.toString()).toString()
+                        items.add(
+                            mapOf(
+                                "uri" to contentUri,
+                                "path" to path,
+                                "name" to name,
+                                "mimeType" to mime,
+                                "sizeBytes" to size,
+                                "modifiedMs" to (modSec * 1000L),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return mapOf(
+            "counts" to counts,
+            "sizes" to sizes,
+            "items" to items,
+        )
+    }
+
+    private fun listSafChildren(treeUriStr: String, docId: String?): List<Map<String, Any?>> {
+        val list = mutableListOf<Map<String, Any?>>()
+        val treeUri = Uri.parse(treeUriStr)
+        val parentDocId = docId ?: DocumentsContract.getTreeDocumentId(treeUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val proj = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        runCatching {
+            activity.contentResolver.query(childrenUri, proj, null, null, null)?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val sizeCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+                val modCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+
+                while (c.moveToNext()) {
+                    val childId = c.getString(idCol)
+                    val mime = c.getString(mimeCol) ?: ""
+                    val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId).toString()
+                    list.add(
+                        mapOf(
+                            "documentId" to childId,
+                            "uri" to childUri,
+                            "name" to (c.getString(nameCol) ?: childId),
+                            "mimeType" to mime,
+                            "isDirectory" to (mime == DocumentsContract.Document.MIME_TYPE_DIR),
+                            "sizeBytes" to c.getLong(sizeCol),
+                            "modifiedMs" to c.getLong(modCol),
+                        ),
+                    )
+                }
+            }
+        }
+        return list
     }
 }

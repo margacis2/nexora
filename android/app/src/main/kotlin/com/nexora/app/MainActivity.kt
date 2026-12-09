@@ -31,6 +31,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var storagePlugin: NexoraStoragePlugin
     private lateinit var webViewPlugin: NexoraWebViewPlugin
     private lateinit var mediaPlugin: NexoraMediaPlugin
+    private lateinit var locationPlugin: NexoraLocationPlugin
     private lateinit var platformChannel: MethodChannel
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingRequestedPermissions: List<String> = emptyList()
@@ -48,6 +49,9 @@ class MainActivity : FlutterActivity() {
             it.register()
         }
         mediaPlugin = NexoraMediaPlugin(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
+        locationPlugin = NexoraLocationPlugin(applicationContext).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
 
@@ -226,6 +230,13 @@ class MainActivity : FlutterActivity() {
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        if (::locationPlugin.isInitialized) {
+            locationPlugin.dispose()
+        }
+        super.onDestroy()
     }
 
     override fun onTrimMemory(level: Int) {

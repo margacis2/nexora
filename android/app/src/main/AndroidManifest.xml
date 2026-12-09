@@ -6,6 +6,8 @@
     <!-- Optional runtime permissions gated by user approval & mini-app manifests -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
@@ -18,6 +20,7 @@
 
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:label="NEXORA"
@@ -98,6 +101,7 @@
         <package android:name="org.telegram.messenger" />
         <package android:name="app.organicmaps" />
         <package android:name="net.osmand" />
+        <package android:name="com.google.android.apps.maps" />
         <package android:name="com.collabora.libreoffice" />
         <package android:name="com.onlyoffice.documents" />
     </queries>

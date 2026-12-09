@@ -1,5 +1,6 @@
 package com.nexora.app
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -175,6 +176,18 @@ class MainActivity : FlutterActivity() {
                         pendingPermissionResult = result
                         pendingRequestedPermissions = perms
                         requestPermissions(missing.toTypedArray(), permissionRequestCode)
+                    }
+                    "getDeviceMemoryInfo" -> {
+                        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        val info = ActivityManager.MemoryInfo()
+                        am.getMemoryInfo(info)
+                        result.success(
+                            mapOf(
+                                "totalMemBytes" to info.totalMem,
+                                "availMemBytes" to info.availMem,
+                                "lowMemory" to info.lowMemory,
+                            ),
+                        )
                     }
                     else -> result.notImplemented()
                 }

@@ -173,6 +173,27 @@ class AndroidPlatformBridge {
     }
   }
 
+  /// Queries Android ActivityManager physical and available RAM in bytes.
+  Future<({int totalMemBytes, int availMemBytes, bool lowMemory})?>
+      getDeviceMemoryInfo() async {
+    if (!isAndroid) return null;
+    try {
+      final raw = await _platformChannel.invokeMapMethod<String, dynamic>(
+        'getDeviceMemoryInfo',
+      );
+      if (raw == null) return null;
+      return (
+        totalMemBytes: (raw['totalMemBytes'] as num?)?.toInt() ?? 0,
+        availMemBytes: (raw['availMemBytes'] as num?)?.toInt() ?? 0,
+        lowMemory: (raw['lowMemory'] as bool?) ?? false,
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Registers a callback triggered by Android `MainActivity.onTrimMemory`.
   void setTrimMemoryListener(void Function(int level)? onTrimMemory) {
     if (!isAndroid) return;

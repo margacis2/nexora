@@ -7166,6 +7166,849 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
   }
 }
 
+class $CalendarHistoryTable extends CalendarHistory
+    with TableInfo<$CalendarHistoryTable, CalendarHistoryData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CalendarHistoryTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<int> eventId = GeneratedColumn<int>(
+    'event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetDateMeta = const VerificationMeta(
+    'targetDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> targetDate = GeneratedColumn<DateTime>(
+    'target_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _viewedAtMeta = const VerificationMeta(
+    'viewedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> viewedAt = GeneratedColumn<DateTime>(
+    'viewed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    kind,
+    eventId,
+    title,
+    targetDate,
+    viewedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'calendar_history';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CalendarHistoryData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('target_date')) {
+      context.handle(
+        _targetDateMeta,
+        targetDate.isAcceptableOrUnknown(data['target_date']!, _targetDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetDateMeta);
+    }
+    if (data.containsKey('viewed_at')) {
+      context.handle(
+        _viewedAtMeta,
+        viewedAt.isAcceptableOrUnknown(data['viewed_at']!, _viewedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_viewedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CalendarHistoryData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CalendarHistoryData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}event_id'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      targetDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}target_date'],
+      )!,
+      viewedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}viewed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CalendarHistoryTable createAlias(String alias) {
+    return $CalendarHistoryTable(attachedDatabase, alias);
+  }
+}
+
+class CalendarHistoryData extends DataClass
+    implements Insertable<CalendarHistoryData> {
+  final int id;
+  final String kind;
+  final int? eventId;
+  final String title;
+  final DateTime targetDate;
+  final DateTime viewedAt;
+  const CalendarHistoryData({
+    required this.id,
+    required this.kind,
+    this.eventId,
+    required this.title,
+    required this.targetDate,
+    required this.viewedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || eventId != null) {
+      map['event_id'] = Variable<int>(eventId);
+    }
+    map['title'] = Variable<String>(title);
+    map['target_date'] = Variable<DateTime>(targetDate);
+    map['viewed_at'] = Variable<DateTime>(viewedAt);
+    return map;
+  }
+
+  CalendarHistoryCompanion toCompanion(bool nullToAbsent) {
+    return CalendarHistoryCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      eventId: eventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventId),
+      title: Value(title),
+      targetDate: Value(targetDate),
+      viewedAt: Value(viewedAt),
+    );
+  }
+
+  factory CalendarHistoryData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CalendarHistoryData(
+      id: serializer.fromJson<int>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      eventId: serializer.fromJson<int?>(json['eventId']),
+      title: serializer.fromJson<String>(json['title']),
+      targetDate: serializer.fromJson<DateTime>(json['targetDate']),
+      viewedAt: serializer.fromJson<DateTime>(json['viewedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kind': serializer.toJson<String>(kind),
+      'eventId': serializer.toJson<int?>(eventId),
+      'title': serializer.toJson<String>(title),
+      'targetDate': serializer.toJson<DateTime>(targetDate),
+      'viewedAt': serializer.toJson<DateTime>(viewedAt),
+    };
+  }
+
+  CalendarHistoryData copyWith({
+    int? id,
+    String? kind,
+    Value<int?> eventId = const Value.absent(),
+    String? title,
+    DateTime? targetDate,
+    DateTime? viewedAt,
+  }) => CalendarHistoryData(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    eventId: eventId.present ? eventId.value : this.eventId,
+    title: title ?? this.title,
+    targetDate: targetDate ?? this.targetDate,
+    viewedAt: viewedAt ?? this.viewedAt,
+  );
+  CalendarHistoryData copyWithCompanion(CalendarHistoryCompanion data) {
+    return CalendarHistoryData(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      title: data.title.present ? data.title.value : this.title,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
+      viewedAt: data.viewedAt.present ? data.viewedAt.value : this.viewedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CalendarHistoryData(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('eventId: $eventId, ')
+          ..write('title: $title, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('viewedAt: $viewedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, kind, eventId, title, targetDate, viewedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CalendarHistoryData &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.eventId == this.eventId &&
+          other.title == this.title &&
+          other.targetDate == this.targetDate &&
+          other.viewedAt == this.viewedAt);
+}
+
+class CalendarHistoryCompanion extends UpdateCompanion<CalendarHistoryData> {
+  final Value<int> id;
+  final Value<String> kind;
+  final Value<int?> eventId;
+  final Value<String> title;
+  final Value<DateTime> targetDate;
+  final Value<DateTime> viewedAt;
+  const CalendarHistoryCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.viewedAt = const Value.absent(),
+  });
+  CalendarHistoryCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    this.eventId = const Value.absent(),
+    required String title,
+    required DateTime targetDate,
+    required DateTime viewedAt,
+  }) : kind = Value(kind),
+       title = Value(title),
+       targetDate = Value(targetDate),
+       viewedAt = Value(viewedAt);
+  static Insertable<CalendarHistoryData> custom({
+    Expression<int>? id,
+    Expression<String>? kind,
+    Expression<int>? eventId,
+    Expression<String>? title,
+    Expression<DateTime>? targetDate,
+    Expression<DateTime>? viewedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (eventId != null) 'event_id': eventId,
+      if (title != null) 'title': title,
+      if (targetDate != null) 'target_date': targetDate,
+      if (viewedAt != null) 'viewed_at': viewedAt,
+    });
+  }
+
+  CalendarHistoryCompanion copyWith({
+    Value<int>? id,
+    Value<String>? kind,
+    Value<int?>? eventId,
+    Value<String>? title,
+    Value<DateTime>? targetDate,
+    Value<DateTime>? viewedAt,
+  }) {
+    return CalendarHistoryCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      eventId: eventId ?? this.eventId,
+      title: title ?? this.title,
+      targetDate: targetDate ?? this.targetDate,
+      viewedAt: viewedAt ?? this.viewedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<int>(eventId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<DateTime>(targetDate.value);
+    }
+    if (viewedAt.present) {
+      map['viewed_at'] = Variable<DateTime>(viewedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CalendarHistoryCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('eventId: $eventId, ')
+          ..write('title: $title, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('viewedAt: $viewedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CalendarBookmarksTable extends CalendarBookmarks
+    with TableInfo<$CalendarBookmarksTable, CalendarBookmark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CalendarBookmarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<int> eventId = GeneratedColumn<int>(
+    'event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _targetDateMeta = const VerificationMeta(
+    'targetDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> targetDate = GeneratedColumn<DateTime>(
+    'target_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    kind,
+    eventId,
+    label,
+    note,
+    targetDate,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'calendar_bookmarks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CalendarBookmark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('target_date')) {
+      context.handle(
+        _targetDateMeta,
+        targetDate.isAcceptableOrUnknown(data['target_date']!, _targetDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetDateMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CalendarBookmark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CalendarBookmark(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}event_id'],
+      ),
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      targetDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}target_date'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CalendarBookmarksTable createAlias(String alias) {
+    return $CalendarBookmarksTable(attachedDatabase, alias);
+  }
+}
+
+class CalendarBookmark extends DataClass
+    implements Insertable<CalendarBookmark> {
+  final int id;
+  final String kind;
+  final int? eventId;
+  final String label;
+  final String note;
+  final DateTime targetDate;
+  final DateTime createdAt;
+  const CalendarBookmark({
+    required this.id,
+    required this.kind,
+    this.eventId,
+    required this.label,
+    required this.note,
+    required this.targetDate,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || eventId != null) {
+      map['event_id'] = Variable<int>(eventId);
+    }
+    map['label'] = Variable<String>(label);
+    map['note'] = Variable<String>(note);
+    map['target_date'] = Variable<DateTime>(targetDate);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CalendarBookmarksCompanion toCompanion(bool nullToAbsent) {
+    return CalendarBookmarksCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      eventId: eventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventId),
+      label: Value(label),
+      note: Value(note),
+      targetDate: Value(targetDate),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CalendarBookmark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CalendarBookmark(
+      id: serializer.fromJson<int>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      eventId: serializer.fromJson<int?>(json['eventId']),
+      label: serializer.fromJson<String>(json['label']),
+      note: serializer.fromJson<String>(json['note']),
+      targetDate: serializer.fromJson<DateTime>(json['targetDate']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'kind': serializer.toJson<String>(kind),
+      'eventId': serializer.toJson<int?>(eventId),
+      'label': serializer.toJson<String>(label),
+      'note': serializer.toJson<String>(note),
+      'targetDate': serializer.toJson<DateTime>(targetDate),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CalendarBookmark copyWith({
+    int? id,
+    String? kind,
+    Value<int?> eventId = const Value.absent(),
+    String? label,
+    String? note,
+    DateTime? targetDate,
+    DateTime? createdAt,
+  }) => CalendarBookmark(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    eventId: eventId.present ? eventId.value : this.eventId,
+    label: label ?? this.label,
+    note: note ?? this.note,
+    targetDate: targetDate ?? this.targetDate,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CalendarBookmark copyWithCompanion(CalendarBookmarksCompanion data) {
+    return CalendarBookmark(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      label: data.label.present ? data.label.value : this.label,
+      note: data.note.present ? data.note.value : this.note,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CalendarBookmark(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('eventId: $eventId, ')
+          ..write('label: $label, ')
+          ..write('note: $note, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, kind, eventId, label, note, targetDate, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CalendarBookmark &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.eventId == this.eventId &&
+          other.label == this.label &&
+          other.note == this.note &&
+          other.targetDate == this.targetDate &&
+          other.createdAt == this.createdAt);
+}
+
+class CalendarBookmarksCompanion extends UpdateCompanion<CalendarBookmark> {
+  final Value<int> id;
+  final Value<String> kind;
+  final Value<int?> eventId;
+  final Value<String> label;
+  final Value<String> note;
+  final Value<DateTime> targetDate;
+  final Value<DateTime> createdAt;
+  const CalendarBookmarksCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.label = const Value.absent(),
+    this.note = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  CalendarBookmarksCompanion.insert({
+    this.id = const Value.absent(),
+    required String kind,
+    this.eventId = const Value.absent(),
+    required String label,
+    this.note = const Value.absent(),
+    required DateTime targetDate,
+    required DateTime createdAt,
+  }) : kind = Value(kind),
+       label = Value(label),
+       targetDate = Value(targetDate),
+       createdAt = Value(createdAt);
+  static Insertable<CalendarBookmark> custom({
+    Expression<int>? id,
+    Expression<String>? kind,
+    Expression<int>? eventId,
+    Expression<String>? label,
+    Expression<String>? note,
+    Expression<DateTime>? targetDate,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (eventId != null) 'event_id': eventId,
+      if (label != null) 'label': label,
+      if (note != null) 'note': note,
+      if (targetDate != null) 'target_date': targetDate,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  CalendarBookmarksCompanion copyWith({
+    Value<int>? id,
+    Value<String>? kind,
+    Value<int?>? eventId,
+    Value<String>? label,
+    Value<String>? note,
+    Value<DateTime>? targetDate,
+    Value<DateTime>? createdAt,
+  }) {
+    return CalendarBookmarksCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      eventId: eventId ?? this.eventId,
+      label: label ?? this.label,
+      note: note ?? this.note,
+      targetDate: targetDate ?? this.targetDate,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<int>(eventId.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<DateTime>(targetDate.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CalendarBookmarksCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('eventId: $eventId, ')
+          ..write('label: $label, ')
+          ..write('note: $note, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ExpenseEntriesTable extends ExpenseEntries
     with TableInfo<$ExpenseEntriesTable, ExpenseEntry> {
   @override
@@ -12193,6 +13036,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $NotificationEntriesTable(this);
   late final $NoteEntriesTable noteEntries = $NoteEntriesTable(this);
   late final $CalendarEventsTable calendarEvents = $CalendarEventsTable(this);
+  late final $CalendarHistoryTable calendarHistory = $CalendarHistoryTable(
+    this,
+  );
+  late final $CalendarBookmarksTable calendarBookmarks =
+      $CalendarBookmarksTable(this);
   late final $ExpenseEntriesTable expenseEntries = $ExpenseEntriesTable(this);
   late final $BrowserBookmarksTable browserBookmarks = $BrowserBookmarksTable(
     this,
@@ -12248,6 +13096,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_calendar_start',
     'CREATE INDEX idx_calendar_start ON calendar_events (start_time)',
   );
+  late final Index idxCalendarHistoryViewed = Index(
+    'idx_calendar_history_viewed',
+    'CREATE INDEX idx_calendar_history_viewed ON calendar_history (viewed_at)',
+  );
   late final Index idxExpensesOccurred = Index(
     'idx_expenses_occurred',
     'CREATE INDEX idx_expenses_occurred ON expense_entries (occurred_at, category)',
@@ -12282,6 +13134,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notificationEntries,
     noteEntries,
     calendarEvents,
+    calendarHistory,
+    calendarBookmarks,
     expenseEntries,
     browserBookmarks,
     browserHistory,
@@ -12302,6 +13156,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxNotificationsState,
     idxNotesUpdated,
     idxCalendarStart,
+    idxCalendarHistoryViewed,
     idxExpensesOccurred,
     idxBrowserHistoryVisited,
     idxConverterCreated,
@@ -16101,6 +16956,498 @@ typedef $$CalendarEventsTableProcessedTableManager =
       CalendarEvent,
       PrefetchHooks Function()
     >;
+typedef $$CalendarHistoryTableCreateCompanionBuilder =
+    CalendarHistoryCompanion Function({
+      Value<int> id,
+      required String kind,
+      Value<int?> eventId,
+      required String title,
+      required DateTime targetDate,
+      required DateTime viewedAt,
+    });
+typedef $$CalendarHistoryTableUpdateCompanionBuilder =
+    CalendarHistoryCompanion Function({
+      Value<int> id,
+      Value<String> kind,
+      Value<int?> eventId,
+      Value<String> title,
+      Value<DateTime> targetDate,
+      Value<DateTime> viewedAt,
+    });
+
+class $$CalendarHistoryTableFilterComposer
+    extends Composer<_$AppDatabase, $CalendarHistoryTable> {
+  $$CalendarHistoryTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get viewedAt => $composableBuilder(
+    column: $table.viewedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CalendarHistoryTableOrderingComposer
+    extends Composer<_$AppDatabase, $CalendarHistoryTable> {
+  $$CalendarHistoryTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get viewedAt => $composableBuilder(
+    column: $table.viewedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CalendarHistoryTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CalendarHistoryTable> {
+  $$CalendarHistoryTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get viewedAt =>
+      $composableBuilder(column: $table.viewedAt, builder: (column) => column);
+}
+
+class $$CalendarHistoryTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CalendarHistoryTable,
+          CalendarHistoryData,
+          $$CalendarHistoryTableFilterComposer,
+          $$CalendarHistoryTableOrderingComposer,
+          $$CalendarHistoryTableAnnotationComposer,
+          $$CalendarHistoryTableCreateCompanionBuilder,
+          $$CalendarHistoryTableUpdateCompanionBuilder,
+          (
+            CalendarHistoryData,
+            BaseReferences<
+              _$AppDatabase,
+              $CalendarHistoryTable,
+              CalendarHistoryData
+            >,
+          ),
+          CalendarHistoryData,
+          PrefetchHooks Function()
+        > {
+  $$CalendarHistoryTableTableManager(
+    _$AppDatabase db,
+    $CalendarHistoryTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CalendarHistoryTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CalendarHistoryTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CalendarHistoryTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int?> eventId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<DateTime> targetDate = const Value.absent(),
+                Value<DateTime> viewedAt = const Value.absent(),
+              }) => CalendarHistoryCompanion(
+                id: id,
+                kind: kind,
+                eventId: eventId,
+                title: title,
+                targetDate: targetDate,
+                viewedAt: viewedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String kind,
+                Value<int?> eventId = const Value.absent(),
+                required String title,
+                required DateTime targetDate,
+                required DateTime viewedAt,
+              }) => CalendarHistoryCompanion.insert(
+                id: id,
+                kind: kind,
+                eventId: eventId,
+                title: title,
+                targetDate: targetDate,
+                viewedAt: viewedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CalendarHistoryTable, CalendarHistoryData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CalendarHistoryTable,
+                    CalendarHistoryData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CalendarHistoryTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CalendarHistoryTable,
+      CalendarHistoryData,
+      $$CalendarHistoryTableFilterComposer,
+      $$CalendarHistoryTableOrderingComposer,
+      $$CalendarHistoryTableAnnotationComposer,
+      $$CalendarHistoryTableCreateCompanionBuilder,
+      $$CalendarHistoryTableUpdateCompanionBuilder,
+      (
+        CalendarHistoryData,
+        BaseReferences<
+          _$AppDatabase,
+          $CalendarHistoryTable,
+          CalendarHistoryData
+        >,
+      ),
+      CalendarHistoryData,
+      PrefetchHooks Function()
+    >;
+typedef $$CalendarBookmarksTableCreateCompanionBuilder =
+    CalendarBookmarksCompanion Function({
+      Value<int> id,
+      required String kind,
+      Value<int?> eventId,
+      required String label,
+      Value<String> note,
+      required DateTime targetDate,
+      required DateTime createdAt,
+    });
+typedef $$CalendarBookmarksTableUpdateCompanionBuilder =
+    CalendarBookmarksCompanion Function({
+      Value<int> id,
+      Value<String> kind,
+      Value<int?> eventId,
+      Value<String> label,
+      Value<String> note,
+      Value<DateTime> targetDate,
+      Value<DateTime> createdAt,
+    });
+
+class $$CalendarBookmarksTableFilterComposer
+    extends Composer<_$AppDatabase, $CalendarBookmarksTable> {
+  $$CalendarBookmarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CalendarBookmarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $CalendarBookmarksTable> {
+  $$CalendarBookmarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get eventId => $composableBuilder(
+    column: $table.eventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CalendarBookmarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CalendarBookmarksTable> {
+  $$CalendarBookmarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CalendarBookmarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CalendarBookmarksTable,
+          CalendarBookmark,
+          $$CalendarBookmarksTableFilterComposer,
+          $$CalendarBookmarksTableOrderingComposer,
+          $$CalendarBookmarksTableAnnotationComposer,
+          $$CalendarBookmarksTableCreateCompanionBuilder,
+          $$CalendarBookmarksTableUpdateCompanionBuilder,
+          (
+            CalendarBookmark,
+            BaseReferences<
+              _$AppDatabase,
+              $CalendarBookmarksTable,
+              CalendarBookmark
+            >,
+          ),
+          CalendarBookmark,
+          PrefetchHooks Function()
+        > {
+  $$CalendarBookmarksTableTableManager(
+    _$AppDatabase db,
+    $CalendarBookmarksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CalendarBookmarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CalendarBookmarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CalendarBookmarksTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int?> eventId = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<DateTime> targetDate = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => CalendarBookmarksCompanion(
+                id: id,
+                kind: kind,
+                eventId: eventId,
+                label: label,
+                note: note,
+                targetDate: targetDate,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String kind,
+                Value<int?> eventId = const Value.absent(),
+                required String label,
+                Value<String> note = const Value.absent(),
+                required DateTime targetDate,
+                required DateTime createdAt,
+              }) => CalendarBookmarksCompanion.insert(
+                id: id,
+                kind: kind,
+                eventId: eventId,
+                label: label,
+                note: note,
+                targetDate: targetDate,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CalendarBookmarksTable, CalendarBookmark>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CalendarBookmarksTable,
+                    CalendarBookmark
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CalendarBookmarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CalendarBookmarksTable,
+      CalendarBookmark,
+      $$CalendarBookmarksTableFilterComposer,
+      $$CalendarBookmarksTableOrderingComposer,
+      $$CalendarBookmarksTableAnnotationComposer,
+      $$CalendarBookmarksTableCreateCompanionBuilder,
+      $$CalendarBookmarksTableUpdateCompanionBuilder,
+      (
+        CalendarBookmark,
+        BaseReferences<
+          _$AppDatabase,
+          $CalendarBookmarksTable,
+          CalendarBookmark
+        >,
+      ),
+      CalendarBookmark,
+      PrefetchHooks Function()
+    >;
 typedef $$ExpenseEntriesTableCreateCompanionBuilder =
     ExpenseEntriesCompanion Function({
       Value<int> id,
@@ -18904,6 +20251,10 @@ class $AppDatabaseManager {
       $$NoteEntriesTableTableManager(_db, _db.noteEntries);
   $$CalendarEventsTableTableManager get calendarEvents =>
       $$CalendarEventsTableTableManager(_db, _db.calendarEvents);
+  $$CalendarHistoryTableTableManager get calendarHistory =>
+      $$CalendarHistoryTableTableManager(_db, _db.calendarHistory);
+  $$CalendarBookmarksTableTableManager get calendarBookmarks =>
+      $$CalendarBookmarksTableTableManager(_db, _db.calendarBookmarks);
   $$ExpenseEntriesTableTableManager get expenseEntries =>
       $$ExpenseEntriesTableTableManager(_db, _db.expenseEntries);
   $$BrowserBookmarksTableTableManager get browserBookmarks =>

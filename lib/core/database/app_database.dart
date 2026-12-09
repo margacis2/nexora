@@ -192,6 +192,26 @@ class CalendarEvents extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+@TableIndex(name: 'idx_calendar_history_viewed', columns: {#viewedAt})
+class CalendarHistory extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get kind => text()(); // 'date' | 'event'
+  IntColumn get eventId => integer().nullable()();
+  TextColumn get title => text()();
+  DateTimeColumn get targetDate => dateTime()();
+  DateTimeColumn get viewedAt => dateTime()();
+}
+
+class CalendarBookmarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get kind => text()(); // 'date' | 'event'
+  IntColumn get eventId => integer().nullable()();
+  TextColumn get label => text()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get targetDate => dateTime()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
 @TableIndex(name: 'idx_expenses_occurred', columns: {#occurredAt, #category})
 class ExpenseEntries extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -336,6 +356,8 @@ class PdfLibraryItems extends Table {
     NotificationEntries,
     NoteEntries,
     CalendarEvents,
+    CalendarHistory,
+    CalendarBookmarks,
     ExpenseEntries,
     BrowserBookmarks,
     BrowserHistory,
@@ -354,7 +376,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? openPersistentExecutor());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -386,6 +408,11 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.createTable(pdfLibraryItems);
             await m.createIndex(idxPdfLibraryRecent);
+          }
+          if (from < 4) {
+            await m.createTable(calendarHistory);
+            await m.createTable(calendarBookmarks);
+            await m.createIndex(idxCalendarHistoryViewed);
           }
         },
         beforeOpen: (details) async {
@@ -721,6 +748,87 @@ class AppDatabase extends _$AppDatabase {
   }
 
   // ---------------------------------------------------------------------------
+  // Calendar History & Bookmarks helpers
+  // ---------------------------------------------------------------------------
+
+  Stream<List<CalendarHistoryData>> watchCalendarHistory({int limit = 200}) {
+    return (select(calendarHistory)
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.viewedAt, mode: OrderingMode.desc),
+          ])
+          ..limit(limit))
+        .watch();
+  }
+
+  Future<int> logCalendarHistory({
+    required String kind,
+    int? eventId,
+    required String title,
+    required DateTime targetDate,
+  }) {
+    return into(calendarHistory).insert(
+      CalendarHistoryCompanion.insert(
+        kind: kind,
+        eventId: Value(eventId),
+        title: title,
+        targetDate: targetDate.toUtc(),
+        viewedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<int> deleteCalendarHistoryEntry(int id) {
+    return (delete(calendarHistory)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<int> clearCalendarHistory() => delete(calendarHistory).go();
+
+  Stream<List<CalendarBookmark>> watchCalendarBookmarks() {
+    return (select(calendarBookmarks)
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Future<int> addCalendarBookmark({
+    required String kind,
+    int? eventId,
+    required String label,
+    String note = '',
+    required DateTime targetDate,
+  }) {
+    return into(calendarBookmarks).insert(
+      CalendarBookmarksCompanion.insert(
+        kind: kind,
+        eventId: Value(eventId),
+        label: label,
+        note: Value(note),
+        targetDate: targetDate.toUtc(),
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<int> updateCalendarBookmark(
+    int id, {
+    required String label,
+    required String note,
+  }) {
+    return (update(calendarBookmarks)..where((t) => t.id.equals(id))).write(
+      CalendarBookmarksCompanion(
+        label: Value(label),
+        note: Value(note),
+      ),
+    );
+  }
+
+  Future<int> deleteCalendarBookmark(int id) {
+    return (delete(calendarBookmarks)..where((t) => t.id.equals(id))).go();
+  }
+
+  // ---------------------------------------------------------------------------
   // Export / Backup / Wipe user data
   // ---------------------------------------------------------------------------
 
@@ -919,6 +1027,8 @@ class AppDatabase extends _$AppDatabase {
       await delete(notificationEntries).go();
       await delete(noteEntries).go();
       await delete(calendarEvents).go();
+      await delete(calendarHistory).go();
+      await delete(calendarBookmarks).go();
       await delete(expenseEntries).go();
       await delete(browserBookmarks).go();
       await delete(browserHistory).go();

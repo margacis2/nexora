@@ -13,7 +13,7 @@
       "minimumHostVersion": "0.1.0",
       "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/password-dice/password-dice.nexora",
       "bundledAsset": "assets/miniapps/password-dice.nexora",
-      "sha256": "8d209f68fd127d1c4b101d65f8965d2503beee2963e6c396b7bdd127e24dead9",
+      "sha256": "1c819a80254b4b03370193a3b44eae61ac5ccda294a3a0e88cc43526161fc4d9",
       "packageSizeBytes": 2241,
       "permissions": [
         "clipboard.write"
@@ -38,7 +38,7 @@
       "minimumHostVersion": "0.1.0",
       "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/quick-scratchpad/quick-scratchpad.nexora",
       "bundledAsset": "assets/miniapps/quick-scratchpad.nexora",
-      "sha256": "b0191c352151d73ae0bad770e0cb7ba11d133cdb6ac4e2718cc0d321e3ef5dfb",
+      "sha256": "8cd6bbd20700e0fe021aad1acc7bbc8ce223f0c29641048809a3d2748a7b86f6",
       "packageSizeBytes": 2299,
       "permissions": [
         "storage",

@@ -2,7 +2,7 @@
 
 1. **Physical Device / Emulator Verification:**
    - The development environment had no physical Android device (`adb devices` empty) and no Android emulator AVDs/system images installed.
-   - All Dart logic, Drift database operations & migrations, security primitives, `.nexora` package verification/runtime origin isolation, and responsive UI layouts were verified via `flutter analyze` (0 issues) and `flutter test` (`39/39` passing). Milestone 1 Core debug and release split APKs compiled and measured on disk (`build/app/outputs/flutter-apk/`), while the post-Milestone 1 full APK/AAB rebuild and live device QA remain pending network Maven resolution (`dl.google.com` / `repo1.maven.org` `RCODE_REFUSED` offline block) and a physical device.
+   - All Dart logic, Drift database operations & migrations, security primitives, `.nexora` package verification/runtime origin isolation, and responsive UI layouts were verified via `flutter analyze` (0 issues) and `flutter test` (`39/39` passing), and all final Milestones 1–8 Android debug APK, split/universal release APKs, and Play Store `.aab` App Bundle compiled cleanly (`build/app/outputs/`). On-device runtime QA of WebView rendering, `PdfRenderer`, Media3 playback, and external intents remains pending an attached Android device or emulator.
 
 2. **Android WebView Process Isolation:**
    - Android WebView executes inside the host app's process UID. Origin isolation, disabled `file://` access, strict CSP, and session-pinned bridge tokens enforce logical isolation, rather than OS-level per-mini-app multi-process sandboxing.

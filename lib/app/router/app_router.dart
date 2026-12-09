@@ -12,6 +12,7 @@ import '../../features/finance/expenses_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/maps/maps_screen.dart';
 import '../../features/media_center/media_center_screen.dart';
+import '../../features/miniapp_runtime/miniapp_recents_screen.dart';
 import '../../features/miniapp_runtime/miniapp_runtime_screen.dart';
 import '../../features/miniapp_store/miniapp_store_screen.dart';
 import '../../features/productivity/browser_screen.dart';
@@ -52,6 +53,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/explore',
                 builder: (context, state) => const ExploreScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/recents',
+                builder: (context, state) => const MiniAppRecentsScreen(),
               ),
             ],
           ),

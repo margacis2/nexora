@@ -136,4 +136,52 @@ class AndroidPlatformBridge {
       return false;
     }
   }
+
+  /// Checks whether each Android runtime permission in [permissions] is granted.
+  Future<Map<String, bool>> hasPermissions(List<String> permissions) async {
+    if (!isAndroid || permissions.isEmpty) {
+      return {for (final p in permissions) p: false};
+    }
+    try {
+      final res = await _platformChannel.invokeMapMethod<String, bool>(
+        'hasPermissions',
+        {'permissions': permissions},
+      );
+      return res ?? {for (final p in permissions) p: false};
+    } on PlatformException {
+      return {for (final p in permissions) p: false};
+    } on MissingPluginException {
+      return {for (final p in permissions) p: false};
+    }
+  }
+
+  /// Prompts the user for Android OS runtime permissions in [permissions].
+  Future<Map<String, bool>> requestPermissions(List<String> permissions) async {
+    if (!isAndroid || permissions.isEmpty) {
+      return {for (final p in permissions) p: false};
+    }
+    try {
+      final res = await _platformChannel.invokeMapMethod<String, bool>(
+        'requestPermissions',
+        {'permissions': permissions},
+      );
+      return res ?? {for (final p in permissions) p: false};
+    } on PlatformException {
+      return {for (final p in permissions) p: false};
+    } on MissingPluginException {
+      return {for (final p in permissions) p: false};
+    }
+  }
+
+  /// Registers a callback triggered by Android `MainActivity.onTrimMemory`.
+  void setTrimMemoryListener(void Function(int level)? onTrimMemory) {
+    if (!isAndroid) return;
+    _platformChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onTrimMemory' && onTrimMemory != null) {
+        final args = call.arguments as Map<dynamic, dynamic>?;
+        final level = (args?['level'] as num?)?.toInt() ?? 0;
+        onTrimMemory(level);
+      }
+    });
+  }
 }

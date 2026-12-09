@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/database/app_database.dart';
 import '../../core/miniapp_installer/miniapp_installer_service.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
+import '../../core/miniapp_runtime/miniapp_session_manager.dart';
 import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/permissions/permission_manager.dart';
@@ -51,6 +52,18 @@ final miniAppInstallerProvider = Provider<MiniAppInstallerService>((ref) {
 
 final miniAppRegistryProvider = Provider<MiniAppRegistryService>((ref) {
   return MiniAppRegistryService(database: ref.watch(appDatabaseProvider));
+});
+
+final miniAppSessionManagerProvider = Provider<MiniAppSessionManager>((ref) {
+  final mgr = MiniAppSessionManager(
+    database: ref.watch(appDatabaseProvider),
+    snapshotRootProvider: getTemporaryDirectory,
+  );
+  ref.watch(androidPlatformBridgeProvider).setTrimMemoryListener((level) {
+    mgr.handleTrimMemory(level);
+  });
+  ref.onDispose(mgr.dispose);
+  return mgr;
 });
 
 /// Initializes core database seed data and local notification subsystem once.

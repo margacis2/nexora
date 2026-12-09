@@ -30,6 +30,8 @@ class RegistryAppEntry {
     this.sourceRepo,
     this.bundledAsset,
     this.externalPackage,
+    this.cssVersion,
+    this.cssUrl,
     this.screenshots = const [],
     this.isFeatured = false,
   });
@@ -52,6 +54,8 @@ class RegistryAppEntry {
   final String? sourceRepo;
   final String? bundledAsset;
   final String? externalPackage;
+  final String? cssVersion;
+  final String? cssUrl;
   final List<String> screenshots;
   final bool isFeatured;
 
@@ -86,6 +90,8 @@ class RegistryAppEntry {
       sourceRepo: (json['sourceRepo'] as String?)?.trim(),
       bundledAsset: (json['bundledAsset'] as String?)?.trim(),
       externalPackage: (json['externalPackage'] as String?)?.trim(),
+      cssVersion: (json['cssVersion'] as String?)?.trim(),
+      cssUrl: (json['cssUrl'] as String?)?.trim(),
       screenshots: ((json['screenshots'] as List<dynamic>?) ?? const [])
           .whereType<String>()
           .toList(growable: false),
@@ -256,6 +262,57 @@ class MiniAppRegistryService {
     );
   }
 
+  /// Fetches and caches an independent CSS-only fix from [cssUrl] when the
+  /// registry advertises a newer `cssVersion` than what is locally active.
+  Future<String?> syncCssOverrideIfNeeded({
+    required String appId,
+    String? currentCssVersion,
+  }) async {
+    final row = await (_db.select(_db.registryCacheEntries)
+          ..where((t) => t.id.equals(appId)))
+        .getSingleOrNull();
+    if (row == null ||
+        row.cssUrl == null ||
+        row.cssUrl!.isEmpty ||
+        row.cssVersion == null ||
+        row.cssVersion!.isEmpty) {
+      return null;
+    }
+
+    final existingOverride = await _db.getMiniAppCssOverride(appId);
+    final activeVer = existingOverride?.cssVersion ?? currentCssVersion;
+    if (activeVer == row.cssVersion && existingOverride != null) {
+      return existingOverride.cssContent;
+    }
+
+    final uri = Uri.tryParse(row.cssUrl!);
+    if (uri == null || uri.scheme.toLowerCase() != 'https') {
+      return existingOverride?.cssContent;
+    }
+
+    try {
+      final res = await _dio.get<String>(row.cssUrl!);
+      final css = res.data;
+      if (css != null &&
+          css.isNotEmpty &&
+          css.length <= MiniAppManifest.maxInjectAssetBytes) {
+        await _db.setMiniAppCssOverride(
+          appId: appId,
+          cssVersion: row.cssVersion!,
+          cssContent: css,
+        );
+        return css;
+      }
+    } catch (e) {
+      NexoraLogger.warn(
+        'MiniAppRegistry',
+        'CSS override fetch failed for $appId',
+        e,
+      );
+    }
+    return existingOverride?.cssContent;
+  }
+
   Future<Response<dynamic>> _fetchWithRetry(String url) async {
     DioException? lastErr;
     for (var attempt = 0; attempt < 2; attempt++) {
@@ -294,7 +351,10 @@ class MiniAppRegistryService {
             developer: e.developer,
             description: e.description,
             category: e.category,
+            appType: Value(e.type),
             version: e.version,
+            cssVersion: Value(e.cssVersion),
+            cssUrl: Value(e.cssUrl),
             packageUrl: e.packageUrl,
             sha256: e.sha256,
             packageSizeBytes: Value(e.packageSizeBytes),
@@ -336,8 +396,10 @@ class MiniAppRegistryService {
             developer: r.developer,
             description: r.description,
             category: r.category,
-            type: r.packageSizeBytes == 0 ? 'external' : 'native',
+            type: r.appType,
             version: r.version,
+            cssVersion: r.cssVersion,
+            cssUrl: r.cssUrl,
             packageUrl: r.packageUrl,
             sha256: r.sha256,
             packageSizeBytes: r.packageSizeBytes,

@@ -9,6 +9,7 @@ import '../logging/nexora_logger.dart';
 import '../miniapp_installer/miniapp_manifest.dart';
 import '../notifications/notification_service.dart';
 import '../permissions/permission_manager.dart';
+import 'miniapp_navigation_policy.dart';
 
 /// Host callback that requests explicit user approval for [permission] when
 /// not yet saved for the active mini-app.
@@ -22,6 +23,7 @@ typedef NavigationActionCallback = Future<bool> Function(String? externalTarget)
 class MiniAppBridgeHandler {
   MiniAppBridgeHandler({
     required this.app,
+    this.manifest,
     required this.declaredPermissions,
     required this.expectedOrigin,
     required this.sessionToken,
@@ -37,6 +39,7 @@ class MiniAppBridgeHandler {
         _notifications = notificationService;
 
   final InstalledMiniApp app;
+  final MiniAppManifest? manifest;
   final List<String> declaredPermissions;
   final String expectedOrigin;
   final String sessionToken;
@@ -263,6 +266,18 @@ class MiniAppBridgeHandler {
   }
 
   bool _isOriginTrusted(String? currentPageUrl) {
+    final parsedManifest = manifest;
+    if (parsedManifest != null) {
+      return MiniAppNavigationPolicy.isBridgeOriginAllowed(
+        manifest: parsedManifest,
+        currentPageUrl: currentPageUrl,
+        localOrigin: expectedOrigin,
+      );
+    }
+    if (app.type == MiniAppType.webapp.name) {
+      // Fail closed for remote webapp origins unless parsed manifest explicitly opts in.
+      return false;
+    }
     if (currentPageUrl == null || currentPageUrl.isEmpty) return false;
     final parsed = Uri.tryParse(currentPageUrl);
     if (parsed == null) return false;

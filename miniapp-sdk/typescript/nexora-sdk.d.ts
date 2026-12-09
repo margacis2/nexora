@@ -3,7 +3,7 @@ export interface NexoraAppInfo {
   name: string;
   version: string;
   developer: string;
-  type: 'web' | 'native' | 'external';
+  type: 'web' | 'static' | 'native' | 'webapp' | 'external';
   hostVersion: string;
   offline: boolean;
   network: boolean;

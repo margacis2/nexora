@@ -108,3 +108,15 @@ flutter build apk --release
 flutter build appbundle --release
 flutter build apk --debug
 ```
+
+---
+
+## 7. Milestone 9 Size Delta Log (`arm64-v8a` Split APK)
+
+Tracked against the Milestone 8 (`50517a9`) `arm64-v8a` release split baseline of **`25,187,157` bytes (`24.02 MiB` / `24.0MB` CLI)**:
+
+| Section | Description | New `arm64-v8a` Size | Section Delta | Cumulative Delta vs M8 |
+| :--- | :--- | ---: | ---: | ---: |
+| Baseline (M8 `50517a9`) | Final M1–M8 release baseline | `25,187,157` B (`24.02 MiB`) | — | — |
+| **Section 1** | Mini-app `webapp` type, `NexoraWebViewPlugin.kt` (`androidx.webkit:1.15.0`), `PopScope`, `MiniAppSessionManager` & Recents UI/Drift v2 | `25,319,069` B (`24.15 MiB` / `24.1MB`) | `+131,912` B (`+128.82 KiB`) | `+131,912` B (`+0.13 MiB`) |
+

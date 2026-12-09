@@ -162,8 +162,8 @@ class MiniAppInstallerService {
       );
     }
 
-    // 3. Verify declared entry asset exists for web/native mini-apps.
-    if (manifest.type != MiniAppType.external) {
+    // 3. Verify declared assets exist for each mini-app type & enforce inject size caps.
+    if (manifest.type.isStaticLocal) {
       final normalizedEntry =
           _normalizeAndValidateEntryPath(manifest.entry);
       final hasEntry = safeEntries.any((e) => e.$1 == normalizedEntry);
@@ -171,6 +171,22 @@ class MiniAppInstallerService {
         throw MiniAppInstallException(
           'Manifest entry "${manifest.entry}" not found inside package.',
         );
+      }
+    }
+    for (final optionalAsset in [manifest.injectCss, manifest.injectJs]) {
+      if (optionalAsset != null && optionalAsset.isNotEmpty) {
+        final normalizedAsset = _normalizeAndValidateEntryPath(optionalAsset);
+        final found = safeEntries.where((e) => e.$1 == normalizedAsset).toList();
+        if (found.isEmpty) {
+          throw MiniAppInstallException(
+            'Manifest injected asset "$optionalAsset" not found inside package.',
+          );
+        }
+        if (found.first.$2.length > MiniAppManifest.maxInjectAssetBytes) {
+          throw MiniAppInstallException(
+            'Injected asset "$optionalAsset" exceeds ${MiniAppManifest.maxInjectAssetBytes} bytes limit.',
+          );
+        }
       }
     }
 
@@ -239,7 +255,7 @@ class MiniAppInstallerService {
           previousVersion: Value(previousVersion),
           developer: manifest.developer,
           description: manifest.description,
-          type: manifest.type.name,
+          type: manifest.type.serializedName,
           entry: manifest.entry,
           minimumHostVersion: manifest.minimumHostVersion,
           permissionsJson: Value(jsonEncode(manifest.permissions)),
@@ -251,6 +267,7 @@ class MiniAppInstallerService {
           backupPath: Value(backupPath),
           sha256: actualSha,
           sourceUrl: Value(sourceUrl),
+          manifestJson: Value(jsonEncode(manifest.toJson())),
           isEnabled: const Value(true),
           installedAt: existing?.installedAt ?? now,
           updatedAt: now,
@@ -334,6 +351,7 @@ class MiniAppInstallerService {
         installPath: extDir.path,
         sha256: _security.sha256Hex(utf8.encode(manifestJson)),
         sourceUrl: Value(sourceUrl ?? entryUrl),
+        manifestJson: Value(manifestJson),
         isEnabled: const Value(true),
         installedAt: now,
         updatedAt: now,
@@ -395,12 +413,14 @@ class MiniAppInstallerService {
         version: Value(manifest.version),
         previousVersion: const Value(null),
         description: Value(manifest.description),
+        type: Value(manifest.type.serializedName),
         entry: Value(manifest.entry),
         permissionsJson: Value(jsonEncode(manifest.permissions)),
         networkAllowed: Value(manifest.network),
         offlineCapable: Value(manifest.offline),
         installPath: Value(restoredDir.path),
         backupPath: const Value(null),
+        manifestJson: Value(jsonEncode(manifest.toJson())),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );

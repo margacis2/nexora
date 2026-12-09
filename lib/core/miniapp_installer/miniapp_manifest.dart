@@ -1,17 +1,73 @@
 import 'dart:convert';
 
+/// Central User-Agent constants shared across WebView mini-apps and browser.
+class NexoraUserAgents {
+  const NexoraUserAgents._();
+
+  /// Current Chrome Android mobile User-Agent string kept in one constant.
+  static const String mobileChromeAndroid =
+      'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36';
+}
+
 /// Supported mini-app runtime categories.
 enum MiniAppType {
   web,
+  staticApp,
   native,
+  webapp,
   external;
+
+  /// Canonical manifest string name (`static` for [staticApp], `name` otherwise).
+  String get serializedName => switch (this) {
+        MiniAppType.staticApp => 'static',
+        _ => name,
+      };
+
+  /// Whether this mini-app executes locally bundled HTML/CSS/JS assets.
+  bool get isStaticLocal =>
+      this == MiniAppType.web ||
+      this == MiniAppType.staticApp ||
+      this == MiniAppType.native;
+
+  /// Whether this mini-app loads an origin-allowlisted remote HTTPS web app.
+  bool get isWebApp => this == MiniAppType.webapp;
 
   static MiniAppType parse(String value) {
     return switch (value.trim().toLowerCase()) {
       'web' => MiniAppType.web,
+      'static' => MiniAppType.staticApp,
       'native' => MiniAppType.native,
+      'webapp' => MiniAppType.webapp,
       'external' => MiniAppType.external,
       _ => throw FormatException('Unsupported mini-app type: $value'),
+    };
+  }
+}
+
+/// Supported User-Agent modes for `"type": "webapp"` mini-apps.
+enum MiniAppUserAgentMode {
+  mobile,
+  default_;
+
+  String get serializedName =>
+      this == MiniAppUserAgentMode.default_ ? 'default' : 'mobile';
+
+  static MiniAppUserAgentMode parse(Object? raw, {MiniAppType? type}) {
+    if (raw == null) {
+      return type == MiniAppType.webapp
+          ? MiniAppUserAgentMode.mobile
+          : MiniAppUserAgentMode.default_;
+    }
+    if (raw is! String) {
+      throw const FormatException('userAgent must be "mobile" or "default"');
+    }
+    return switch (raw.trim().toLowerCase()) {
+      'mobile' => MiniAppUserAgentMode.mobile,
+      'default' => MiniAppUserAgentMode.default_,
+      _ => throw FormatException(
+          'Unsupported userAgent "$raw": expected "mobile" or "default"',
+        ),
     };
   }
 }
@@ -53,7 +109,7 @@ class SemVer implements Comparable<SemVer> {
   String toString() => '$major.$minor.$patch';
 }
 
-/// Allowlisted bridge permissions that mini-apps may declare in `manifest.json`.
+/// Allowlisted bridge & runtime permissions a mini-app may declare in `manifest.json`.
 class MiniAppPermissionCatalog {
   const MiniAppPermissionCatalog._();
 
@@ -66,6 +122,9 @@ class MiniAppPermissionCatalog {
     'notifications',
     'navigation',
     'camera',
+    'microphone',
+    'location',
+    'downloads',
   };
 
   static String labelFor(String permission) {
@@ -78,6 +137,9 @@ class MiniAppPermissionCatalog {
       'notifications' => 'Post Local Notifications',
       'navigation' => 'Open Verified External Links',
       'camera' => 'Camera Access (Explicit Permission)',
+      'microphone' => 'Microphone Access (Explicit Permission)',
+      'location' => 'Device Location (Explicit Permission)',
+      'downloads' => 'Save Downloads to Device',
       _ => permission,
     };
   }
@@ -94,6 +156,9 @@ class MiniAppPermissionCatalog {
       'notifications' => 'Display alerts in NEXORA Notification Center.',
       'navigation' => 'Launch external HTTPS links outside the mini-app sandbox.',
       'camera' => 'Request WebView camera hardware access when permitted.',
+      'microphone' => 'Request WebView microphone access when permitted.',
+      'location' => 'Request coarse or fine location inside this mini-app.',
+      'downloads' => 'Download files initiated by this mini-app into local storage.',
       _ => 'Requested native bridge capability.',
     };
   }
@@ -114,14 +179,24 @@ class MiniAppManifest {
     required this.network,
     required this.offline,
     required this.license,
+    this.startUrl,
+    this.allowedHosts = const [],
+    this.userAgent = MiniAppUserAgentMode.default_,
+    this.injectCss,
+    this.injectJs,
+    this.cssVersion,
+    this.exposeBridge = false,
     this.icon,
     this.externalPackage,
     this.signature,
   });
 
   static const String currentHostVersion = '0.1.0';
+  static const int maxInjectAssetBytes = 256 * 1024;
   static final RegExp _idPattern =
       RegExp(r'^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$');
+  static final RegExp _hostLabelPattern =
+      RegExp(r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$');
 
   final String id;
   final String name;
@@ -135,9 +210,106 @@ class MiniAppManifest {
   final bool network;
   final bool offline;
   final String license;
+  final String? startUrl;
+  final List<String> allowedHosts;
+  final MiniAppUserAgentMode userAgent;
+  final String? injectCss;
+  final String? injectJs;
+  final String? cssVersion;
+  final bool exposeBridge;
   final String? icon;
   final String? externalPackage;
   final String? signature;
+
+  bool get isWebApp => type.isWebApp;
+  bool get isStaticLocal => type.isStaticLocal;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'version': version,
+        'developer': developer,
+        'description': description,
+        'type': type.serializedName,
+        'entry': entry,
+        'minimumHostVersion': minimumHostVersion,
+        'permissions': permissions,
+        'network': network,
+        'offline': offline,
+        'license': license,
+        if (startUrl != null) 'startUrl': startUrl,
+        if (allowedHosts.isNotEmpty) 'allowedHosts': allowedHosts,
+        'userAgent': userAgent.serializedName,
+        if (injectCss != null) 'injectCss': injectCss,
+        if (injectJs != null) 'injectJs': injectJs,
+        if (cssVersion != null) 'cssVersion': cssVersion,
+        'exposeBridge': exposeBridge,
+        if (icon != null) 'icon': icon,
+        if (externalPackage != null) 'externalPackage': externalPackage,
+        if (signature != null) 'signature': signature,
+      };
+
+  /// Validates a single `allowedHosts` entry (exact host or single-level
+  /// subdomain wildcard `*.example.com`). Rejects `"*"`, `"*.*"`, and TLD-only wildcards.
+  static String validateAllowedHostPattern(String rawPattern) {
+    final pattern = rawPattern.trim().toLowerCase();
+    if (pattern.isEmpty) {
+      throw const FormatException('allowedHosts must not contain empty entries');
+    }
+    if (pattern == '*' || pattern == '*.*') {
+      throw FormatException('Wildcard "$pattern" is forbidden in allowedHosts');
+    }
+    if (pattern.contains('://') ||
+        pattern.contains('/') ||
+        pattern.contains(':') ||
+        pattern.contains(RegExp(r'\s'))) {
+      throw FormatException(
+        'allowedHosts pattern must be a hostname or "*.domain.tld": "$pattern"',
+      );
+    }
+
+    final isWildcard = pattern.startsWith('*.');
+    if (pattern.contains('*') && !isWildcard) {
+      throw FormatException(
+        'Wildcards are only allowed as a leading "*." prefix: "$pattern"',
+      );
+    }
+
+    final baseHost = isWildcard ? pattern.substring(2) : pattern;
+    if (baseHost.contains('*')) {
+      throw FormatException('Multiple wildcards disallowed in "$pattern"');
+    }
+    final labels = baseHost.split('.');
+    if (labels.length < 2) {
+      throw FormatException(
+        'Host pattern must specify at least a domain and TLD: "$pattern"',
+      );
+    }
+    for (final label in labels) {
+      if (!_hostLabelPattern.hasMatch(label)) {
+        throw FormatException('Invalid hostname label "$label" in "$pattern"');
+      }
+    }
+    return pattern;
+  }
+
+  /// Checks whether [host] matches one of the validated [allowedHosts] patterns.
+  static bool isHostAllowed(String host, List<String> allowedHosts) {
+    final normalized = host.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    for (final patternRaw in allowedHosts) {
+      final pattern = patternRaw.trim().toLowerCase();
+      if (pattern.startsWith('*.')) {
+        final suffix = pattern.substring(2);
+        if (normalized == suffix || normalized.endsWith('.$suffix')) {
+          return true;
+        }
+      } else if (normalized == pattern) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// Parses and validates a JSON string against NEXORA's manifest schema.
   static MiniAppManifest parseJson(String rawJson) {
@@ -162,7 +334,6 @@ class MiniAppManifest {
     final developer = _requireString(decoded, 'developer');
     final description = _requireString(decoded, 'description');
     final type = MiniAppType.parse(_requireString(decoded, 'type'));
-    final entry = _requireString(decoded, 'entry');
     final minHostRaw =
         (decoded['minimumHostVersion'] as String?)?.trim() ?? '0.1.0';
     final minHost = SemVer.parse(minHostRaw);
@@ -173,15 +344,66 @@ class MiniAppManifest {
       );
     }
 
-    if (type != MiniAppType.external) {
-      _validateRelativeEntryPath(entry);
-    } else {
+    String? startUrl;
+    var allowedHosts = <String>[];
+    String entry;
+
+    if (type == MiniAppType.webapp) {
+      final rawStart = _requireString(decoded, 'startUrl');
+      final uri = Uri.tryParse(rawStart);
+      if (uri == null ||
+          uri.scheme.toLowerCase() != 'https' ||
+          uri.host.isEmpty) {
+        throw FormatException(
+          'Webapp startUrl must use HTTPS with a valid host: "$rawStart"',
+        );
+      }
+      startUrl = rawStart;
+
+      final rawHosts = decoded['allowedHosts'];
+      if (rawHosts is! List || rawHosts.isEmpty) {
+        throw const FormatException(
+          'Webapp manifest must specify a non-empty allowedHosts list',
+        );
+      }
+      allowedHosts = rawHosts.map((e) {
+        if (e is! String) {
+          throw const FormatException('allowedHosts entries must be strings');
+        }
+        return validateAllowedHostPattern(e);
+      }).toList(growable: false);
+
+      if (!isHostAllowed(uri.host, allowedHosts)) {
+        throw FormatException(
+          'Webapp startUrl host "${uri.host}" must be included in allowedHosts',
+        );
+      }
+
+      final rawEntry = (decoded['entry'] as String?)?.trim();
+      if (rawEntry != null && rawEntry.isNotEmpty) {
+        final entryUri = Uri.tryParse(rawEntry);
+        if (entryUri == null ||
+            entryUri.scheme.toLowerCase() != 'https' ||
+            entryUri.host.isEmpty) {
+          throw FormatException(
+            'Webapp entry URL (if provided) must use HTTPS: "$rawEntry"',
+          );
+        }
+        entry = rawEntry;
+      } else {
+        entry = rawStart;
+      }
+    } else if (type == MiniAppType.external) {
+      entry = _requireString(decoded, 'entry');
       final parsedUri = Uri.tryParse(entry);
       if (parsedUri == null ||
           !{'https', 'http', 'geo', 'tel', 'mailto'}
               .contains(parsedUri.scheme.toLowerCase())) {
         throw FormatException('Invalid external entry URI: "$entry"');
       }
+    } else {
+      entry = _requireString(decoded, 'entry');
+      _validateRelativeEntryPath(entry);
     }
 
     final rawPerms = decoded['permissions'];
@@ -199,8 +421,31 @@ class MiniAppManifest {
       }
     }
 
-    final network = decoded['network'] is bool ? decoded['network'] as bool : false;
-    final offline = decoded['offline'] is bool ? decoded['offline'] as bool : true;
+    final userAgent = MiniAppUserAgentMode.parse(
+      decoded['userAgent'],
+      type: type,
+    );
+
+    final injectCss = (decoded['injectCss'] as String?)?.trim();
+    if (injectCss != null && injectCss.isNotEmpty) {
+      _validateRelativeEntryPath(injectCss);
+    }
+    final injectJs = (decoded['injectJs'] as String?)?.trim();
+    if (injectJs != null && injectJs.isNotEmpty) {
+      _validateRelativeEntryPath(injectJs);
+    }
+    final cssVersion = (decoded['cssVersion'] as String?)?.trim();
+    final exposeBridge = decoded['exposeBridge'] is bool
+        ? decoded['exposeBridge'] as bool
+        : false;
+
+    final network = type == MiniAppType.webapp
+        ? (decoded['network'] is bool ? decoded['network'] as bool : true)
+        : (decoded['network'] is bool ? decoded['network'] as bool : false);
+    final offline = type == MiniAppType.webapp
+        ? (decoded['offline'] is bool ? decoded['offline'] as bool : false)
+        : (decoded['offline'] is bool ? decoded['offline'] as bool : true);
+
     final license = (decoded['license'] as String?)?.trim();
     if (license == null || license.isEmpty) {
       throw const FormatException('manifest.json must specify a non-empty license');
@@ -224,6 +469,14 @@ class MiniAppManifest {
       network: network,
       offline: offline,
       license: license,
+      startUrl: startUrl,
+      allowedHosts: List.unmodifiable(allowedHosts),
+      userAgent: userAgent,
+      injectCss: (injectCss == null || injectCss.isEmpty) ? null : injectCss,
+      injectJs: (injectJs == null || injectJs.isEmpty) ? null : injectJs,
+      cssVersion:
+          (cssVersion == null || cssVersion.isEmpty) ? null : cssVersion,
+      exposeBridge: exposeBridge,
       icon: (icon == null || icon.isEmpty) ? null : icon,
       externalPackage: (decoded['externalPackage'] as String?)?.trim(),
       signature: (decoded['signature'] as String?)?.trim(),

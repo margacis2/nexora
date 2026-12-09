@@ -1,10 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -15,10 +19,14 @@ import '../../core/database/app_database.dart';
 import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_runtime/miniapp_bridge_handler.dart';
 import '../../core/miniapp_runtime/miniapp_local_server.dart';
+import '../../core/miniapp_runtime/miniapp_navigation_policy.dart';
+import '../../core/miniapp_runtime/miniapp_session_manager.dart';
+import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
-/// Executes an installed mini-app inside a hardened, origin-isolated WebView
-/// (Types A & B) or launches vetted external integrations (Type C).
+/// Executes an installed mini-app inside an isolated WebView runtime (`static` /
+/// `web` / `native` over localhost origin, `"webapp"` over HTTPS allowlisted hosts)
+/// or external intent integration (`external`), with Recents session preservation.
 class MiniAppRuntimeScreen extends ConsumerStatefulWidget {
   const MiniAppRuntimeScreen({super.key, required this.appId});
 
@@ -31,27 +39,47 @@ class MiniAppRuntimeScreen extends ConsumerStatefulWidget {
 
 class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
   InstalledMiniApp? _app;
+  MiniAppManifest? _manifest;
   MiniAppLocalOriginServer? _server;
   WebViewController? _controller;
+  int? _webViewId;
   String? _currentUrl;
   String? _errorMessage;
+  String? _webLoadError;
   bool _loading = true;
   bool _pageLoading = false;
+  int _progress = 0;
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+  bool _hasOpenDialog = false;
+  Widget? _fullscreenWidget;
+  void Function()? _hideCustomWidget;
+
+  String? _injectCssText;
+  String? _injectJsText;
+  late final MiniAppSessionManager _sessionManager;
 
   @override
   void initState() {
     super.initState();
+    _sessionManager = ref.read(miniAppSessionManagerProvider);
     _bootMiniApp();
   }
 
   @override
   void dispose() {
-    _server?.stop();
+    if (_webViewId != null) {
+      NexoraWebViewBridge.instance.detachCallbacks(_webViewId!);
+    }
+    if (_sessionManager.activeForegroundAppId == widget.appId) {
+      _sessionManager.setForegroundApp(null);
+    }
     super.dispose();
   }
 
   Future<void> _bootMiniApp() async {
     final db = ref.read(appDatabaseProvider);
+    final sessionMgr = ref.read(miniAppSessionManagerProvider);
     final app = await (db.select(db.installedMiniApps)
           ..where((t) => t.id.equals(widget.appId)))
         .getSingleOrNull();
@@ -78,21 +106,44 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
       return;
     }
 
-    if (app.type == MiniAppType.external.name) {
+    final manifest = _parseManifestFromRecord(app);
+    if (manifest.type == MiniAppType.external) {
       if (mounted) {
         setState(() {
           _app = app;
+          _manifest = manifest;
           _loading = false;
         });
       }
       return;
     }
 
+    // Resume live controller seamlessly from Recents without reloading DOM/scroll state.
+    final liveSession = sessionMgr.getLiveSession(app.id);
+    if (liveSession != null && !liveSession.isDisposed && liveSession.controller != null) {
+      sessionMgr.setForegroundApp(app.id);
+      _app = app;
+      _manifest = manifest;
+      _server = liveSession.server;
+      _controller = liveSession.controller;
+      _webViewId = liveSession.webViewIdentifier;
+      _currentUrl = liveSession.currentUrl;
+      _canGoBack = liveSession.canGoBack;
+      _canGoForward = liveSession.canGoForward;
+      await _loadInjectAssets(app, manifest);
+      _attachNativeCallbacks();
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+      return;
+    }
+
     final rootDir = Directory(app.installPath);
-    if (!rootDir.existsSync()) {
+    if (manifest.type.isStaticLocal && !rootDir.existsSync()) {
       if (mounted) {
         setState(() {
           _app = app;
+          _manifest = manifest;
           _loading = false;
           _errorMessage = 'Mini-app directory missing on disk.';
         });
@@ -100,35 +151,48 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
       return;
     }
 
-    final declaredPerms = _parsePermissions(app.permissionsJson);
-    final server = MiniAppLocalOriginServer(
-      appRootDir: rootDir,
-      networkAllowed: app.networkAllowed,
-    );
-    await server.start();
+    await _loadInjectAssets(app, manifest);
 
-    final bridge = MiniAppBridgeHandler(
-      app: app,
-      declaredPermissions: declaredPerms,
-      expectedOrigin: server.origin,
-      sessionToken: server.sessionToken,
-      database: db,
-      permissionManager: ref.read(permissionManagerProvider),
-      notificationService: ref.read(notificationServiceProvider),
-      onRequestPermission: (perm) => _promptPermissionDialog(app, perm),
-      onThemeRequest: _currentThemePayload,
-      onNavigateExternal: _openExternalHttps,
-      onCloseMiniApp: () {
-        if (mounted) context.pop();
-      },
-    );
+    MiniAppLocalOriginServer? server;
+    if (manifest.type.isStaticLocal) {
+      server = MiniAppLocalOriginServer(
+        appRootDir: rootDir,
+        networkAllowed: app.networkAllowed,
+      );
+      await server.start();
+    }
+
+    final bridgeAllowed =
+        !manifest.isWebApp || manifest.exposeBridge;
+    MiniAppBridgeHandler? bridge;
+    if (bridgeAllowed) {
+      bridge = MiniAppBridgeHandler(
+        app: app,
+        manifest: manifest,
+        declaredPermissions: manifest.permissions,
+        expectedOrigin: server?.origin ?? '',
+        sessionToken: server?.sessionToken ?? '',
+        database: db,
+        permissionManager: ref.read(permissionManagerProvider),
+        notificationService: ref.read(notificationServiceProvider),
+        onRequestPermission: (perm) => _promptPermissionDialog(app, perm),
+        onThemeRequest: _currentThemePayload,
+        onNavigateExternal: (target) => _confirmOpenInBrowser(
+          Uri.tryParse(target ?? '') ?? Uri(),
+          manifest,
+        ),
+        onCloseMiniApp: _explicitCloseMiniApp,
+      );
+    }
 
     final controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel(
+      ..setJavaScriptMode(JavaScriptMode.unrestricted);
+
+    if (bridge != null) {
+      await controller.addJavaScriptChannel(
         'NexoraBridge',
         onMessageReceived: (JavaScriptMessage msg) async {
-          final response = await bridge.handleMessage(
+          final response = await bridge!.handleMessage(
             rawMessage: msg.message,
             currentPageUrl: _currentUrl,
           );
@@ -139,61 +203,232 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
             );
           }
         },
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageStarted: (url) {
-            if (mounted) {
-              setState(() {
-                _currentUrl = url;
-                _pageLoading = true;
-              });
-            }
-          },
-          onPageFinished: (url) {
-            if (mounted) {
-              setState(() {
-                _currentUrl = url;
-                _pageLoading = false;
-              });
-            }
-          },
-          onNavigationRequest: (NavigationRequest req) {
-            final uri = Uri.tryParse(req.url);
-            if (uri == null) return NavigationDecision.prevent;
-            final reqOrigin = '${uri.scheme}://${uri.host}:${uri.port}';
-            if (reqOrigin == server.origin) {
-              return NavigationDecision.navigate;
-            }
-            if (!app.networkAllowed) {
-              _showBlockedNotice(
-                'Blocked external request (${uri.host}): offline-only mini-app.',
-              );
-              return NavigationDecision.prevent;
-            }
-            if (uri.scheme == 'https') {
-              _openExternalHttps(req.url);
-            }
-            return NavigationDecision.prevent;
-          },
-        ),
       );
-
-    final platformCtrl = controller.platform;
-    if (platformCtrl is AndroidWebViewController) {
-      await platformCtrl.setAllowFileAccess(false);
-      await platformCtrl.setAllowContentAccess(false);
-      await platformCtrl.setGeolocationEnabled(false);
-      await platformCtrl.setMixedContentMode(MixedContentMode.neverAllow);
-      await platformCtrl.setUseWideViewPort(true);
-      await platformCtrl.setOnPlatformPermissionRequest((request) async {
-        await request.deny();
-      });
     }
 
-    final startUri = server.entryUri(app.entry);
-    _currentUrl = startUri.toString();
-    await controller.loadRequest(startUri);
+    if (manifest.isWebApp &&
+        manifest.userAgent == MiniAppUserAgentMode.mobile) {
+      await controller.setUserAgent(NexoraUserAgents.mobileChromeAndroid);
+    }
+
+    await controller.setNavigationDelegate(
+      NavigationDelegate(
+        onProgress: (pVal) {
+          if (mounted) {
+            setState(() => _progress = pVal);
+          }
+        },
+        onPageStarted: (url) {
+          if (mounted) {
+            setState(() {
+              _currentUrl = url;
+              _pageLoading = true;
+              _webLoadError = null;
+            });
+          }
+        },
+        onUrlChange: (change) async {
+          final url = change.url;
+          if (url != null) {
+            _currentUrl = url;
+          }
+          await _refreshNavState();
+        },
+        onPageFinished: (url) async {
+          _currentUrl = url;
+          await _applyInjections(controller, manifest);
+          await _refreshNavState();
+          if (mounted) {
+            setState(() => _pageLoading = false);
+          }
+        },
+        onWebResourceError: (error) {
+          if ((error.isForMainFrame ?? true) && mounted) {
+            setState(() {
+              _pageLoading = false;
+              _webLoadError =
+                  'Failed to load page (${error.description}). Check your connection and retry.';
+            });
+          }
+        },
+        onNavigationRequest: (NavigationRequest req) {
+          final uri = Uri.tryParse(req.url);
+          if (uri == null) return NavigationDecision.prevent;
+
+          final decision = MiniAppNavigationPolicy.evaluateNavigation(
+            manifest: manifest,
+            uri: uri,
+            localOrigin: server?.origin,
+          );
+          switch (decision) {
+            case MiniAppNavDecision.allowInWebView:
+              return NavigationDecision.navigate;
+            case MiniAppNavDecision.blockCustomScheme:
+              _handleBlockedCustomScheme(uri);
+              return NavigationDecision.prevent;
+            case MiniAppNavDecision.openInBrowserOrConfirm:
+              _confirmOpenInBrowser(uri, manifest);
+              return NavigationDecision.prevent;
+            case MiniAppNavDecision.blockDisallowed:
+              _showNotice(
+                'Blocked request to ${uri.host.isEmpty ? uri.scheme : uri.host}.',
+              );
+              return NavigationDecision.prevent;
+          }
+        },
+      ),
+    );
+
+    int? webViewId;
+    final platformCtrl = controller.platform;
+    if (platformCtrl is AndroidWebViewController) {
+      webViewId = platformCtrl.webViewIdentifier;
+      await platformCtrl.setAllowFileAccess(false);
+      await platformCtrl.setAllowContentAccess(false);
+      await platformCtrl.setMixedContentMode(MixedContentMode.neverAllow);
+      await platformCtrl.setUseWideViewPort(true);
+      await platformCtrl.setGeolocationEnabled(
+        manifest.permissions.contains('location'),
+      );
+
+      await platformCtrl.setOnShowFileSelector(_handleFileSelector);
+
+      await platformCtrl.setCustomWidgetCallbacks(
+        onShowCustomWidget: (widget, onCustomWidgetHidden) {
+          if (mounted) {
+            setState(() {
+              _fullscreenWidget = widget;
+              _hideCustomWidget = onCustomWidgetHidden;
+            });
+          } else {
+            onCustomWidgetHidden();
+          }
+        },
+        onHideCustomWidget: () {
+          if (mounted) {
+            setState(() {
+              _fullscreenWidget = null;
+              _hideCustomWidget = null;
+            });
+          }
+        },
+      );
+
+      await platformCtrl.setGeolocationPermissionsPromptCallbacks(
+        onShowPrompt: (params) async {
+          final allowed = await _ensureDeclaredAndGrantPermission(
+            app,
+            manifest,
+            'location',
+            androidPermissions: const ['android.permission.ACCESS_FINE_LOCATION'],
+          );
+          return GeolocationPermissionsResponse(
+            allow: allowed,
+            retain: allowed,
+          );
+        },
+      );
+
+      await platformCtrl.setOnPlatformPermissionRequest((request) async {
+        final neededPerms = <String>[];
+        final androidPerms = <String>[];
+        for (final t in request.types) {
+          if (t == WebViewPermissionResourceType.camera) {
+            neededPerms.add('camera');
+            androidPerms.add('android.permission.CAMERA');
+          } else if (t == WebViewPermissionResourceType.microphone) {
+            neededPerms.add('microphone');
+            androidPerms.add('android.permission.RECORD_AUDIO');
+          }
+        }
+        if (neededPerms.isEmpty) {
+          await request.deny();
+          return;
+        }
+        var allAllowed = true;
+        for (var i = 0; i < neededPerms.length; i++) {
+          final ok = await _ensureDeclaredAndGrantPermission(
+            app,
+            manifest,
+            neededPerms[i],
+            androidPermissions: [androidPerms[i]],
+          );
+          if (!ok) {
+            allAllowed = false;
+            break;
+          }
+        }
+        if (allAllowed) {
+          await request.grant();
+        } else {
+          await request.deny();
+        }
+      });
+
+      final isDark = mounted &&
+          Theme.of(context).brightness == Brightness.dark;
+      final safeProfile =
+          'nexora_app_${app.id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')}';
+      await NexoraWebViewBridge.instance.configureWebView(
+        webViewId: webViewId,
+        profileName: safeProfile,
+        acceptCookies: true,
+        acceptThirdPartyCookies: manifest.isWebApp,
+        darkMode: isDark,
+        interceptPopups: true,
+        interceptDownloads: manifest.isWebApp,
+        userAgent: manifest.isWebApp &&
+                manifest.userAgent == MiniAppUserAgentMode.mobile
+            ? NexoraUserAgents.mobileChromeAndroid
+            : null,
+      );
+    }
+
+    // Resume last saved URL from Drift Recents if valid & allowed, else startUrl/entry.
+    final recentRow = await db.getMiniAppRecent(app.id);
+    Uri initialUri;
+    final defaultStartUri = manifest.isWebApp
+        ? Uri.parse(manifest.startUrl!)
+        : server!.entryUri(manifest.entry);
+    final savedUri = recentRow?.lastUrl != null
+        ? Uri.tryParse(recentRow!.lastUrl!)
+        : null;
+    if (savedUri != null &&
+        MiniAppNavigationPolicy.evaluateNavigation(
+              manifest: manifest,
+              uri: savedUri,
+              localOrigin: server?.origin,
+            ) ==
+            MiniAppNavDecision.allowInWebView) {
+      initialUri = savedUri;
+    } else {
+      initialUri = defaultStartUri;
+    }
+
+    _app = app;
+    _manifest = manifest;
+    _server = server;
+    _controller = controller;
+    _webViewId = webViewId;
+    _currentUrl = initialUri.toString();
+
+    _attachNativeCallbacks();
+
+    final session = MiniAppSession(
+      appId: app.id,
+      appName: app.name,
+      appType: manifest.type.serializedName,
+      iconPath: app.iconPath,
+      manifest: manifest,
+      server: server,
+      controller: controller,
+      webViewIdentifier: webViewId,
+      currentUrl: _currentUrl!,
+    );
+    sessionMgr.setForegroundApp(app.id);
+    await sessionMgr.registerOrTouchSession(session);
+
+    await controller.loadRequest(initialUri);
 
     await db.recordActivity(
       moduleId: app.id,
@@ -202,16 +437,369 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
       route: '/miniapp/${Uri.encodeComponent(app.id)}',
     );
 
-    if (!mounted) {
-      await server.stop();
+    if (mounted) {
+      setState(() => _loading = false);
+    }
+  }
+
+  MiniAppManifest _parseManifestFromRecord(InstalledMiniApp app) {
+    if (app.manifestJson.trim().isNotEmpty && app.manifestJson.trim() != '{}') {
+      try {
+        return MiniAppManifest.parseJson(app.manifestJson);
+      } catch (_) {}
+    }
+    return MiniAppManifest(
+      id: app.id,
+      name: app.name,
+      version: app.version,
+      developer: app.developer,
+      description: app.description,
+      type: MiniAppType.parse(app.type),
+      entry: app.entry,
+      minimumHostVersion: app.minimumHostVersion,
+      permissions: _parsePermissions(app.permissionsJson),
+      network: app.networkAllowed,
+      offline: app.offlineCapable,
+      license: app.license,
+      startUrl: app.type == MiniAppType.webapp.name ? app.entry : null,
+      allowedHosts: app.type == MiniAppType.webapp.name
+          ? [Uri.parse(app.entry).host]
+          : const [],
+    );
+  }
+
+  Future<void> _loadInjectAssets(
+    InstalledMiniApp app,
+    MiniAppManifest manifest,
+  ) async {
+    final db = ref.read(appDatabaseProvider);
+    final override = await db.getMiniAppCssOverride(app.id);
+    if (override != null && override.cssContent.isNotEmpty) {
+      _injectCssText = override.cssContent;
+    } else if (manifest.injectCss != null) {
+      final f = File(p.join(app.installPath, manifest.injectCss!));
+      if (await f.exists()) {
+        _injectCssText = await f.readAsString();
+      }
+    }
+    if (manifest.injectJs != null) {
+      final f = File(p.join(app.installPath, manifest.injectJs!));
+      if (await f.exists()) {
+        _injectJsText = await f.readAsString();
+      }
+    }
+    // Check background CSS registry update without blocking launch.
+    ref
+        .read(miniAppRegistryProvider)
+        .syncCssOverrideIfNeeded(
+          appId: app.id,
+          currentCssVersion: manifest.cssVersion,
+        )
+        .then((updatedCss) {
+      if (updatedCss != null && updatedCss.isNotEmpty && mounted) {
+        _injectCssText = updatedCss;
+        if (_controller != null && _manifest != null) {
+          _applyInjections(_controller!, _manifest!);
+        }
+      }
+    });
+  }
+
+  Future<void> _applyInjections(
+    WebViewController controller,
+    MiniAppManifest manifest,
+  ) async {
+    if (!manifest.isWebApp &&
+        _injectCssText == null &&
+        _injectJsText == null) {
       return;
     }
-    setState(() {
-      _app = app;
-      _server = server;
-      _controller = controller;
-      _loading = false;
-    });
+    final css = _injectCssText;
+    if (css != null && css.isNotEmpty) {
+      final isDark =
+          mounted && Theme.of(context).brightness == Brightness.dark;
+      final js = '''
+(function() {
+  try {
+    document.documentElement.style.colorScheme = ${jsonEncode(isDark ? 'dark' : 'light')};
+    var existing = document.getElementById('nexora-injected-css');
+    if (!existing) {
+      existing = document.createElement('style');
+      existing.id = 'nexora-injected-css';
+      (document.head || document.documentElement).appendChild(existing);
+    }
+    existing.textContent = ${jsonEncode(css)};
+  } catch (_) {}
+})();
+''';
+      try {
+        await controller.runJavaScript(js);
+      } catch (_) {}
+    }
+    final injectJs = _injectJsText;
+    if (injectJs != null && injectJs.isNotEmpty) {
+      try {
+        await controller.runJavaScript(injectJs);
+      } catch (_) {}
+    }
+  }
+
+  void _attachNativeCallbacks() {
+    final id = _webViewId;
+    if (id == null) return;
+    NexoraWebViewBridge.instance.attachCallbacks(
+      webViewId: id,
+      onWindowOpen: (url) {
+        final manifest = _manifest;
+        final controller = _controller;
+        if (manifest == null || controller == null) return;
+        final uri = Uri.tryParse(url);
+        if (uri == null) return;
+        final decision = MiniAppNavigationPolicy.evaluateNavigation(
+          manifest: manifest,
+          uri: uri,
+          localOrigin: _server?.origin,
+        );
+        if (decision == MiniAppNavDecision.allowInWebView) {
+          controller.loadRequest(uri);
+        } else if (decision == MiniAppNavDecision.blockCustomScheme) {
+          _handleBlockedCustomScheme(uri);
+        } else if (decision == MiniAppNavDecision.openInBrowserOrConfirm) {
+          _confirmOpenInBrowser(uri, manifest);
+        }
+      },
+      onDownloadStart: (url, contentDisposition, mimetype, contentLength) {
+        _handleWebDownload(url, contentDisposition);
+      },
+    );
+  }
+
+  Future<List<String>> _handleFileSelector(FileSelectorParams params) async {
+    final allowMultiple = params.mode == FileSelectorMode.openMultiple;
+    final acceptsImagesOrVideo = params.acceptTypes.any(
+      (t) =>
+          t.contains('image') ||
+          t.contains('video') ||
+          t.endsWith('.jpg') ||
+          t.endsWith('.png') ||
+          t.endsWith('.mp4'),
+    );
+    final fileType = acceptsImagesOrVideo ? FileType.media : FileType.any;
+    if (allowMultiple) {
+      final picked = await FilePicker.pickFiles(type: fileType);
+      return picked
+          .where((f) => f.path != null && f.path!.isNotEmpty)
+          .map((f) => Uri.file(f.path!).toString())
+          .toList(growable: false);
+    }
+    final single = await FilePicker.pickFile(type: fileType);
+    if (single == null || single.path == null || single.path!.isEmpty) {
+      return const [];
+    }
+    return [Uri.file(single.path!).toString()];
+  }
+
+  Future<void> _handleWebDownload(
+    String url,
+    String? contentDisposition,
+  ) async {
+    final app = _app;
+    final manifest = _manifest;
+    if (app == null || manifest == null) return;
+    final ok = await _ensureDeclaredAndGrantPermission(app, manifest, 'downloads');
+    if (!ok) {
+      _showNotice('Download blocked: permission not granted.');
+      return;
+    }
+    try {
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.scheme.toLowerCase() != 'https') return;
+      final dir = await getApplicationDocumentsDirectory();
+      final dlDir = Directory(p.join(dir.path, 'Downloads', 'MiniApps'));
+      await dlDir.create(recursive: true);
+      final rawName = uri.pathSegments.isNotEmpty
+          ? uri.pathSegments.last
+          : 'download_${DateTime.now().millisecondsSinceEpoch}';
+      final safeName = rawName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final savePath = p.join(dlDir.path, safeName);
+      await Dio().download(url, savePath);
+      await ref.read(notificationServiceProvider).notify(
+            moduleId: app.id,
+            title: 'Download Complete',
+            body: '$safeName saved inside NEXORA Downloads.',
+            route: '/files',
+          );
+      _showNotice('Saved $safeName');
+    } catch (e) {
+      _showNotice('Download failed: $e');
+    }
+  }
+
+  Future<bool> _ensureDeclaredAndGrantPermission(
+    InstalledMiniApp app,
+    MiniAppManifest manifest,
+    String permission, {
+    List<String> androidPermissions = const [],
+  }) async {
+    if (!manifest.permissions.contains(permission)) return false;
+    final mgr = ref.read(permissionManagerProvider);
+    final saved = await mgr.getSavedDecision(app.id, permission);
+    var granted = saved ?? await _promptPermissionDialog(app, permission);
+    if (saved == null) {
+      await mgr.setPermission(
+        appId: app.id,
+        permission: permission,
+        granted: granted,
+      );
+    }
+    if (granted && androidPermissions.isNotEmpty) {
+      final osResult = await ref
+          .read(androidPlatformBridgeProvider)
+          .requestPermissions(androidPermissions);
+      granted = osResult.values.every((v) => v);
+    }
+    return granted;
+  }
+
+  void _handleBlockedCustomScheme(Uri uri) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Blocked redirect to external app (${uri.scheme}:)'),
+        action: SnackBarAction(
+          label: 'Open anyway?',
+          onPressed: () async {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _confirmOpenInBrowser(
+    Uri uri,
+    MiniAppManifest manifest,
+  ) async {
+    if (!mounted || uri.scheme.toLowerCase() != 'https') return false;
+    setState(() => _hasOpenDialog = true);
+    final openBrowser = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('External Link'),
+        content: Text(
+          '"${uri.host}" is outside ${manifest.name}\'s allowed hosts. Open in NEXORA Browser?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Stay Here'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Open in Browser'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) setState(() => _hasOpenDialog = false);
+    if (openBrowser == true && mounted) {
+      context.push('/tools/browser?url=${Uri.encodeComponent(uri.toString())}');
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _refreshNavState() async {
+    final c = _controller;
+    if (c == null) return;
+    final canBack = await c.canGoBack();
+    final canFwd = await c.canGoForward();
+    if (_app != null) {
+      await ref.read(miniAppSessionManagerProvider).updateSessionNavigation(
+            _app!.id,
+            url: _currentUrl ?? '',
+            canGoBack: canBack,
+            canGoForward: canFwd,
+          );
+    }
+    if (mounted) {
+      setState(() {
+        _canGoBack = canBack;
+        _canGoForward = canFwd;
+      });
+    }
+  }
+
+  Future<void> _handleBackNavigation() async {
+    final c = _controller;
+    final canBack = c != null ? await c.canGoBack() : _canGoBack;
+    final step = MiniAppNavigationPolicy.resolveBackAction(
+      hasOpenOverlay: _fullscreenWidget != null || _hasOpenDialog,
+      canGoBack: canBack,
+    );
+
+    switch (step) {
+      case MiniAppBackAction.dismissOverlay:
+        if (_fullscreenWidget != null) {
+          _hideCustomWidget?.call();
+          if (mounted) {
+            setState(() {
+              _fullscreenWidget = null;
+              _hideCustomWidget = null;
+            });
+          }
+        }
+        return;
+      case MiniAppBackAction.webViewGoBack:
+        await c?.goBack();
+        await _refreshNavState();
+        return;
+      case MiniAppBackAction.minimizeToRecents:
+        await _minimizeToRecents();
+        return;
+    }
+  }
+
+  Future<void> _minimizeToRecents() async {
+    Uint8List? snap;
+    if (_webViewId != null) {
+      snap = await NexoraWebViewBridge.instance.captureSnapshot(_webViewId!);
+    }
+    if (_app != null) {
+      await ref.read(miniAppSessionManagerProvider).minimizeSession(
+            _app!.id,
+            currentUrl: _currentUrl,
+            snapshotBytes: snap,
+          );
+    }
+    if (mounted && context.canPop()) {
+      context.pop();
+    } else if (mounted) {
+      context.go('/home');
+    }
+  }
+
+  Future<void> _explicitCloseMiniApp() async {
+    if (_app != null) {
+      await ref.read(miniAppSessionManagerProvider).closeSession(_app!.id);
+    }
+    if (mounted && context.canPop()) {
+      context.pop();
+    } else if (mounted) {
+      context.go('/home');
+    }
+  }
+
+  Future<void> _goHome() async {
+    final manifest = _manifest;
+    final c = _controller;
+    if (manifest == null || c == null) return;
+    final homeUri = manifest.isWebApp
+        ? Uri.parse(manifest.startUrl!)
+        : _server?.entryUri(manifest.entry);
+    if (homeUri != null) {
+      await c.loadRequest(homeUri);
+    }
   }
 
   List<String> _parsePermissions(String raw) {
@@ -248,6 +836,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
     String permission,
   ) async {
     if (!mounted) return false;
+    setState(() => _hasOpenDialog = true);
     final label = MiniAppPermissionCatalog.labelFor(permission);
     final desc = MiniAppPermissionCatalog.descriptionFor(permission);
     final result = await showDialog<bool>(
@@ -278,35 +867,31 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
         ],
       ),
     );
+    if (mounted) setState(() => _hasOpenDialog = false);
     return result ?? false;
   }
 
-  Future<bool> _openExternalHttps(String? target) async {
-    if (target == null) return false;
-    final uri = Uri.tryParse(target);
-    if (uri == null) return false;
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
-  void _showBlockedNotice(String msg) {
+  void _showNotice(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _showPermissionsSheet() async {
     final app = _app;
-    if (app == null) return;
-    final declared = _parsePermissions(app.permissionsJson);
+    final manifest = _manifest;
+    if (app == null || manifest == null) return;
+    final declared = manifest.permissions;
     final permMgr = ref.read(permissionManagerProvider);
     final saved = await permMgr.getPermissionsMap(app.id);
 
     if (!mounted) return;
+    setState(() => _hasOpenDialog = true);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          return Padding(
+          return SingleChildScrollView(
             padding: const EdgeInsets.all(NexoraTokens.spaceMd),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -318,21 +903,27 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Origin: ${_server?.origin ?? "External"} • '
-                  'Network: ${app.networkAllowed ? "Allowed (HTTPS)" : "Blocked (Offline)"}',
+                  manifest.isWebApp
+                      ? 'Type: WebApp • Hosts: ${manifest.allowedHosts.join(", ")} • '
+                          'Bridge: ${manifest.exposeBridge ? "Opt-in" : "Disabled"}'
+                      : 'Origin: ${_server?.origin ?? "External"} • '
+                          'Network: ${app.networkAllowed ? "Allowed (HTTPS)" : "Blocked (Offline)"}',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
                 if (declared.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Text('This mini-app requests no native bridge permissions.'),
+                    child:
+                        Text('This mini-app requests no native permissions.'),
                   )
                 else
                   for (final perm in declared)
                     SwitchListTile(
                       title: Text(MiniAppPermissionCatalog.labelFor(perm)),
-                      subtitle: Text(MiniAppPermissionCatalog.descriptionFor(perm)),
+                      subtitle: Text(
+                        MiniAppPermissionCatalog.descriptionFor(perm),
+                      ),
                       value: saved[perm] ?? false,
                       onChanged: (val) async {
                         await permMgr.setPermission(
@@ -350,65 +941,245 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
         },
       ),
     );
+    if (mounted) setState(() => _hasOpenDialog = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final app = _app;
+    final manifest = _manifest;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(app?.name ?? 'Mini-App Runtime'),
-        actions: [
-          if (app != null && _controller != null)
-            IconButton(
-              tooltip: 'Reload',
-              onPressed: () => _controller?.reload(),
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-          if (app != null)
-            IconButton(
-              tooltip: 'Permissions & Sandbox',
-              onPressed: _showPermissionsSheet,
-              icon: const Icon(Icons.shield_outlined),
-            ),
-        ],
-        bottom: _pageLoading
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-                ? ResponsivePageContainer(
-                    child: Center(
-                      child: NexoraEmptyState(
-                        icon: Icons.gpp_maybe_outlined,
-                        title: 'Cannot launch mini-app',
-                        message: _errorMessage!,
-                        actionLabel: 'Back to Store',
-                        onAction: () => context.push('/store'),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBackNavigation();
+        }
+      },
+      child: _fullscreenWidget != null
+          ? Scaffold(
+              backgroundColor: Colors.black,
+              body: SafeArea(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: _fullscreenWidget!),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: FilledButton.tonalIcon(
+                        icon: const Icon(Icons.fullscreen_exit_rounded),
+                        label: const Text('Exit'),
+                        onPressed: () {
+                          _hideCustomWidget?.call();
+                          setState(() {
+                            _fullscreenWidget = null;
+                            _hideCustomWidget = null;
+                          });
+                        },
                       ),
                     ),
-                  )
-                : app != null && app.type == MiniAppType.external.name
-                    ? _ExternalMiniAppView(app: app)
-                    : (_controller != null && (!kIsWeb && Platform.isAndroid))
-                        ? WebViewWidget(controller: _controller!)
-                        : ResponsivePageContainer(
+                  ],
+                ),
+              ),
+            )
+          : Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  tooltip: 'Minimize to Recents',
+                  onPressed: _minimizeToRecents,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                ),
+                title: Text(
+                  app?.name ?? 'Mini-App Runtime',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: [
+                  if (app != null)
+                    IconButton(
+                      tooltip: 'Recents',
+                      onPressed: () async {
+                        await _minimizeToRecents();
+                        if (context.mounted) {
+                          context.go('/recents');
+                        }
+                      },
+                      icon: const Icon(Icons.layers_outlined),
+                    ),
+                  if (app != null)
+                    IconButton(
+                      tooltip: 'Permissions & Sandbox',
+                      onPressed: _showPermissionsSheet,
+                      icon: const Icon(Icons.shield_outlined),
+                    ),
+                  if (app != null)
+                    IconButton(
+                      tooltip: 'Close Mini-App',
+                      onPressed: _explicitCloseMiniApp,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                ],
+                bottom: _pageLoading
+                    ? PreferredSize(
+                        preferredSize: const Size.fromHeight(3),
+                        child: LinearProgressIndicator(
+                          value: _progress > 0 && _progress < 100
+                              ? _progress / 100.0
+                              : null,
+                          minHeight: 3,
+                        ),
+                      )
+                    : null,
+              ),
+              body: SafeArea(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _errorMessage != null
+                        ? ResponsivePageContainer(
                             child: Center(
                               child: NexoraEmptyState(
-                                icon: Icons.android_outlined,
-                                title: app?.name ?? 'Mini-App',
-                                message:
-                                    'Sandboxed origin ready (${_server?.origin ?? ""}). WebView rendering runs on Android devices.',
+                                icon: Icons.gpp_maybe_outlined,
+                                title: 'Cannot launch mini-app',
+                                message: _errorMessage!,
+                                actionLabel: 'Back to Store',
+                                onAction: () => context.push('/store'),
                               ),
                             ),
-                          ),
+                          )
+                        : app != null && manifest?.type == MiniAppType.external
+                            ? _ExternalMiniAppView(app: app)
+                            : _webLoadError != null
+                                ? ResponsivePageContainer(
+                                    child: Center(
+                                      child: NexoraEmptyState(
+                                        icon: Icons.wifi_off_rounded,
+                                        title: 'Offline or Unavailable',
+                                        message: _webLoadError!,
+                                        actionLabel: 'Retry',
+                                        onAction: () {
+                                          setState(() => _webLoadError = null);
+                                          _controller?.reload();
+                                        },
+                                      ),
+                                    ),
+                                  )
+                                : (_controller != null &&
+                                        (!kIsWeb && Platform.isAndroid))
+                                    ? Column(
+                                        children: [
+                                          Expanded(
+                                            child: WebViewWidget(
+                                              controller: _controller!,
+                                            ),
+                                          ),
+                                          _MiniAppNavToolbar(
+                                            canGoBack: _canGoBack,
+                                            canGoForward: _canGoForward,
+                                            onBack: _handleBackNavigation,
+                                            onForward: () async {
+                                              if (await _controller!
+                                                  .canGoForward()) {
+                                                await _controller!.goForward();
+                                                await _refreshNavState();
+                                              }
+                                            },
+                                            onReload: () =>
+                                                _controller!.reload(),
+                                            onHome: _goHome,
+                                            onMinimize: _minimizeToRecents,
+                                          ),
+                                        ],
+                                      )
+                                    : ResponsivePageContainer(
+                                        child: Center(
+                                          child: NexoraEmptyState(
+                                            icon: Icons.android_outlined,
+                                            title: app?.name ?? 'Mini-App',
+                                            message: manifest?.isWebApp == true
+                                                ? 'WebApp ready (${manifest!.startUrl}). Full WebView rendering runs on Android devices.'
+                                                : 'Sandboxed origin ready (${_server?.origin ?? ""}). WebView rendering runs on Android devices.',
+                                          ),
+                                        ),
+                                      ),
+              ),
+            ),
+    );
+  }
+}
+
+class _MiniAppNavToolbar extends StatelessWidget {
+  const _MiniAppNavToolbar({
+    required this.canGoBack,
+    required this.canGoForward,
+    required this.onBack,
+    required this.onForward,
+    required this.onReload,
+    required this.onHome,
+    required this.onMinimize,
+  });
+
+  final bool canGoBack;
+  final bool canGoForward;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
+  final VoidCallback onReload;
+  final VoidCallback onHome;
+  final VoidCallback onMinimize;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: MediaQuery.sizeOf(context).width,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  onPressed: onBack,
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    color: canGoBack
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Forward',
+                  onPressed: canGoForward ? onForward : null,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Reload',
+                  onPressed: onReload,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Home',
+                  onPressed: onHome,
+                  icon: const Icon(Icons.home_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Minimize to Recents',
+                  onPressed: onMinimize,
+                  icon: const Icon(Icons.picture_in_picture_alt_rounded),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

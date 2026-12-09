@@ -1576,6 +1576,18 @@ class $InstalledMiniAppsTable extends InstalledMiniApps
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _manifestJsonMeta = const VerificationMeta(
+    'manifestJson',
+  );
+  @override
+  late final GeneratedColumn<String> manifestJson = GeneratedColumn<String>(
+    'manifest_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
   static const VerificationMeta _isEnabledMeta = const VerificationMeta(
     'isEnabled',
   );
@@ -1633,6 +1645,7 @@ class $InstalledMiniAppsTable extends InstalledMiniApps
     backupPath,
     sha256,
     sourceUrl,
+    manifestJson,
     isEnabled,
     installedAt,
     updatedAt,
@@ -1797,6 +1810,15 @@ class $InstalledMiniAppsTable extends InstalledMiniApps
         sourceUrl.isAcceptableOrUnknown(data['source_url']!, _sourceUrlMeta),
       );
     }
+    if (data.containsKey('manifest_json')) {
+      context.handle(
+        _manifestJsonMeta,
+        manifestJson.isAcceptableOrUnknown(
+          data['manifest_json']!,
+          _manifestJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_enabled')) {
       context.handle(
         _isEnabledMeta,
@@ -1903,6 +1925,10 @@ class $InstalledMiniAppsTable extends InstalledMiniApps
         DriftSqlType.string,
         data['${effectivePrefix}source_url'],
       ),
+      manifestJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}manifest_json'],
+      )!,
       isEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_enabled'],
@@ -1944,6 +1970,7 @@ class InstalledMiniApp extends DataClass
   final String? backupPath;
   final String sha256;
   final String? sourceUrl;
+  final String manifestJson;
   final bool isEnabled;
   final DateTime installedAt;
   final DateTime updatedAt;
@@ -1966,6 +1993,7 @@ class InstalledMiniApp extends DataClass
     this.backupPath,
     required this.sha256,
     this.sourceUrl,
+    required this.manifestJson,
     required this.isEnabled,
     required this.installedAt,
     required this.updatedAt,
@@ -1999,6 +2027,7 @@ class InstalledMiniApp extends DataClass
     if (!nullToAbsent || sourceUrl != null) {
       map['source_url'] = Variable<String>(sourceUrl);
     }
+    map['manifest_json'] = Variable<String>(manifestJson);
     map['is_enabled'] = Variable<bool>(isEnabled);
     map['installed_at'] = Variable<DateTime>(installedAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2033,6 +2062,7 @@ class InstalledMiniApp extends DataClass
       sourceUrl: sourceUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(sourceUrl),
+      manifestJson: Value(manifestJson),
       isEnabled: Value(isEnabled),
       installedAt: Value(installedAt),
       updatedAt: Value(updatedAt),
@@ -2065,6 +2095,7 @@ class InstalledMiniApp extends DataClass
       backupPath: serializer.fromJson<String?>(json['backupPath']),
       sha256: serializer.fromJson<String>(json['sha256']),
       sourceUrl: serializer.fromJson<String?>(json['sourceUrl']),
+      manifestJson: serializer.fromJson<String>(json['manifestJson']),
       isEnabled: serializer.fromJson<bool>(json['isEnabled']),
       installedAt: serializer.fromJson<DateTime>(json['installedAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -2092,6 +2123,7 @@ class InstalledMiniApp extends DataClass
       'backupPath': serializer.toJson<String?>(backupPath),
       'sha256': serializer.toJson<String>(sha256),
       'sourceUrl': serializer.toJson<String?>(sourceUrl),
+      'manifestJson': serializer.toJson<String>(manifestJson),
       'isEnabled': serializer.toJson<bool>(isEnabled),
       'installedAt': serializer.toJson<DateTime>(installedAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -2117,6 +2149,7 @@ class InstalledMiniApp extends DataClass
     Value<String?> backupPath = const Value.absent(),
     String? sha256,
     Value<String?> sourceUrl = const Value.absent(),
+    String? manifestJson,
     bool? isEnabled,
     DateTime? installedAt,
     DateTime? updatedAt,
@@ -2141,6 +2174,7 @@ class InstalledMiniApp extends DataClass
     backupPath: backupPath.present ? backupPath.value : this.backupPath,
     sha256: sha256 ?? this.sha256,
     sourceUrl: sourceUrl.present ? sourceUrl.value : this.sourceUrl,
+    manifestJson: manifestJson ?? this.manifestJson,
     isEnabled: isEnabled ?? this.isEnabled,
     installedAt: installedAt ?? this.installedAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2181,6 +2215,9 @@ class InstalledMiniApp extends DataClass
           : this.backupPath,
       sha256: data.sha256.present ? data.sha256.value : this.sha256,
       sourceUrl: data.sourceUrl.present ? data.sourceUrl.value : this.sourceUrl,
+      manifestJson: data.manifestJson.present
+          ? data.manifestJson.value
+          : this.manifestJson,
       isEnabled: data.isEnabled.present ? data.isEnabled.value : this.isEnabled,
       installedAt: data.installedAt.present
           ? data.installedAt.value
@@ -2210,6 +2247,7 @@ class InstalledMiniApp extends DataClass
           ..write('backupPath: $backupPath, ')
           ..write('sha256: $sha256, ')
           ..write('sourceUrl: $sourceUrl, ')
+          ..write('manifestJson: $manifestJson, ')
           ..write('isEnabled: $isEnabled, ')
           ..write('installedAt: $installedAt, ')
           ..write('updatedAt: $updatedAt')
@@ -2237,6 +2275,7 @@ class InstalledMiniApp extends DataClass
     backupPath,
     sha256,
     sourceUrl,
+    manifestJson,
     isEnabled,
     installedAt,
     updatedAt,
@@ -2263,6 +2302,7 @@ class InstalledMiniApp extends DataClass
           other.backupPath == this.backupPath &&
           other.sha256 == this.sha256 &&
           other.sourceUrl == this.sourceUrl &&
+          other.manifestJson == this.manifestJson &&
           other.isEnabled == this.isEnabled &&
           other.installedAt == this.installedAt &&
           other.updatedAt == this.updatedAt);
@@ -2287,6 +2327,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
   final Value<String?> backupPath;
   final Value<String> sha256;
   final Value<String?> sourceUrl;
+  final Value<String> manifestJson;
   final Value<bool> isEnabled;
   final Value<DateTime> installedAt;
   final Value<DateTime> updatedAt;
@@ -2310,6 +2351,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
     this.backupPath = const Value.absent(),
     this.sha256 = const Value.absent(),
     this.sourceUrl = const Value.absent(),
+    this.manifestJson = const Value.absent(),
     this.isEnabled = const Value.absent(),
     this.installedAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2334,6 +2376,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
     this.backupPath = const Value.absent(),
     required String sha256,
     this.sourceUrl = const Value.absent(),
+    this.manifestJson = const Value.absent(),
     this.isEnabled = const Value.absent(),
     required DateTime installedAt,
     required DateTime updatedAt,
@@ -2370,6 +2413,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
     Expression<String>? backupPath,
     Expression<String>? sha256,
     Expression<String>? sourceUrl,
+    Expression<String>? manifestJson,
     Expression<bool>? isEnabled,
     Expression<DateTime>? installedAt,
     Expression<DateTime>? updatedAt,
@@ -2395,6 +2439,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
       if (backupPath != null) 'backup_path': backupPath,
       if (sha256 != null) 'sha256': sha256,
       if (sourceUrl != null) 'source_url': sourceUrl,
+      if (manifestJson != null) 'manifest_json': manifestJson,
       if (isEnabled != null) 'is_enabled': isEnabled,
       if (installedAt != null) 'installed_at': installedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2421,6 +2466,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
     Value<String?>? backupPath,
     Value<String>? sha256,
     Value<String?>? sourceUrl,
+    Value<String>? manifestJson,
     Value<bool>? isEnabled,
     Value<DateTime>? installedAt,
     Value<DateTime>? updatedAt,
@@ -2445,6 +2491,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
       backupPath: backupPath ?? this.backupPath,
       sha256: sha256 ?? this.sha256,
       sourceUrl: sourceUrl ?? this.sourceUrl,
+      manifestJson: manifestJson ?? this.manifestJson,
       isEnabled: isEnabled ?? this.isEnabled,
       installedAt: installedAt ?? this.installedAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2509,6 +2556,9 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
     if (sourceUrl.present) {
       map['source_url'] = Variable<String>(sourceUrl.value);
     }
+    if (manifestJson.present) {
+      map['manifest_json'] = Variable<String>(manifestJson.value);
+    }
     if (isEnabled.present) {
       map['is_enabled'] = Variable<bool>(isEnabled.value);
     }
@@ -2545,6 +2595,7 @@ class InstalledMiniAppsCompanion extends UpdateCompanion<InstalledMiniApp> {
           ..write('backupPath: $backupPath, ')
           ..write('sha256: $sha256, ')
           ..write('sourceUrl: $sourceUrl, ')
+          ..write('manifestJson: $manifestJson, ')
           ..write('isEnabled: $isEnabled, ')
           ..write('installedAt: $installedAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3644,6 +3695,804 @@ class MiniAppInstallLogsCompanion extends UpdateCompanion<MiniAppInstallLog> {
   }
 }
 
+class $MiniAppRecentsTable extends MiniAppRecents
+    with TableInfo<$MiniAppRecentsTable, MiniAppRecent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MiniAppRecentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _appIdMeta = const VerificationMeta('appId');
+  @override
+  late final GeneratedColumn<String> appId = GeneratedColumn<String>(
+    'app_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appNameMeta = const VerificationMeta(
+    'appName',
+  );
+  @override
+  late final GeneratedColumn<String> appName = GeneratedColumn<String>(
+    'app_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appTypeMeta = const VerificationMeta(
+    'appType',
+  );
+  @override
+  late final GeneratedColumn<String> appType = GeneratedColumn<String>(
+    'app_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconPathMeta = const VerificationMeta(
+    'iconPath',
+  );
+  @override
+  late final GeneratedColumn<String> iconPath = GeneratedColumn<String>(
+    'icon_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastUrlMeta = const VerificationMeta(
+    'lastUrl',
+  );
+  @override
+  late final GeneratedColumn<String> lastUrl = GeneratedColumn<String>(
+    'last_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _snapshotPathMeta = const VerificationMeta(
+    'snapshotPath',
+  );
+  @override
+  late final GeneratedColumn<String> snapshotPath = GeneratedColumn<String>(
+    'snapshot_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    appId,
+    appName,
+    appType,
+    iconPath,
+    lastUrl,
+    snapshotPath,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mini_app_recents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MiniAppRecent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('app_id')) {
+      context.handle(
+        _appIdMeta,
+        appId.isAcceptableOrUnknown(data['app_id']!, _appIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appIdMeta);
+    }
+    if (data.containsKey('app_name')) {
+      context.handle(
+        _appNameMeta,
+        appName.isAcceptableOrUnknown(data['app_name']!, _appNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appNameMeta);
+    }
+    if (data.containsKey('app_type')) {
+      context.handle(
+        _appTypeMeta,
+        appType.isAcceptableOrUnknown(data['app_type']!, _appTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appTypeMeta);
+    }
+    if (data.containsKey('icon_path')) {
+      context.handle(
+        _iconPathMeta,
+        iconPath.isAcceptableOrUnknown(data['icon_path']!, _iconPathMeta),
+      );
+    }
+    if (data.containsKey('last_url')) {
+      context.handle(
+        _lastUrlMeta,
+        lastUrl.isAcceptableOrUnknown(data['last_url']!, _lastUrlMeta),
+      );
+    }
+    if (data.containsKey('snapshot_path')) {
+      context.handle(
+        _snapshotPathMeta,
+        snapshotPath.isAcceptableOrUnknown(
+          data['snapshot_path']!,
+          _snapshotPathMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {appId};
+  @override
+  MiniAppRecent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MiniAppRecent(
+      appId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_id'],
+      )!,
+      appName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_name'],
+      )!,
+      appType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_type'],
+      )!,
+      iconPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_path'],
+      ),
+      lastUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_url'],
+      ),
+      snapshotPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}snapshot_path'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MiniAppRecentsTable createAlias(String alias) {
+    return $MiniAppRecentsTable(attachedDatabase, alias);
+  }
+}
+
+class MiniAppRecent extends DataClass implements Insertable<MiniAppRecent> {
+  final String appId;
+  final String appName;
+  final String appType;
+  final String? iconPath;
+  final String? lastUrl;
+  final String? snapshotPath;
+  final DateTime updatedAt;
+  const MiniAppRecent({
+    required this.appId,
+    required this.appName,
+    required this.appType,
+    this.iconPath,
+    this.lastUrl,
+    this.snapshotPath,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['app_id'] = Variable<String>(appId);
+    map['app_name'] = Variable<String>(appName);
+    map['app_type'] = Variable<String>(appType);
+    if (!nullToAbsent || iconPath != null) {
+      map['icon_path'] = Variable<String>(iconPath);
+    }
+    if (!nullToAbsent || lastUrl != null) {
+      map['last_url'] = Variable<String>(lastUrl);
+    }
+    if (!nullToAbsent || snapshotPath != null) {
+      map['snapshot_path'] = Variable<String>(snapshotPath);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  MiniAppRecentsCompanion toCompanion(bool nullToAbsent) {
+    return MiniAppRecentsCompanion(
+      appId: Value(appId),
+      appName: Value(appName),
+      appType: Value(appType),
+      iconPath: iconPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(iconPath),
+      lastUrl: lastUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUrl),
+      snapshotPath: snapshotPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(snapshotPath),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MiniAppRecent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MiniAppRecent(
+      appId: serializer.fromJson<String>(json['appId']),
+      appName: serializer.fromJson<String>(json['appName']),
+      appType: serializer.fromJson<String>(json['appType']),
+      iconPath: serializer.fromJson<String?>(json['iconPath']),
+      lastUrl: serializer.fromJson<String?>(json['lastUrl']),
+      snapshotPath: serializer.fromJson<String?>(json['snapshotPath']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'appId': serializer.toJson<String>(appId),
+      'appName': serializer.toJson<String>(appName),
+      'appType': serializer.toJson<String>(appType),
+      'iconPath': serializer.toJson<String?>(iconPath),
+      'lastUrl': serializer.toJson<String?>(lastUrl),
+      'snapshotPath': serializer.toJson<String?>(snapshotPath),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  MiniAppRecent copyWith({
+    String? appId,
+    String? appName,
+    String? appType,
+    Value<String?> iconPath = const Value.absent(),
+    Value<String?> lastUrl = const Value.absent(),
+    Value<String?> snapshotPath = const Value.absent(),
+    DateTime? updatedAt,
+  }) => MiniAppRecent(
+    appId: appId ?? this.appId,
+    appName: appName ?? this.appName,
+    appType: appType ?? this.appType,
+    iconPath: iconPath.present ? iconPath.value : this.iconPath,
+    lastUrl: lastUrl.present ? lastUrl.value : this.lastUrl,
+    snapshotPath: snapshotPath.present ? snapshotPath.value : this.snapshotPath,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MiniAppRecent copyWithCompanion(MiniAppRecentsCompanion data) {
+    return MiniAppRecent(
+      appId: data.appId.present ? data.appId.value : this.appId,
+      appName: data.appName.present ? data.appName.value : this.appName,
+      appType: data.appType.present ? data.appType.value : this.appType,
+      iconPath: data.iconPath.present ? data.iconPath.value : this.iconPath,
+      lastUrl: data.lastUrl.present ? data.lastUrl.value : this.lastUrl,
+      snapshotPath: data.snapshotPath.present
+          ? data.snapshotPath.value
+          : this.snapshotPath,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MiniAppRecent(')
+          ..write('appId: $appId, ')
+          ..write('appName: $appName, ')
+          ..write('appType: $appType, ')
+          ..write('iconPath: $iconPath, ')
+          ..write('lastUrl: $lastUrl, ')
+          ..write('snapshotPath: $snapshotPath, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    appId,
+    appName,
+    appType,
+    iconPath,
+    lastUrl,
+    snapshotPath,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MiniAppRecent &&
+          other.appId == this.appId &&
+          other.appName == this.appName &&
+          other.appType == this.appType &&
+          other.iconPath == this.iconPath &&
+          other.lastUrl == this.lastUrl &&
+          other.snapshotPath == this.snapshotPath &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MiniAppRecentsCompanion extends UpdateCompanion<MiniAppRecent> {
+  final Value<String> appId;
+  final Value<String> appName;
+  final Value<String> appType;
+  final Value<String?> iconPath;
+  final Value<String?> lastUrl;
+  final Value<String?> snapshotPath;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const MiniAppRecentsCompanion({
+    this.appId = const Value.absent(),
+    this.appName = const Value.absent(),
+    this.appType = const Value.absent(),
+    this.iconPath = const Value.absent(),
+    this.lastUrl = const Value.absent(),
+    this.snapshotPath = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MiniAppRecentsCompanion.insert({
+    required String appId,
+    required String appName,
+    required String appType,
+    this.iconPath = const Value.absent(),
+    this.lastUrl = const Value.absent(),
+    this.snapshotPath = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : appId = Value(appId),
+       appName = Value(appName),
+       appType = Value(appType),
+       updatedAt = Value(updatedAt);
+  static Insertable<MiniAppRecent> custom({
+    Expression<String>? appId,
+    Expression<String>? appName,
+    Expression<String>? appType,
+    Expression<String>? iconPath,
+    Expression<String>? lastUrl,
+    Expression<String>? snapshotPath,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (appId != null) 'app_id': appId,
+      if (appName != null) 'app_name': appName,
+      if (appType != null) 'app_type': appType,
+      if (iconPath != null) 'icon_path': iconPath,
+      if (lastUrl != null) 'last_url': lastUrl,
+      if (snapshotPath != null) 'snapshot_path': snapshotPath,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MiniAppRecentsCompanion copyWith({
+    Value<String>? appId,
+    Value<String>? appName,
+    Value<String>? appType,
+    Value<String?>? iconPath,
+    Value<String?>? lastUrl,
+    Value<String?>? snapshotPath,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MiniAppRecentsCompanion(
+      appId: appId ?? this.appId,
+      appName: appName ?? this.appName,
+      appType: appType ?? this.appType,
+      iconPath: iconPath ?? this.iconPath,
+      lastUrl: lastUrl ?? this.lastUrl,
+      snapshotPath: snapshotPath ?? this.snapshotPath,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (appId.present) {
+      map['app_id'] = Variable<String>(appId.value);
+    }
+    if (appName.present) {
+      map['app_name'] = Variable<String>(appName.value);
+    }
+    if (appType.present) {
+      map['app_type'] = Variable<String>(appType.value);
+    }
+    if (iconPath.present) {
+      map['icon_path'] = Variable<String>(iconPath.value);
+    }
+    if (lastUrl.present) {
+      map['last_url'] = Variable<String>(lastUrl.value);
+    }
+    if (snapshotPath.present) {
+      map['snapshot_path'] = Variable<String>(snapshotPath.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MiniAppRecentsCompanion(')
+          ..write('appId: $appId, ')
+          ..write('appName: $appName, ')
+          ..write('appType: $appType, ')
+          ..write('iconPath: $iconPath, ')
+          ..write('lastUrl: $lastUrl, ')
+          ..write('snapshotPath: $snapshotPath, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MiniAppCssOverridesTable extends MiniAppCssOverrides
+    with TableInfo<$MiniAppCssOverridesTable, MiniAppCssOverride> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MiniAppCssOverridesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _appIdMeta = const VerificationMeta('appId');
+  @override
+  late final GeneratedColumn<String> appId = GeneratedColumn<String>(
+    'app_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cssVersionMeta = const VerificationMeta(
+    'cssVersion',
+  );
+  @override
+  late final GeneratedColumn<String> cssVersion = GeneratedColumn<String>(
+    'css_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cssContentMeta = const VerificationMeta(
+    'cssContent',
+  );
+  @override
+  late final GeneratedColumn<String> cssContent = GeneratedColumn<String>(
+    'css_content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    appId,
+    cssVersion,
+    cssContent,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mini_app_css_overrides';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MiniAppCssOverride> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('app_id')) {
+      context.handle(
+        _appIdMeta,
+        appId.isAcceptableOrUnknown(data['app_id']!, _appIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appIdMeta);
+    }
+    if (data.containsKey('css_version')) {
+      context.handle(
+        _cssVersionMeta,
+        cssVersion.isAcceptableOrUnknown(data['css_version']!, _cssVersionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cssVersionMeta);
+    }
+    if (data.containsKey('css_content')) {
+      context.handle(
+        _cssContentMeta,
+        cssContent.isAcceptableOrUnknown(data['css_content']!, _cssContentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cssContentMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {appId};
+  @override
+  MiniAppCssOverride map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MiniAppCssOverride(
+      appId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_id'],
+      )!,
+      cssVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}css_version'],
+      )!,
+      cssContent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}css_content'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MiniAppCssOverridesTable createAlias(String alias) {
+    return $MiniAppCssOverridesTable(attachedDatabase, alias);
+  }
+}
+
+class MiniAppCssOverride extends DataClass
+    implements Insertable<MiniAppCssOverride> {
+  final String appId;
+  final String cssVersion;
+  final String cssContent;
+  final DateTime updatedAt;
+  const MiniAppCssOverride({
+    required this.appId,
+    required this.cssVersion,
+    required this.cssContent,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['app_id'] = Variable<String>(appId);
+    map['css_version'] = Variable<String>(cssVersion);
+    map['css_content'] = Variable<String>(cssContent);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  MiniAppCssOverridesCompanion toCompanion(bool nullToAbsent) {
+    return MiniAppCssOverridesCompanion(
+      appId: Value(appId),
+      cssVersion: Value(cssVersion),
+      cssContent: Value(cssContent),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MiniAppCssOverride.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MiniAppCssOverride(
+      appId: serializer.fromJson<String>(json['appId']),
+      cssVersion: serializer.fromJson<String>(json['cssVersion']),
+      cssContent: serializer.fromJson<String>(json['cssContent']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'appId': serializer.toJson<String>(appId),
+      'cssVersion': serializer.toJson<String>(cssVersion),
+      'cssContent': serializer.toJson<String>(cssContent),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  MiniAppCssOverride copyWith({
+    String? appId,
+    String? cssVersion,
+    String? cssContent,
+    DateTime? updatedAt,
+  }) => MiniAppCssOverride(
+    appId: appId ?? this.appId,
+    cssVersion: cssVersion ?? this.cssVersion,
+    cssContent: cssContent ?? this.cssContent,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MiniAppCssOverride copyWithCompanion(MiniAppCssOverridesCompanion data) {
+    return MiniAppCssOverride(
+      appId: data.appId.present ? data.appId.value : this.appId,
+      cssVersion: data.cssVersion.present
+          ? data.cssVersion.value
+          : this.cssVersion,
+      cssContent: data.cssContent.present
+          ? data.cssContent.value
+          : this.cssContent,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MiniAppCssOverride(')
+          ..write('appId: $appId, ')
+          ..write('cssVersion: $cssVersion, ')
+          ..write('cssContent: $cssContent, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(appId, cssVersion, cssContent, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MiniAppCssOverride &&
+          other.appId == this.appId &&
+          other.cssVersion == this.cssVersion &&
+          other.cssContent == this.cssContent &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MiniAppCssOverridesCompanion extends UpdateCompanion<MiniAppCssOverride> {
+  final Value<String> appId;
+  final Value<String> cssVersion;
+  final Value<String> cssContent;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const MiniAppCssOverridesCompanion({
+    this.appId = const Value.absent(),
+    this.cssVersion = const Value.absent(),
+    this.cssContent = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MiniAppCssOverridesCompanion.insert({
+    required String appId,
+    required String cssVersion,
+    required String cssContent,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : appId = Value(appId),
+       cssVersion = Value(cssVersion),
+       cssContent = Value(cssContent),
+       updatedAt = Value(updatedAt);
+  static Insertable<MiniAppCssOverride> custom({
+    Expression<String>? appId,
+    Expression<String>? cssVersion,
+    Expression<String>? cssContent,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (appId != null) 'app_id': appId,
+      if (cssVersion != null) 'css_version': cssVersion,
+      if (cssContent != null) 'css_content': cssContent,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MiniAppCssOverridesCompanion copyWith({
+    Value<String>? appId,
+    Value<String>? cssVersion,
+    Value<String>? cssContent,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MiniAppCssOverridesCompanion(
+      appId: appId ?? this.appId,
+      cssVersion: cssVersion ?? this.cssVersion,
+      cssContent: cssContent ?? this.cssContent,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (appId.present) {
+      map['app_id'] = Variable<String>(appId.value);
+    }
+    if (cssVersion.present) {
+      map['css_version'] = Variable<String>(cssVersion.value);
+    }
+    if (cssContent.present) {
+      map['css_content'] = Variable<String>(cssContent.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MiniAppCssOverridesCompanion(')
+          ..write('appId: $appId, ')
+          ..write('cssVersion: $cssVersion, ')
+          ..write('cssContent: $cssContent, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $RegistryCacheEntriesTable extends RegistryCacheEntries
     with TableInfo<$RegistryCacheEntriesTable, RegistryCacheEntry> {
   @override
@@ -3701,6 +4550,18 @@ class $RegistryCacheEntriesTable extends RegistryCacheEntries
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _appTypeMeta = const VerificationMeta(
+    'appType',
+  );
+  @override
+  late final GeneratedColumn<String> appType = GeneratedColumn<String>(
+    'app_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('native'),
+  );
   static const VerificationMeta _versionMeta = const VerificationMeta(
     'version',
   );
@@ -3711,6 +4572,26 @@ class $RegistryCacheEntriesTable extends RegistryCacheEntries
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cssVersionMeta = const VerificationMeta(
+    'cssVersion',
+  );
+  @override
+  late final GeneratedColumn<String> cssVersion = GeneratedColumn<String>(
+    'css_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cssUrlMeta = const VerificationMeta('cssUrl');
+  @override
+  late final GeneratedColumn<String> cssUrl = GeneratedColumn<String>(
+    'css_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _packageUrlMeta = const VerificationMeta(
     'packageUrl',
@@ -3864,7 +4745,10 @@ class $RegistryCacheEntriesTable extends RegistryCacheEntries
     developer,
     description,
     category,
+    appType,
     version,
+    cssVersion,
+    cssUrl,
     packageUrl,
     sha256,
     packageSizeBytes,
@@ -3930,6 +4814,12 @@ class $RegistryCacheEntriesTable extends RegistryCacheEntries
     } else if (isInserting) {
       context.missing(_categoryMeta);
     }
+    if (data.containsKey('app_type')) {
+      context.handle(
+        _appTypeMeta,
+        appType.isAcceptableOrUnknown(data['app_type']!, _appTypeMeta),
+      );
+    }
     if (data.containsKey('version')) {
       context.handle(
         _versionMeta,
@@ -3937,6 +4827,18 @@ class $RegistryCacheEntriesTable extends RegistryCacheEntries
       );
     } else if (isInserting) {
       context.missing(_versionMeta);
+    }
+    if (data.containsKey('css_version')) {
+      context.handle(
+        _cssVersionMeta,
+        cssVersion.isAcceptableOrUnknown(data['css_version']!, _cssVersionMeta),
+      );
+    }
+    if (data.containsKey('css_url')) {
+      context.handle(
+        _cssUrlMeta,
+        cssUrl.isAcceptableOrUnknown(data['css_url']!, _cssUrlMeta),
+      );
     }
     if (data.containsKey('package_url')) {
       context.handle(
@@ -4064,10 +4966,22 @@ class $RegistryCacheEntriesTable extends RegistryCacheEntries
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       )!,
+      appType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_type'],
+      )!,
       version: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}version'],
       )!,
+      cssVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}css_version'],
+      ),
+      cssUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}css_url'],
+      ),
       packageUrl: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}package_url'],
@@ -4132,7 +5046,10 @@ class RegistryCacheEntry extends DataClass
   final String developer;
   final String description;
   final String category;
+  final String appType;
   final String version;
+  final String? cssVersion;
+  final String? cssUrl;
   final String packageUrl;
   final String sha256;
   final int packageSizeBytes;
@@ -4151,7 +5068,10 @@ class RegistryCacheEntry extends DataClass
     required this.developer,
     required this.description,
     required this.category,
+    required this.appType,
     required this.version,
+    this.cssVersion,
+    this.cssUrl,
     required this.packageUrl,
     required this.sha256,
     required this.packageSizeBytes,
@@ -4173,7 +5093,14 @@ class RegistryCacheEntry extends DataClass
     map['developer'] = Variable<String>(developer);
     map['description'] = Variable<String>(description);
     map['category'] = Variable<String>(category);
+    map['app_type'] = Variable<String>(appType);
     map['version'] = Variable<String>(version);
+    if (!nullToAbsent || cssVersion != null) {
+      map['css_version'] = Variable<String>(cssVersion);
+    }
+    if (!nullToAbsent || cssUrl != null) {
+      map['css_url'] = Variable<String>(cssUrl);
+    }
     map['package_url'] = Variable<String>(packageUrl);
     map['sha256'] = Variable<String>(sha256);
     map['package_size_bytes'] = Variable<int>(packageSizeBytes);
@@ -4198,7 +5125,14 @@ class RegistryCacheEntry extends DataClass
       developer: Value(developer),
       description: Value(description),
       category: Value(category),
+      appType: Value(appType),
       version: Value(version),
+      cssVersion: cssVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cssVersion),
+      cssUrl: cssUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cssUrl),
       packageUrl: Value(packageUrl),
       sha256: Value(sha256),
       packageSizeBytes: Value(packageSizeBytes),
@@ -4227,7 +5161,10 @@ class RegistryCacheEntry extends DataClass
       developer: serializer.fromJson<String>(json['developer']),
       description: serializer.fromJson<String>(json['description']),
       category: serializer.fromJson<String>(json['category']),
+      appType: serializer.fromJson<String>(json['appType']),
       version: serializer.fromJson<String>(json['version']),
+      cssVersion: serializer.fromJson<String?>(json['cssVersion']),
+      cssUrl: serializer.fromJson<String?>(json['cssUrl']),
       packageUrl: serializer.fromJson<String>(json['packageUrl']),
       sha256: serializer.fromJson<String>(json['sha256']),
       packageSizeBytes: serializer.fromJson<int>(json['packageSizeBytes']),
@@ -4251,7 +5188,10 @@ class RegistryCacheEntry extends DataClass
       'developer': serializer.toJson<String>(developer),
       'description': serializer.toJson<String>(description),
       'category': serializer.toJson<String>(category),
+      'appType': serializer.toJson<String>(appType),
       'version': serializer.toJson<String>(version),
+      'cssVersion': serializer.toJson<String?>(cssVersion),
+      'cssUrl': serializer.toJson<String?>(cssUrl),
       'packageUrl': serializer.toJson<String>(packageUrl),
       'sha256': serializer.toJson<String>(sha256),
       'packageSizeBytes': serializer.toJson<int>(packageSizeBytes),
@@ -4273,7 +5213,10 @@ class RegistryCacheEntry extends DataClass
     String? developer,
     String? description,
     String? category,
+    String? appType,
     String? version,
+    Value<String?> cssVersion = const Value.absent(),
+    Value<String?> cssUrl = const Value.absent(),
     String? packageUrl,
     String? sha256,
     int? packageSizeBytes,
@@ -4292,7 +5235,10 @@ class RegistryCacheEntry extends DataClass
     developer: developer ?? this.developer,
     description: description ?? this.description,
     category: category ?? this.category,
+    appType: appType ?? this.appType,
     version: version ?? this.version,
+    cssVersion: cssVersion.present ? cssVersion.value : this.cssVersion,
+    cssUrl: cssUrl.present ? cssUrl.value : this.cssUrl,
     packageUrl: packageUrl ?? this.packageUrl,
     sha256: sha256 ?? this.sha256,
     packageSizeBytes: packageSizeBytes ?? this.packageSizeBytes,
@@ -4315,7 +5261,12 @@ class RegistryCacheEntry extends DataClass
           ? data.description.value
           : this.description,
       category: data.category.present ? data.category.value : this.category,
+      appType: data.appType.present ? data.appType.value : this.appType,
       version: data.version.present ? data.version.value : this.version,
+      cssVersion: data.cssVersion.present
+          ? data.cssVersion.value
+          : this.cssVersion,
+      cssUrl: data.cssUrl.present ? data.cssUrl.value : this.cssUrl,
       packageUrl: data.packageUrl.present
           ? data.packageUrl.value
           : this.packageUrl,
@@ -4355,7 +5306,10 @@ class RegistryCacheEntry extends DataClass
           ..write('developer: $developer, ')
           ..write('description: $description, ')
           ..write('category: $category, ')
+          ..write('appType: $appType, ')
           ..write('version: $version, ')
+          ..write('cssVersion: $cssVersion, ')
+          ..write('cssUrl: $cssUrl, ')
           ..write('packageUrl: $packageUrl, ')
           ..write('sha256: $sha256, ')
           ..write('packageSizeBytes: $packageSizeBytes, ')
@@ -4373,13 +5327,16 @@ class RegistryCacheEntry extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     developer,
     description,
     category,
+    appType,
     version,
+    cssVersion,
+    cssUrl,
     packageUrl,
     sha256,
     packageSizeBytes,
@@ -4392,7 +5349,7 @@ class RegistryCacheEntry extends DataClass
     isFeatured,
     addedAt,
     cachedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4402,7 +5359,10 @@ class RegistryCacheEntry extends DataClass
           other.developer == this.developer &&
           other.description == this.description &&
           other.category == this.category &&
+          other.appType == this.appType &&
           other.version == this.version &&
+          other.cssVersion == this.cssVersion &&
+          other.cssUrl == this.cssUrl &&
           other.packageUrl == this.packageUrl &&
           other.sha256 == this.sha256 &&
           other.packageSizeBytes == this.packageSizeBytes &&
@@ -4424,7 +5384,10 @@ class RegistryCacheEntriesCompanion
   final Value<String> developer;
   final Value<String> description;
   final Value<String> category;
+  final Value<String> appType;
   final Value<String> version;
+  final Value<String?> cssVersion;
+  final Value<String?> cssUrl;
   final Value<String> packageUrl;
   final Value<String> sha256;
   final Value<int> packageSizeBytes;
@@ -4444,7 +5407,10 @@ class RegistryCacheEntriesCompanion
     this.developer = const Value.absent(),
     this.description = const Value.absent(),
     this.category = const Value.absent(),
+    this.appType = const Value.absent(),
     this.version = const Value.absent(),
+    this.cssVersion = const Value.absent(),
+    this.cssUrl = const Value.absent(),
     this.packageUrl = const Value.absent(),
     this.sha256 = const Value.absent(),
     this.packageSizeBytes = const Value.absent(),
@@ -4465,7 +5431,10 @@ class RegistryCacheEntriesCompanion
     required String developer,
     required String description,
     required String category,
+    this.appType = const Value.absent(),
     required String version,
+    this.cssVersion = const Value.absent(),
+    this.cssUrl = const Value.absent(),
     required String packageUrl,
     required String sha256,
     this.packageSizeBytes = const Value.absent(),
@@ -4496,7 +5465,10 @@ class RegistryCacheEntriesCompanion
     Expression<String>? developer,
     Expression<String>? description,
     Expression<String>? category,
+    Expression<String>? appType,
     Expression<String>? version,
+    Expression<String>? cssVersion,
+    Expression<String>? cssUrl,
     Expression<String>? packageUrl,
     Expression<String>? sha256,
     Expression<int>? packageSizeBytes,
@@ -4517,7 +5489,10 @@ class RegistryCacheEntriesCompanion
       if (developer != null) 'developer': developer,
       if (description != null) 'description': description,
       if (category != null) 'category': category,
+      if (appType != null) 'app_type': appType,
       if (version != null) 'version': version,
+      if (cssVersion != null) 'css_version': cssVersion,
+      if (cssUrl != null) 'css_url': cssUrl,
       if (packageUrl != null) 'package_url': packageUrl,
       if (sha256 != null) 'sha256': sha256,
       if (packageSizeBytes != null) 'package_size_bytes': packageSizeBytes,
@@ -4540,7 +5515,10 @@ class RegistryCacheEntriesCompanion
     Value<String>? developer,
     Value<String>? description,
     Value<String>? category,
+    Value<String>? appType,
     Value<String>? version,
+    Value<String?>? cssVersion,
+    Value<String?>? cssUrl,
     Value<String>? packageUrl,
     Value<String>? sha256,
     Value<int>? packageSizeBytes,
@@ -4561,7 +5539,10 @@ class RegistryCacheEntriesCompanion
       developer: developer ?? this.developer,
       description: description ?? this.description,
       category: category ?? this.category,
+      appType: appType ?? this.appType,
       version: version ?? this.version,
+      cssVersion: cssVersion ?? this.cssVersion,
+      cssUrl: cssUrl ?? this.cssUrl,
       packageUrl: packageUrl ?? this.packageUrl,
       sha256: sha256 ?? this.sha256,
       packageSizeBytes: packageSizeBytes ?? this.packageSizeBytes,
@@ -4596,8 +5577,17 @@ class RegistryCacheEntriesCompanion
     if (category.present) {
       map['category'] = Variable<String>(category.value);
     }
+    if (appType.present) {
+      map['app_type'] = Variable<String>(appType.value);
+    }
     if (version.present) {
       map['version'] = Variable<String>(version.value);
+    }
+    if (cssVersion.present) {
+      map['css_version'] = Variable<String>(cssVersion.value);
+    }
+    if (cssUrl.present) {
+      map['css_url'] = Variable<String>(cssUrl.value);
     }
     if (packageUrl.present) {
       map['package_url'] = Variable<String>(packageUrl.value);
@@ -4649,7 +5639,10 @@ class RegistryCacheEntriesCompanion
           ..write('developer: $developer, ')
           ..write('description: $description, ')
           ..write('category: $category, ')
+          ..write('appType: $appType, ')
           ..write('version: $version, ')
+          ..write('cssVersion: $cssVersion, ')
+          ..write('cssUrl: $cssUrl, ')
           ..write('packageUrl: $packageUrl, ')
           ..write('sha256: $sha256, ')
           ..write('packageSizeBytes: $packageSizeBytes, ')
@@ -10520,6 +11513,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $MiniAppPermissionsTable(this);
   late final $MiniAppInstallLogsTable miniAppInstallLogs =
       $MiniAppInstallLogsTable(this);
+  late final $MiniAppRecentsTable miniAppRecents = $MiniAppRecentsTable(this);
+  late final $MiniAppCssOverridesTable miniAppCssOverrides =
+      $MiniAppCssOverridesTable(this);
   late final $RegistryCacheEntriesTable registryCacheEntries =
       $RegistryCacheEntriesTable(this);
   late final $NotificationEntriesTable notificationEntries =
@@ -10557,6 +11553,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxInstallLogsApp = Index(
     'idx_install_logs_app',
     'CREATE INDEX idx_install_logs_app ON mini_app_install_logs (app_id, created_at)',
+  );
+  late final Index idxMiniappRecentsUpdated = Index(
+    'idx_miniapp_recents_updated',
+    'CREATE INDEX idx_miniapp_recents_updated ON mini_app_recents (updated_at)',
   );
   late final Index idxRegistryCategory = Index(
     'idx_registry_category',
@@ -10598,6 +11598,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     miniAppStorage,
     miniAppPermissions,
     miniAppInstallLogs,
+    miniAppRecents,
+    miniAppCssOverrides,
     registryCacheEntries,
     notificationEntries,
     noteEntries,
@@ -10616,6 +11618,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxActivityCreated,
     idxMiniappEnabled,
     idxInstallLogsApp,
+    idxMiniappRecentsUpdated,
     idxRegistryCategory,
     idxNotificationsState,
     idxNotesUpdated,
@@ -11391,6 +12394,7 @@ typedef $$InstalledMiniAppsTableCreateCompanionBuilder =
       Value<String?> backupPath,
       required String sha256,
       Value<String?> sourceUrl,
+      Value<String> manifestJson,
       Value<bool> isEnabled,
       required DateTime installedAt,
       required DateTime updatedAt,
@@ -11416,6 +12420,7 @@ typedef $$InstalledMiniAppsTableUpdateCompanionBuilder =
       Value<String?> backupPath,
       Value<String> sha256,
       Value<String?> sourceUrl,
+      Value<String> manifestJson,
       Value<bool> isEnabled,
       Value<DateTime> installedAt,
       Value<DateTime> updatedAt,
@@ -11518,6 +12523,11 @@ class $$InstalledMiniAppsTableFilterComposer
 
   ColumnFilters<String> get sourceUrl => $composableBuilder(
     column: $table.sourceUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get manifestJson => $composableBuilder(
+    column: $table.manifestJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11636,6 +12646,11 @@ class $$InstalledMiniAppsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get manifestJson => $composableBuilder(
+    column: $table.manifestJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isEnabled => $composableBuilder(
     column: $table.isEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -11731,6 +12746,11 @@ class $$InstalledMiniAppsTableAnnotationComposer
   GeneratedColumn<String> get sourceUrl =>
       $composableBuilder(column: $table.sourceUrl, builder: (column) => column);
 
+  GeneratedColumn<String> get manifestJson => $composableBuilder(
+    column: $table.manifestJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isEnabled =>
       $composableBuilder(column: $table.isEnabled, builder: (column) => column);
 
@@ -11801,6 +12821,7 @@ class $$InstalledMiniAppsTableTableManager
                 Value<String?> backupPath = const Value.absent(),
                 Value<String> sha256 = const Value.absent(),
                 Value<String?> sourceUrl = const Value.absent(),
+                Value<String> manifestJson = const Value.absent(),
                 Value<bool> isEnabled = const Value.absent(),
                 Value<DateTime> installedAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -11824,6 +12845,7 @@ class $$InstalledMiniAppsTableTableManager
                 backupPath: backupPath,
                 sha256: sha256,
                 sourceUrl: sourceUrl,
+                manifestJson: manifestJson,
                 isEnabled: isEnabled,
                 installedAt: installedAt,
                 updatedAt: updatedAt,
@@ -11849,6 +12871,7 @@ class $$InstalledMiniAppsTableTableManager
                 Value<String?> backupPath = const Value.absent(),
                 required String sha256,
                 Value<String?> sourceUrl = const Value.absent(),
+                Value<String> manifestJson = const Value.absent(),
                 Value<bool> isEnabled = const Value.absent(),
                 required DateTime installedAt,
                 required DateTime updatedAt,
@@ -11872,6 +12895,7 @@ class $$InstalledMiniAppsTableTableManager
                 backupPath: backupPath,
                 sha256: sha256,
                 sourceUrl: sourceUrl,
+                manifestJson: manifestJson,
                 isEnabled: isEnabled,
                 installedAt: installedAt,
                 updatedAt: updatedAt,
@@ -12578,6 +13602,469 @@ typedef $$MiniAppInstallLogsTableProcessedTableManager =
       MiniAppInstallLog,
       PrefetchHooks Function()
     >;
+typedef $$MiniAppRecentsTableCreateCompanionBuilder =
+    MiniAppRecentsCompanion Function({
+      required String appId,
+      required String appName,
+      required String appType,
+      Value<String?> iconPath,
+      Value<String?> lastUrl,
+      Value<String?> snapshotPath,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MiniAppRecentsTableUpdateCompanionBuilder =
+    MiniAppRecentsCompanion Function({
+      Value<String> appId,
+      Value<String> appName,
+      Value<String> appType,
+      Value<String?> iconPath,
+      Value<String?> lastUrl,
+      Value<String?> snapshotPath,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MiniAppRecentsTableFilterComposer
+    extends Composer<_$AppDatabase, $MiniAppRecentsTable> {
+  $$MiniAppRecentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get appName => $composableBuilder(
+    column: $table.appName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get appType => $composableBuilder(
+    column: $table.appType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconPath => $composableBuilder(
+    column: $table.iconPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastUrl => $composableBuilder(
+    column: $table.lastUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get snapshotPath => $composableBuilder(
+    column: $table.snapshotPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MiniAppRecentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MiniAppRecentsTable> {
+  $$MiniAppRecentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get appName => $composableBuilder(
+    column: $table.appName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get appType => $composableBuilder(
+    column: $table.appType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconPath => $composableBuilder(
+    column: $table.iconPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastUrl => $composableBuilder(
+    column: $table.lastUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get snapshotPath => $composableBuilder(
+    column: $table.snapshotPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MiniAppRecentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MiniAppRecentsTable> {
+  $$MiniAppRecentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get appId =>
+      $composableBuilder(column: $table.appId, builder: (column) => column);
+
+  GeneratedColumn<String> get appName =>
+      $composableBuilder(column: $table.appName, builder: (column) => column);
+
+  GeneratedColumn<String> get appType =>
+      $composableBuilder(column: $table.appType, builder: (column) => column);
+
+  GeneratedColumn<String> get iconPath =>
+      $composableBuilder(column: $table.iconPath, builder: (column) => column);
+
+  GeneratedColumn<String> get lastUrl =>
+      $composableBuilder(column: $table.lastUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get snapshotPath => $composableBuilder(
+    column: $table.snapshotPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MiniAppRecentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MiniAppRecentsTable,
+          MiniAppRecent,
+          $$MiniAppRecentsTableFilterComposer,
+          $$MiniAppRecentsTableOrderingComposer,
+          $$MiniAppRecentsTableAnnotationComposer,
+          $$MiniAppRecentsTableCreateCompanionBuilder,
+          $$MiniAppRecentsTableUpdateCompanionBuilder,
+          (
+            MiniAppRecent,
+            BaseReferences<_$AppDatabase, $MiniAppRecentsTable, MiniAppRecent>,
+          ),
+          MiniAppRecent,
+          PrefetchHooks Function()
+        > {
+  $$MiniAppRecentsTableTableManager(
+    _$AppDatabase db,
+    $MiniAppRecentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MiniAppRecentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MiniAppRecentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MiniAppRecentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> appId = const Value.absent(),
+                Value<String> appName = const Value.absent(),
+                Value<String> appType = const Value.absent(),
+                Value<String?> iconPath = const Value.absent(),
+                Value<String?> lastUrl = const Value.absent(),
+                Value<String?> snapshotPath = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MiniAppRecentsCompanion(
+                appId: appId,
+                appName: appName,
+                appType: appType,
+                iconPath: iconPath,
+                lastUrl: lastUrl,
+                snapshotPath: snapshotPath,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String appId,
+                required String appName,
+                required String appType,
+                Value<String?> iconPath = const Value.absent(),
+                Value<String?> lastUrl = const Value.absent(),
+                Value<String?> snapshotPath = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MiniAppRecentsCompanion.insert(
+                appId: appId,
+                appName: appName,
+                appType: appType,
+                iconPath: iconPath,
+                lastUrl: lastUrl,
+                snapshotPath: snapshotPath,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MiniAppRecentsTable, MiniAppRecent>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MiniAppRecentsTable,
+                    MiniAppRecent
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MiniAppRecentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MiniAppRecentsTable,
+      MiniAppRecent,
+      $$MiniAppRecentsTableFilterComposer,
+      $$MiniAppRecentsTableOrderingComposer,
+      $$MiniAppRecentsTableAnnotationComposer,
+      $$MiniAppRecentsTableCreateCompanionBuilder,
+      $$MiniAppRecentsTableUpdateCompanionBuilder,
+      (
+        MiniAppRecent,
+        BaseReferences<_$AppDatabase, $MiniAppRecentsTable, MiniAppRecent>,
+      ),
+      MiniAppRecent,
+      PrefetchHooks Function()
+    >;
+typedef $$MiniAppCssOverridesTableCreateCompanionBuilder =
+    MiniAppCssOverridesCompanion Function({
+      required String appId,
+      required String cssVersion,
+      required String cssContent,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MiniAppCssOverridesTableUpdateCompanionBuilder =
+    MiniAppCssOverridesCompanion Function({
+      Value<String> appId,
+      Value<String> cssVersion,
+      Value<String> cssContent,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MiniAppCssOverridesTableFilterComposer
+    extends Composer<_$AppDatabase, $MiniAppCssOverridesTable> {
+  $$MiniAppCssOverridesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cssVersion => $composableBuilder(
+    column: $table.cssVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cssContent => $composableBuilder(
+    column: $table.cssContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MiniAppCssOverridesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MiniAppCssOverridesTable> {
+  $$MiniAppCssOverridesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cssVersion => $composableBuilder(
+    column: $table.cssVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cssContent => $composableBuilder(
+    column: $table.cssContent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MiniAppCssOverridesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MiniAppCssOverridesTable> {
+  $$MiniAppCssOverridesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get appId =>
+      $composableBuilder(column: $table.appId, builder: (column) => column);
+
+  GeneratedColumn<String> get cssVersion => $composableBuilder(
+    column: $table.cssVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cssContent => $composableBuilder(
+    column: $table.cssContent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MiniAppCssOverridesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MiniAppCssOverridesTable,
+          MiniAppCssOverride,
+          $$MiniAppCssOverridesTableFilterComposer,
+          $$MiniAppCssOverridesTableOrderingComposer,
+          $$MiniAppCssOverridesTableAnnotationComposer,
+          $$MiniAppCssOverridesTableCreateCompanionBuilder,
+          $$MiniAppCssOverridesTableUpdateCompanionBuilder,
+          (
+            MiniAppCssOverride,
+            BaseReferences<
+              _$AppDatabase,
+              $MiniAppCssOverridesTable,
+              MiniAppCssOverride
+            >,
+          ),
+          MiniAppCssOverride,
+          PrefetchHooks Function()
+        > {
+  $$MiniAppCssOverridesTableTableManager(
+    _$AppDatabase db,
+    $MiniAppCssOverridesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MiniAppCssOverridesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MiniAppCssOverridesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MiniAppCssOverridesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> appId = const Value.absent(),
+                Value<String> cssVersion = const Value.absent(),
+                Value<String> cssContent = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MiniAppCssOverridesCompanion(
+                appId: appId,
+                cssVersion: cssVersion,
+                cssContent: cssContent,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String appId,
+                required String cssVersion,
+                required String cssContent,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MiniAppCssOverridesCompanion.insert(
+                appId: appId,
+                cssVersion: cssVersion,
+                cssContent: cssContent,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MiniAppCssOverridesTable, MiniAppCssOverride>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MiniAppCssOverridesTable,
+                    MiniAppCssOverride
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MiniAppCssOverridesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MiniAppCssOverridesTable,
+      MiniAppCssOverride,
+      $$MiniAppCssOverridesTableFilterComposer,
+      $$MiniAppCssOverridesTableOrderingComposer,
+      $$MiniAppCssOverridesTableAnnotationComposer,
+      $$MiniAppCssOverridesTableCreateCompanionBuilder,
+      $$MiniAppCssOverridesTableUpdateCompanionBuilder,
+      (
+        MiniAppCssOverride,
+        BaseReferences<
+          _$AppDatabase,
+          $MiniAppCssOverridesTable,
+          MiniAppCssOverride
+        >,
+      ),
+      MiniAppCssOverride,
+      PrefetchHooks Function()
+    >;
 typedef $$RegistryCacheEntriesTableCreateCompanionBuilder =
     RegistryCacheEntriesCompanion Function({
       required String id,
@@ -12585,7 +14072,10 @@ typedef $$RegistryCacheEntriesTableCreateCompanionBuilder =
       required String developer,
       required String description,
       required String category,
+      Value<String> appType,
       required String version,
+      Value<String?> cssVersion,
+      Value<String?> cssUrl,
       required String packageUrl,
       required String sha256,
       Value<int> packageSizeBytes,
@@ -12607,7 +14097,10 @@ typedef $$RegistryCacheEntriesTableUpdateCompanionBuilder =
       Value<String> developer,
       Value<String> description,
       Value<String> category,
+      Value<String> appType,
       Value<String> version,
+      Value<String?> cssVersion,
+      Value<String?> cssUrl,
       Value<String> packageUrl,
       Value<String> sha256,
       Value<int> packageSizeBytes,
@@ -12657,8 +14150,23 @@ class $$RegistryCacheEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get appType => $composableBuilder(
+    column: $table.appType,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get version => $composableBuilder(
     column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cssVersion => $composableBuilder(
+    column: $table.cssVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cssUrl => $composableBuilder(
+    column: $table.cssUrl,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12757,8 +14265,23 @@ class $$RegistryCacheEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get appType => $composableBuilder(
+    column: $table.appType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get version => $composableBuilder(
     column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cssVersion => $composableBuilder(
+    column: $table.cssVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cssUrl => $composableBuilder(
+    column: $table.cssUrl,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -12849,8 +14372,19 @@ class $$RegistryCacheEntriesTableAnnotationComposer
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
 
+  GeneratedColumn<String> get appType =>
+      $composableBuilder(column: $table.appType, builder: (column) => column);
+
   GeneratedColumn<String> get version =>
       $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get cssVersion => $composableBuilder(
+    column: $table.cssVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cssUrl =>
+      $composableBuilder(column: $table.cssUrl, builder: (column) => column);
 
   GeneratedColumn<String> get packageUrl => $composableBuilder(
     column: $table.packageUrl,
@@ -12953,7 +14487,10 @@ class $$RegistryCacheEntriesTableTableManager
                 Value<String> developer = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<String> category = const Value.absent(),
+                Value<String> appType = const Value.absent(),
                 Value<String> version = const Value.absent(),
+                Value<String?> cssVersion = const Value.absent(),
+                Value<String?> cssUrl = const Value.absent(),
                 Value<String> packageUrl = const Value.absent(),
                 Value<String> sha256 = const Value.absent(),
                 Value<int> packageSizeBytes = const Value.absent(),
@@ -12973,7 +14510,10 @@ class $$RegistryCacheEntriesTableTableManager
                 developer: developer,
                 description: description,
                 category: category,
+                appType: appType,
                 version: version,
+                cssVersion: cssVersion,
+                cssUrl: cssUrl,
                 packageUrl: packageUrl,
                 sha256: sha256,
                 packageSizeBytes: packageSizeBytes,
@@ -12995,7 +14535,10 @@ class $$RegistryCacheEntriesTableTableManager
                 required String developer,
                 required String description,
                 required String category,
+                Value<String> appType = const Value.absent(),
                 required String version,
+                Value<String?> cssVersion = const Value.absent(),
+                Value<String?> cssUrl = const Value.absent(),
                 required String packageUrl,
                 required String sha256,
                 Value<int> packageSizeBytes = const Value.absent(),
@@ -13015,7 +14558,10 @@ class $$RegistryCacheEntriesTableTableManager
                 developer: developer,
                 description: description,
                 category: category,
+                appType: appType,
                 version: version,
+                cssVersion: cssVersion,
+                cssUrl: cssUrl,
                 packageUrl: packageUrl,
                 sha256: sha256,
                 packageSizeBytes: packageSizeBytes,
@@ -16331,6 +17877,10 @@ class $AppDatabaseManager {
       $$MiniAppPermissionsTableTableManager(_db, _db.miniAppPermissions);
   $$MiniAppInstallLogsTableTableManager get miniAppInstallLogs =>
       $$MiniAppInstallLogsTableTableManager(_db, _db.miniAppInstallLogs);
+  $$MiniAppRecentsTableTableManager get miniAppRecents =>
+      $$MiniAppRecentsTableTableManager(_db, _db.miniAppRecents);
+  $$MiniAppCssOverridesTableTableManager get miniAppCssOverrides =>
+      $$MiniAppCssOverridesTableTableManager(_db, _db.miniAppCssOverrides);
   $$RegistryCacheEntriesTableTableManager get registryCacheEntries =>
       $$RegistryCacheEntriesTableTableManager(_db, _db.registryCacheEntries);
   $$NotificationEntriesTableTableManager get notificationEntries =>

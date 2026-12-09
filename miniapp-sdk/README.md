@@ -26,6 +26,10 @@ Available permissions:
 - `clipboard.write` — Copy text to clipboard (`Nexora.clipboard.write`).
 - `notifications` — Post local notifications (`Nexora.notifications.request`).
 - `navigation` — Request safe external HTTPS or allowlisted navigation (`Nexora.navigation.open`).
+- `camera` — Allow WebView WebRTC camera access when prompted.
+- `microphone` — Allow WebView WebRTC microphone access when prompted.
+- `location` — Allow HTML5 geolocation prompts in mini-apps.
+- `downloads` — Save files downloaded inside `"webapp"` mini-apps.
 
 `Nexora.app.getInfo()`, `Nexora.theme.get()`, and `Nexora.navigation.close()` do not require special permissions.
 

@@ -64,6 +64,7 @@ class InstalledMiniApps extends Table {
   TextColumn get backupPath => text().nullable()();
   TextColumn get sha256 => text()();
   TextColumn get sourceUrl => text().nullable()();
+  TextColumn get manifestJson => text().withDefault(const Constant('{}'))();
   BoolColumn get isEnabled => boolean().withDefault(const Constant(true))();
   DateTimeColumn get installedAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -103,6 +104,30 @@ class MiniAppInstallLogs extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
+@TableIndex(name: 'idx_miniapp_recents_updated', columns: {#updatedAt})
+class MiniAppRecents extends Table {
+  TextColumn get appId => text()();
+  TextColumn get appName => text()();
+  TextColumn get appType => text()();
+  TextColumn get iconPath => text().nullable()();
+  TextColumn get lastUrl => text().nullable()();
+  TextColumn get snapshotPath => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {appId};
+}
+
+class MiniAppCssOverrides extends Table {
+  TextColumn get appId => text()();
+  TextColumn get cssVersion => text()();
+  TextColumn get cssContent => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {appId};
+}
+
 @TableIndex(name: 'idx_registry_category', columns: {#category, #isFeatured})
 class RegistryCacheEntries extends Table {
   TextColumn get id => text()();
@@ -110,7 +135,10 @@ class RegistryCacheEntries extends Table {
   TextColumn get developer => text()();
   TextColumn get description => text()();
   TextColumn get category => text()();
+  TextColumn get appType => text().withDefault(const Constant('native'))();
   TextColumn get version => text()();
+  TextColumn get cssVersion => text().nullable()();
+  TextColumn get cssUrl => text().nullable()();
   TextColumn get packageUrl => text()();
   TextColumn get sha256 => text()();
   IntColumn get packageSizeBytes => integer().withDefault(const Constant(0))();
@@ -281,6 +309,8 @@ class ConverterRecords extends Table {
     MiniAppStorage,
     MiniAppPermissions,
     MiniAppInstallLogs,
+    MiniAppRecents,
+    MiniAppCssOverrides,
     RegistryCacheEntries,
     NotificationEntries,
     NoteEntries,
@@ -302,7 +332,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? openPersistentExecutor());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -310,7 +340,27 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          // Versioned incremental schema migrations go here as schemaVersion increases.
+          if (from < 2) {
+            await m.addColumn(
+              installedMiniApps,
+              installedMiniApps.manifestJson,
+            );
+            await m.addColumn(
+              registryCacheEntries,
+              registryCacheEntries.appType,
+            );
+            await m.addColumn(
+              registryCacheEntries,
+              registryCacheEntries.cssVersion,
+            );
+            await m.addColumn(
+              registryCacheEntries,
+              registryCacheEntries.cssUrl,
+            );
+            await m.createTable(miniAppRecents);
+            await m.createTable(miniAppCssOverrides);
+            await m.createIndex(idxMiniappRecentsUpdated);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -520,7 +570,84 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await (delete(miniAppStorage)..where((t) => t.appId.equals(appId))).go();
       await (delete(miniAppPermissions)..where((t) => t.appId.equals(appId))).go();
+      await (delete(miniAppRecents)..where((t) => t.appId.equals(appId))).go();
+      await (delete(miniAppCssOverrides)..where((t) => t.appId.equals(appId)))
+          .go();
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Mini-app Recents & remote CSS overrides
+  // ---------------------------------------------------------------------------
+
+  Stream<List<MiniAppRecent>> watchMiniAppRecents() {
+    return (select(miniAppRecents)
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Future<List<MiniAppRecent>> getMiniAppRecents() {
+    return (select(miniAppRecents)
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+          ]))
+        .get();
+  }
+
+  Future<MiniAppRecent?> getMiniAppRecent(String appId) {
+    return (select(miniAppRecents)..where((t) => t.appId.equals(appId)))
+        .getSingleOrNull();
+  }
+
+  Future<void> upsertMiniAppRecent({
+    required String appId,
+    required String appName,
+    required String appType,
+    String? iconPath,
+    String? lastUrl,
+    String? snapshotPath,
+  }) {
+    return into(miniAppRecents).insertOnConflictUpdate(
+      MiniAppRecentsCompanion.insert(
+        appId: appId,
+        appName: appName,
+        appType: appType,
+        iconPath: Value(iconPath),
+        lastUrl: Value(lastUrl),
+        snapshotPath: Value(snapshotPath),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<void> deleteMiniAppRecent(String appId) {
+    return (delete(miniAppRecents)..where((t) => t.appId.equals(appId))).go();
+  }
+
+  Future<void> clearMiniAppRecents() {
+    return delete(miniAppRecents).go();
+  }
+
+  Future<MiniAppCssOverride?> getMiniAppCssOverride(String appId) {
+    return (select(miniAppCssOverrides)..where((t) => t.appId.equals(appId)))
+        .getSingleOrNull();
+  }
+
+  Future<void> setMiniAppCssOverride({
+    required String appId,
+    required String cssVersion,
+    required String cssContent,
+  }) {
+    return into(miniAppCssOverrides).insertOnConflictUpdate(
+      MiniAppCssOverridesCompanion.insert(
+        appId: appId,
+        cssVersion: cssVersion,
+        cssContent: cssContent,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -729,6 +856,8 @@ class AppDatabase extends _$AppDatabase {
       await delete(miniAppStorage).go();
       await delete(miniAppPermissions).go();
       await delete(miniAppInstallLogs).go();
+      await delete(miniAppRecents).go();
+      await delete(miniAppCssOverrides).go();
       await delete(installedMiniApps).go();
       await delete(aiProviders).go();
       await delete(localAiModels).go();

@@ -27,10 +27,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private val pdfToolboxPlugin = PdfToolboxPlugin()
+    private lateinit var webViewPlugin: NexoraWebViewPlugin
+    private lateinit var platformChannel: MethodChannel
+    private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingRequestedPermissions: List<String> = emptyList()
+    private val permissionRequestCode = 9001
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         pdfToolboxPlugin.register(flutterEngine.dartExecutor.binaryMessenger)
+        webViewPlugin = NexoraWebViewPlugin(flutterEngine).also { it.register() }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -75,8 +81,8 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PLATFORM_CHANNEL)
-            .setMethodCallHandler { call, result ->
+        platformChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PLATFORM_CHANNEL)
+        platformChannel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isPackageInstalled" -> {
                         val pkg = call.argument<String>("packageName")
@@ -131,9 +137,72 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    "hasPermissions" -> {
+                        val perms = call.argument<List<String>>("permissions") ?: emptyList()
+                        val grantedMap = perms.associateWith { p ->
+                            checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+                        }
+                        result.success(grantedMap)
+                    }
+                    "requestPermissions" -> {
+                        val perms = call.argument<List<String>>("permissions") ?: emptyList()
+                        if (perms.isEmpty()) {
+                            result.success(emptyMap<String, Boolean>())
+                            return@setMethodCallHandler
+                        }
+                        val missing = perms.filter { p ->
+                            checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED
+                        }
+                        if (missing.isEmpty()) {
+                            result.success(perms.associateWith { true })
+                            return@setMethodCallHandler
+                        }
+                        if (pendingPermissionResult != null) {
+                            pendingPermissionResult?.error("CANCELLED", "Superseded by newer permission request", null)
+                        }
+                        pendingPermissionResult = result
+                        pendingRequestedPermissions = perms
+                        requestPermissions(missing.toTypedArray(), permissionRequestCode)
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == permissionRequestCode) {
+            val res = pendingPermissionResult
+            val allRequested = pendingRequestedPermissions
+            pendingPermissionResult = null
+            pendingRequestedPermissions = emptyList()
+            if (res != null) {
+                val map = if (allRequested.isNotEmpty()) {
+                    allRequested.associateWith { p ->
+                        checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+                    }
+                } else {
+                    permissions.mapIndexed { i, p ->
+                        p to (i < grantResults.size && grantResults[i] == PackageManager.PERMISSION_GRANTED)
+                    }.toMap()
+                }
+                res.success(map)
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::platformChannel.isInitialized) {
+            try {
+                platformChannel.invokeMethod("onTrimMemory", mapOf("level" to level))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun isAppInstalled(packageName: String): Boolean {

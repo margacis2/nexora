@@ -11,6 +11,7 @@ import '../../app/theme/nexora_theme.dart';
 import '../../core/database/app_database.dart';
 import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
+import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
 /// Mini-App Store supporting browsing, search, category filtering, verified
@@ -641,8 +642,14 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                     ),
                                     Switch(
                                       value: app.isEnabled,
-                                      onChanged: (val) =>
-                                          installer.setEnabled(app.id, val),
+                                      onChanged: (val) async {
+                                        if (!val) {
+                                          await ref
+                                              .read(miniAppSessionManagerProvider)
+                                              .closeSession(app.id);
+                                        }
+                                        await installer.setEnabled(app.id, val);
+                                      },
                                     ),
                                   ],
                                 ),
@@ -696,6 +703,13 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                       ),
                                     OutlinedButton(
                                       onPressed: () async {
+                                        await ref
+                                            .read(miniAppSessionManagerProvider)
+                                            .closeSession(app.id);
+                                        final safeProfile =
+                                            'nexora_app_${app.id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')}';
+                                        await NexoraWebViewBridge.instance
+                                            .clearProfile(safeProfile);
                                         await installer.uninstall(app.id);
                                         if (context.mounted) {
                                           ScaffoldMessenger.of(context)

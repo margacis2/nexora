@@ -11,6 +11,8 @@ import 'package:nexora/core/miniapp_installer/miniapp_manifest.dart';
 import 'package:nexora/core/miniapp_registry/miniapp_registry_service.dart';
 import 'package:nexora/core/miniapp_runtime/miniapp_bridge_handler.dart';
 import 'package:nexora/core/miniapp_runtime/miniapp_local_server.dart';
+import 'package:nexora/core/miniapp_runtime/miniapp_navigation_policy.dart';
+import 'package:nexora/core/miniapp_runtime/miniapp_session_manager.dart';
 import 'package:nexora/core/notifications/notification_service.dart';
 import 'package:nexora/core/permissions/permission_manager.dart';
 import 'package:nexora/core/security/security_service.dart';
@@ -333,5 +335,251 @@ void main() {
       () => registry.parseAndValidateRegistry('{"apps":[{"id":""}]}'),
       throwsFormatException,
     );
+  });
+
+  test('webapp manifest validation rejects http, broad wildcards, and empty allowedHosts',
+      () {
+    Map<String, dynamic> webappManifest({
+      String startUrl = 'https://www.instagram.com/',
+      Object? allowedHosts = const ['instagram.com', '*.instagram.com'],
+      String type = 'webapp',
+      String userAgent = 'mobile',
+    }) {
+      return {
+        'id': 'com.nexora.social.ig',
+        'name': 'Instagram Web',
+        'version': '1.0.0',
+        'developer': 'Community',
+        'description': 'Webapp test manifest',
+        'type': type,
+        'startUrl': startUrl,
+        'allowedHosts': allowedHosts,
+        'userAgent': userAgent,
+        'permissions': ['camera', 'downloads'],
+        'network': true,
+        'offline': false,
+        'license': 'MIT',
+      };
+    }
+
+    // Valid webapp + static manifests parse cleanly
+    final validWebapp =
+        MiniAppManifest.parseJson(jsonEncode(webappManifest()));
+    expect(validWebapp.type, MiniAppType.webapp);
+    expect(validWebapp.exposeBridge, isFalse);
+    expect(validWebapp.userAgent, MiniAppUserAgentMode.mobile);
+
+    final validStatic = MiniAppManifest.parseJson(jsonEncode({
+      ...validManifestJson(),
+      'type': 'static',
+    }));
+    expect(validStatic.type, MiniAppType.staticApp);
+
+    // Rejects http startUrl
+    expect(
+      () => MiniAppManifest.parseJson(
+        jsonEncode(webappManifest(startUrl: 'http://www.instagram.com/')),
+      ),
+      throwsFormatException,
+    );
+
+    // Rejects bare "*" / "*.*" / "*.com" wildcards
+    for (final badWildcard in ['*', '*.*', '*.com', 'https://instagram.com']) {
+      expect(
+        () => MiniAppManifest.parseJson(
+          jsonEncode(webappManifest(allowedHosts: [badWildcard])),
+        ),
+        throwsFormatException,
+      );
+    }
+
+    // Rejects empty allowedHosts
+    expect(
+      () => MiniAppManifest.parseJson(
+        jsonEncode(webappManifest(allowedHosts: const <String>[])),
+      ),
+      throwsFormatException,
+    );
+
+    // Rejects missing/empty startUrl host outside allowedHosts
+    expect(
+      () => MiniAppManifest.parseJson(
+        jsonEncode(webappManifest(
+          startUrl: 'https://evil.example.org/',
+          allowedHosts: const ['instagram.com'],
+        )),
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('webapp navigation policy blocks custom schemes and gates NexoraBridge',
+      () {
+    final igManifest = MiniAppManifest.parseJson(jsonEncode({
+      'id': 'com.nexora.social.ig',
+      'name': 'Instagram Web',
+      'version': '1.0.0',
+      'developer': 'Community',
+      'description': 'Webapp test',
+      'type': 'webapp',
+      'startUrl': 'https://www.instagram.com/',
+      'allowedHosts': [
+        'instagram.com',
+        '*.instagram.com',
+        '*.cdninstagram.com',
+        'facebook.com',
+      ],
+      'userAgent': 'mobile',
+      'permissions': ['downloads'],
+      'network': true,
+      'offline': false,
+      'license': 'MIT',
+    }));
+
+    // Stays inside WebView for allowedHosts
+    expect(
+      MiniAppNavigationPolicy.evaluateNavigation(
+        manifest: igManifest,
+        uri: Uri.parse('https://www.instagram.com/reels/'),
+      ),
+      MiniAppNavDecision.allowInWebView,
+    );
+    expect(
+      MiniAppNavigationPolicy.evaluateNavigation(
+        manifest: igManifest,
+        uri: Uri.parse('https://scontent-iad3-1.cdninstagram.com/v/img.jpg'),
+      ),
+      MiniAppNavDecision.allowInWebView,
+    );
+
+    // Blocks custom-scheme redirects automatically
+    for (final blockedUrl in [
+      'intent://instagram.com/#Intent;scheme=https;end',
+      'market://details?id=com.instagram.android',
+      'instagram://user?username=nexora',
+      'fb://feed',
+    ]) {
+      expect(
+        MiniAppNavigationPolicy.evaluateNavigation(
+          manifest: igManifest,
+          uri: Uri.parse(blockedUrl),
+        ),
+        MiniAppNavDecision.blockCustomScheme,
+      );
+    }
+
+    // External HTTPS outside allowedHosts goes to Browser confirmation
+    expect(
+      MiniAppNavigationPolicy.evaluateNavigation(
+        manifest: igManifest,
+        uri: Uri.parse('https://example.org/article'),
+      ),
+      MiniAppNavDecision.openInBrowserOrConfirm,
+    );
+
+    // Non-HTTPS http:// disallowed
+    expect(
+      MiniAppNavigationPolicy.evaluateNavigation(
+        manifest: igManifest,
+        uri: Uri.parse('http://instagram.com/'),
+      ),
+      MiniAppNavDecision.blockDisallowed,
+    );
+
+    // Bridge disabled by default on remote webapp origins
+    expect(
+      MiniAppNavigationPolicy.isBridgeOriginAllowed(
+        manifest: igManifest,
+        currentPageUrl: 'https://www.instagram.com/',
+      ),
+      isFalse,
+    );
+  });
+
+  test('back-stack precedence resolves overlay -> webViewGoBack -> minimizeToRecents',
+      () {
+    expect(
+      MiniAppNavigationPolicy.resolveBackAction(
+        hasOpenOverlay: true,
+        canGoBack: true,
+      ),
+      MiniAppBackAction.dismissOverlay,
+    );
+    expect(
+      MiniAppNavigationPolicy.resolveBackAction(
+        hasOpenOverlay: false,
+        canGoBack: true,
+      ),
+      MiniAppBackAction.webViewGoBack,
+    );
+    expect(
+      MiniAppNavigationPolicy.resolveBackAction(
+        hasOpenOverlay: false,
+        canGoBack: false,
+      ),
+      MiniAppBackAction.minimizeToRecents,
+    );
+  });
+
+  test('MiniAppSessionManager enforces max 6 LRU sessions, Recents persistence, and trim memory',
+      () async {
+    final mgr = MiniAppSessionManager(
+      database: db,
+      snapshotRootProvider: () async => tempRoot,
+      maxActiveSessions: 6,
+    );
+    addTearDown(mgr.dispose);
+
+    final disposed = <String>[];
+    for (var i = 1; i <= 7; i++) {
+      final id = 'com.test.app$i';
+      await mgr.registerOrTouchSession(
+        MiniAppSession(
+          appId: id,
+          appName: 'App $i',
+          appType: 'webapp',
+          currentUrl: 'https://app$i.example/page',
+          onDispose: () async => disposed.add(id),
+        ),
+      );
+    }
+
+    // Oldest (app1) evicted when 7th launched; 6 remain live
+    expect(mgr.liveSessionCount, 6);
+    expect(disposed, ['com.test.app1']);
+    expect(mgr.getLiveSession('com.test.app1'), isNull);
+    expect(mgr.getLiveSession('com.test.app7'), isNotNull);
+
+    // All 7 remain persisted in Drift Recents with their lastUrl
+    final recents = await db.getMiniAppRecents();
+    expect(recents.length, 7);
+    expect(
+      recents.firstWhere((r) => r.appId == 'com.test.app1').lastUrl,
+      'https://app1.example/page',
+    );
+
+    // Minimize saves PNG snapshot and promotes to MRU while keeping session alive
+    await mgr.minimizeSession(
+      'com.test.app5',
+      currentUrl: 'https://app5.example/profile',
+      snapshotBytes: Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]),
+    );
+    expect(mgr.activeSessions.first.appId, 'com.test.app5');
+    expect(mgr.getLiveSession('com.test.app5')?.isDisposed, isFalse);
+
+    // OS trim memory keeps foreground session alive and evicts background sessions
+    mgr.setForegroundApp('com.test.app5');
+    final trimmed = await mgr.handleTrimMemory(60);
+    expect(trimmed, isNotEmpty);
+    expect(mgr.getLiveSession('com.test.app5'), isNotNull);
+    expect(mgr.liveSessionCount, 1);
+
+    // Explicit close removes from memory and Drift Recents
+    await mgr.closeSession('com.test.app5');
+    expect(mgr.getLiveSession('com.test.app5'), isNull);
+    expect(await db.getMiniAppRecent('com.test.app5'), isNull);
+
+    await mgr.closeAllSessions();
+    expect(await db.getMiniAppRecents(), isEmpty);
   });
 }

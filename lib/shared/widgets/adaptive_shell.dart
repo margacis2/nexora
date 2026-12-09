@@ -25,6 +25,11 @@ class AdaptiveShell extends StatelessWidget {
       selectedIcon: Icons.explore_rounded,
     ),
     (
+      label: 'Recents',
+      icon: Icons.layers_outlined,
+      selectedIcon: Icons.layers_rounded,
+    ),
+    (
       label: 'Search',
       icon: Icons.search_rounded,
       selectedIcon: Icons.search_rounded,
@@ -93,6 +98,9 @@ class AdaptiveShell extends StatelessWidget {
         return Scaffold(
           body: navigationShell,
           bottomNavigationBar: NavigationBar(
+            labelBehavior: constraints.maxWidth < 360
+                ? NavigationDestinationLabelBehavior.onlyShowSelected
+                : NavigationDestinationLabelBehavior.alwaysShow,
             selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: _onDestinationSelected,
             destinations: [

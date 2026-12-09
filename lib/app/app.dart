@@ -2,16 +2,43 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/core_providers.dart';
+import '../core/miniapp_runtime/miniapp_session_manager.dart';
 import 'router/app_router.dart';
 import 'theme/nexora_theme.dart';
 
 /// Root Material 3 widget configuring bootstrap initialization, theme modes,
-/// reduced-motion page transitions, and GoRouter navigation.
-class NexoraApp extends ConsumerWidget {
+/// reduced-motion page transitions, GoRouter navigation, and memory-pressure hooks.
+class NexoraApp extends ConsumerStatefulWidget {
   const NexoraApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NexoraApp> createState() => _NexoraAppState();
+}
+
+class _NexoraAppState extends ConsumerState<NexoraApp>
+    with WidgetsBindingObserver {
+  late final MiniAppSessionManager _sessionManager;
+
+  @override
+  void initState() {
+    super.initState();
+    _sessionManager = ref.read(miniAppSessionManagerProvider);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    _sessionManager.handleTrimMemory(60);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final bootstrap = ref.watch(appBootstrapProvider);
     final themeMode = ref.watch(themeModeProvider);
     final router = ref.watch(appRouterProvider);

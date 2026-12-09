@@ -582,4 +582,37 @@ void main() {
     await mgr.closeAllSessions();
     expect(await db.getMiniAppRecents(), isEmpty);
   });
+
+  test('packages and installs external nexora-miniapps/apps/instagram webapp package with cssVersion',
+      () async {
+    final igArchive = File('nexora-miniapps/apps/instagram/instagram.nexora');
+    expect(igArchive.existsSync(), isTrue);
+    // Must NOT be bundled inside core APK assets/miniapps/
+    expect(File('assets/miniapps/instagram.nexora').existsSync(), isFalse);
+
+    final bytes = igArchive.readAsBytesSync();
+    final sha = security.sha256Hex(bytes);
+    final registryRaw =
+        File('nexora-miniapps/registry/apps.json').readAsStringSync();
+    final reg = MiniAppRegistryService(database: db);
+    final entries = reg.parseAndValidateRegistry(registryRaw);
+    final igEntry =
+        entries.firstWhere((e) => e.id == 'com.nexora.web.instagram');
+    expect(igEntry.type, 'webapp');
+    expect(igEntry.cssVersion, '1.0.0');
+    expect(igEntry.cssUrl, isNotEmpty);
+    expect(igEntry.bundledAsset, isNull);
+    expect(igEntry.sha256, sha);
+
+    final installed = await installer.installFromBytes(
+      packageBytes: bytes,
+      expectedSha256: sha,
+    );
+    expect(installed.type, 'webapp');
+    final parsed = MiniAppManifest.parseJson(installed.manifestJson);
+    expect(parsed.startUrl, 'https://www.instagram.com/');
+    expect(parsed.injectCss, 'css/instagram-tweaks.css');
+    expect(parsed.cssVersion, '1.0.0');
+    expect(parsed.exposeBridge, isFalse);
+  });
 }

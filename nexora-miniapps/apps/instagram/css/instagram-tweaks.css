@@ -1,0 +1,42 @@
+/*
+ * Instagram Web Experience Tweaks (cssVersion: 1.0.0)
+ *
+ * Structure note: All DOM/selector tweaks live exclusively in this single file
+ * so maintainers can push hotfixes in nexora-miniapps/apps/instagram/ and
+ * bump manifest `cssVersion` + registry `cssUrl` without updating the NEXORA APK.
+ */
+
+:root {
+  color-scheme: light dark;
+}
+
+/* 1. Safe-area inset accommodation & smooth mobile scroll */
+html,
+body {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overscroll-behavior-y: contain;
+}
+
+/* 2. Hide "Open in app" / "Get the Instagram app" nag banners & store upsells */
+a[href^="intent://"],
+a[href^="instagram://"],
+a[href*="play.google.com/store/apps/details?id=com.instagram.android"],
+a[href*="apps.apple.com"],
+div[role="banner"] a[href*="get-app"],
+header a[href*="get-app"],
+[data-testid="open-in-app-banner"],
+[data-visualcompletion="ignore-dynamic"] a[href*="instagram://"],
+.X3aZz,
+._ab8w._ab94._ab99._ab9f._ab9m._ab9p._abcm > a[href*="play.google.com"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 3. Soften sticky bottom "Use the app" / sign-in toast prompts without blocking auth modals */
+div[role="region"][aria-label*="Open app" i],
+div[role="dialog"][aria-label*="Get the app" i] {
+  display: none !important;
+}

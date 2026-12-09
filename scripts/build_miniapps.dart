@@ -5,9 +5,11 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-/// Packages example and repository mini-apps into `.nexora` ZIP archives,
-/// computes SHA-256 digests and sizes, and generates `nexora-miniapps/registry/apps.json`
-/// plus category index files.
+/// Packages example mini-apps (bundled offline seeds in `assets/miniapps/`) and
+/// standalone repository packages under `nexora-miniapps/apps/` (such as `webapp`
+/// packages NOT bundled inside the APK), computes SHA-256 digests and sizes, and
+/// generates `nexora-miniapps/registry/apps.json`, `assets/registry/apps.json`,
+/// and `nexora-miniapps/categories/*.json`.
 Future<void> main(List<String> args) async {
   final root = Directory.current.path;
   final examplesDir = Directory(p.join(root, 'miniapp-sdk', 'examples'));
@@ -26,88 +28,121 @@ Future<void> main(List<String> args) async {
     'com.nexora.example.focus': 'productivity',
     'com.nexora.example.scratchpad': 'utilities',
     'com.nexora.example.dicepass': 'utilities',
+    'com.nexora.web.instagram': 'web-apps',
   };
 
   final featuredIds = <String>{
     'com.nexora.example.focus',
     'com.nexora.example.scratchpad',
+    'com.nexora.web.instagram',
   };
 
   final registryApps = <Map<String, Object?>>[];
+  final seenSlugs = <String>{};
 
-  if (examplesDir.existsSync()) {
-    final dirs = examplesDir.listSync().whereType<Directory>().toList()
-      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+  Future<void> packageAppDirectory({
+    required Directory sourceDir,
+    required bool bundleInApkAssets,
+  }) async {
+    final slug = p.basename(sourceDir.path);
+    final manifestFile = File(p.join(sourceDir.path, 'manifest.json'));
+    if (!manifestFile.existsSync()) return;
+    if (!seenSlugs.add(slug)) return;
 
-    for (final appDir in dirs) {
-      final slug = p.basename(appDir.path);
-      final manifestFile = File(p.join(appDir.path, 'manifest.json'));
-      if (!manifestFile.existsSync()) continue;
+    final manifest =
+        jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>;
+    final appId = manifest['id'] as String;
+    final type = (manifest['type'] as String?) ?? 'web';
+    final repoAppSlugDir = Directory(p.join(repoAppsDir.path, slug));
+    await repoAppSlugDir.create(recursive: true);
 
-      final manifest =
-          jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>;
-      final appId = manifest['id'] as String;
+    final archive = Archive();
+    final files = sourceDir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => !f.path.endsWith('.nexora'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
 
-      // Mirror source files into nexora-miniapps/apps/<slug>/
-      final repoAppSlugDir = Directory(p.join(repoAppsDir.path, slug));
-      await repoAppSlugDir.create(recursive: true);
+    for (final file in files) {
+      final rel = p.relative(file.path, from: sourceDir.path).replaceAll('\\', '/');
+      final bytes = await file.readAsBytes();
+      archive.addFile(ArchiveFile(rel, bytes.length, bytes));
 
-      final archive = Archive();
-      final files = appDir
-          .listSync(recursive: true)
-          .whereType<File>()
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
-      for (final file in files) {
-        final rel = p.relative(file.path, from: appDir.path).replaceAll('\\', '/');
-        final bytes = await file.readAsBytes();
-        archive.addFile(ArchiveFile(rel, bytes.length, bytes));
-
+      if (sourceDir.path != repoAppSlugDir.path) {
         final destMirror = File(p.join(repoAppSlugDir.path, rel));
         await destMirror.parent.create(recursive: true);
         await destMirror.writeAsBytes(bytes);
       }
+    }
 
-      final zipBytes = ZipEncoder().encode(archive);
-      final sha = sha256.convert(zipBytes).toString();
-      final packageFileName = '$slug.nexora';
+    final zipBytes = ZipEncoder().encode(archive);
+    final sha = sha256.convert(zipBytes).toString();
+    final packageFileName = '$slug.nexora';
 
-      await File(p.join(repoAppSlugDir.path, packageFileName))
-          .writeAsBytes(zipBytes);
+    await File(p.join(repoAppSlugDir.path, packageFileName))
+        .writeAsBytes(zipBytes);
+    if (bundleInApkAssets && type != 'webapp') {
       await File(p.join(assetsMiniAppsDir.path, packageFileName))
           .writeAsBytes(zipBytes);
+    }
 
-      final category = categoriesByAppId[appId] ?? 'utilities';
-      registryApps.add({
-        'id': appId,
-        'slug': slug,
-        'name': manifest['name'],
-        'developer': manifest['developer'],
-        'description': manifest['description'],
-        'category': category,
-        'type': manifest['type'],
-        'version': manifest['version'],
-        'minimumHostVersion': manifest['minimumHostVersion'],
-        'packageUrl':
-            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$packageFileName',
+    final injectCssRel = (manifest['injectCss'] as String?)?.trim();
+    final cssVersion = (manifest['cssVersion'] as String?)?.trim();
+    final category = categoriesByAppId[appId] ?? 'utilities';
+
+    registryApps.add({
+      'id': appId,
+      'slug': slug,
+      'name': manifest['name'],
+      'developer': manifest['developer'],
+      'description': manifest['description'],
+      'category': category,
+      'type': type,
+      'version': manifest['version'],
+      if (cssVersion != null && cssVersion.isNotEmpty) 'cssVersion': cssVersion,
+      if (injectCssRel != null && injectCssRel.isNotEmpty)
+        'cssUrl':
+            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$injectCssRel',
+      'minimumHostVersion': manifest['minimumHostVersion'] ?? '0.1.0',
+      'packageUrl':
+          'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$packageFileName',
+      if (bundleInApkAssets && type != 'webapp')
         'bundledAsset': 'assets/miniapps/$packageFileName',
-        'sha256': sha,
-        'packageSizeBytes': zipBytes.length,
-        'permissions': manifest['permissions'] ?? const <String>[],
-        'network': manifest['network'] ?? false,
-        'offline': manifest['offline'] ?? true,
-        'license': manifest['license'] ?? 'MIT',
-        'sourceRepo':
-            'https://github.com/margacis2/nexora-miniapps/tree/main/apps/$slug',
-        'screenshots': const <String>[],
-        'featured': featuredIds.contains(appId),
-        'addedAt': '2026-12-09T00:00:00Z',
-      });
+      'sha256': sha,
+      'packageSizeBytes': zipBytes.length,
+      'permissions': manifest['permissions'] ?? const <String>[],
+      'network': manifest['network'] ?? (type == 'webapp'),
+      'offline': manifest['offline'] ?? (type != 'webapp'),
+      'license': manifest['license'] ?? 'MIT',
+      'sourceRepo':
+          'https://github.com/margacis2/nexora-miniapps/tree/main/apps/$slug',
+      'screenshots': const <String>[],
+      'featured': featuredIds.contains(appId),
+      'addedAt': '2026-12-09T00:00:00Z',
+    });
+  }
+
+  // 1. Package offline seed examples (mirrored to repo AND bundled inside APK assets).
+  if (examplesDir.existsSync()) {
+    final dirs = examplesDir.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    for (final dir in dirs) {
+      await packageAppDirectory(sourceDir: dir, bundleInApkAssets: true);
     }
   }
 
-  // Add curated external/web mini-app descriptors with honest compatibility notes.
+  // 2. Package standalone repository apps (e.g. "webapp" packages like Instagram),
+  // kept ONLY in nexora-miniapps/apps/ and NEVER bundled into the NEXORA APK.
+  if (repoAppsDir.existsSync()) {
+    final dirs = repoAppsDir.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    for (final dir in dirs) {
+      await packageAppDirectory(sourceDir: dir, bundleInApkAssets: false);
+    }
+  }
+
+  // 3. Curated Type C external web integrations with honest compatibility notes.
   registryApps.addAll([
     {
       'id': 'com.nexora.web.wikipedia',
@@ -146,31 +181,6 @@ Future<void> main(List<String> args) async {
       'minimumHostVersion': '0.1.0',
       'packageUrl': 'https://web.whatsapp.com/',
       'externalPackage': 'com.whatsapp',
-      'sha256':
-          '0000000000000000000000000000000000000000000000000000000000000000',
-      'packageSizeBytes': 0,
-      'permissions': const <String>['navigation'],
-      'network': true,
-      'offline': false,
-      'license': 'Proprietary External Service',
-      'sourceRepo': 'https://github.com/margacis2/nexora-miniapps',
-      'screenshots': const <String>[],
-      'featured': false,
-      'addedAt': '2026-12-09T00:00:00Z',
-    },
-    {
-      'id': 'com.nexora.web.instagram',
-      'slug': 'instagram-bridge',
-      'name': 'Instagram Web / App Bridge',
-      'developer': 'NEXORA Integrations',
-      'description':
-          'Compatibility-tested Instagram integration. Uses external Custom Tabs / official app when embedded auth restrictions apply.',
-      'category': 'web-apps',
-      'type': 'external',
-      'version': '1.0.0',
-      'minimumHostVersion': '0.1.0',
-      'packageUrl': 'https://www.instagram.com/',
-      'externalPackage': 'com.instagram.android',
       'sha256':
           '0000000000000000000000000000000000000000000000000000000000000000',
       'packageSizeBytes': 0,

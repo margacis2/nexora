@@ -119,4 +119,5 @@ Tracked against the Milestone 8 (`50517a9`) `arm64-v8a` release split baseline o
 | :--- | :--- | ---: | ---: | ---: |
 | Baseline (M8 `50517a9`) | Final M1–M8 release baseline | `25,187,157` B (`24.02 MiB`) | — | — |
 | **Section 1** | Mini-app `webapp` type, `NexoraWebViewPlugin.kt` (`androidx.webkit:1.15.0`), `PopScope`, `MiniAppSessionManager` & Recents UI/Drift v2 | `25,319,069` B (`24.15 MiB` / `24.1MB`) | `+131,912` B (`+128.82 KiB`) | `+131,912` B (`+0.13 MiB`) |
+| **Section 2** | `nexora-miniapps/apps/instagram` webapp package (`cssVersion` support; NOT bundled in APK, seed index JSON only) | `25,319,225` B (`24.15 MiB` / `24.1MB`) | `+156` B (`+0.15 KiB`) | `+132,068` B (`+0.13 MiB`) |
 

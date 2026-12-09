@@ -1,0 +1,33 @@
+{
+  "id": "com.nexora.web.instagram",
+  "name": "Instagram Web",
+  "version": "1.0.0",
+  "cssVersion": "1.0.0",
+  "developer": "NEXORA Community Catalogue",
+  "description": "Official Instagram mobile web experience packaged as an origin-isolated webapp with smooth feed/profile history and CSS banner cleanup.",
+  "type": "webapp",
+  "startUrl": "https://www.instagram.com/",
+  "allowedHosts": [
+    "instagram.com",
+    "*.instagram.com",
+    "*.cdninstagram.com",
+    "*.fbcdn.net",
+    "facebook.com",
+    "*.facebook.com"
+  ],
+  "userAgent": "mobile",
+  "injectCss": "css/instagram-tweaks.css",
+  "injectJs": "js/instagram-nav.js",
+  "exposeBridge": false,
+  "minimumHostVersion": "0.1.0",
+  "permissions": [
+    "camera",
+    "microphone",
+    "downloads",
+    "share"
+  ],
+  "network": true,
+  "offline": false,
+  "icon": "assets/icon.svg",
+  "license": "MIT"
+}

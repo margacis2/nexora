@@ -42,7 +42,9 @@ class MainActivity : FlutterActivity() {
         storagePlugin = NexoraStoragePlugin(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
-        webViewPlugin = NexoraWebViewPlugin(flutterEngine).also { it.register() }
+        webViewPlugin = NexoraWebViewPlugin(flutterEngine, applicationContext).also {
+            it.register()
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)
             .setMethodCallHandler { call, result ->

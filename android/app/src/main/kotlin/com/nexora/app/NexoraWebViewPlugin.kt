@@ -1,22 +1,39 @@
 package com.nexora.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
+import android.provider.MediaStore
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.HttpAuthHandler
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.content.FileProvider
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
@@ -24,7 +41,15 @@ import androidx.webkit.WebViewFeature
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -36,13 +61,38 @@ import kotlin.math.roundToInt
  * - `DownloadListener` hook forwarding download requests to Dart
  * - Live scaled bitmap snapshot capture for Recents cards
  * - Algorithmic / web theme dark-mode synchronization (`prefers-color-scheme`)
+ * - DNS-over-HTTPS loopback proxy (`NexoraDohProxy` + `ProxyController`) for browser WebViews
+ * - High-speed native AdBlock `shouldInterceptRequest` filter & per-tab counter
+ * - Long-press link/image hit-test + `requestFocusNodeHref` / JS fallback
+ * - `ClipboardManager` image copy & `MediaStore` save to `Downloads/Nexora`
  */
-class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
+class NexoraWebViewPlugin(
+    private val flutterEngine: FlutterEngine,
+    private val context: Context,
+) {
     companion object {
         const val CHANNEL = "com.nexora.app/webview_ext"
     }
 
     private lateinit var channel: MethodChannel
+    private val dohProxy = NexoraDohProxy(context)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val bgExecutor = Executors.newCachedThreadPool()
+
+    // Shared AdBlock matcher state read on WebView IO threads
+    @Volatile
+    private var blockedHostSet: Set<String> = emptySet()
+
+    @Volatile
+    private var blockedTokenList: List<String> = emptyList()
+
+    @Volatile
+    private var allowlistHostSet: Set<String> = emptySet()
+
+    private val adBlockEnabledByView = ConcurrentHashMap<Long, Boolean>()
+    private val mainFrameHostByView = ConcurrentHashMap<Long, String>()
+    private val blockedCountByView = ConcurrentHashMap<Long, AtomicInteger>()
+    private val totalBlockedCount = AtomicInteger(0)
 
     fun register() {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
@@ -58,6 +108,8 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
                     val interceptPopups = call.argument<Boolean>("interceptPopups") ?: true
                     val interceptDownloads = call.argument<Boolean>("interceptDownloads") ?: false
                     val userAgent = call.argument<String>("userAgent")
+                    val adBlockEnabled = call.argument<Boolean>("adBlockEnabled") ?: false
+                    val enableLongPress = call.argument<Boolean>("enableLongPress") ?: false
 
                     val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
                     if (webView == null) {
@@ -74,13 +126,15 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
                         interceptPopups = interceptPopups,
                         interceptDownloads = interceptDownloads,
                         userAgent = userAgent,
+                        adBlockEnabled = adBlockEnabled,
+                        enableLongPress = enableLongPress,
                     )
                     result.success(true)
                 }
 
                 "captureSnapshot" -> {
                     val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
-                    val maxWidth = (call.argument<Number>("maxWidth") ?: 360).toInt().coerceIn(120, 720)
+                    val maxWidth = call.argument<Number>("maxWidth")?.toInt() ?: 480
                     val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
                     if (webView == null || webView.width <= 0 || webView.height <= 0) {
                         result.success(null)
@@ -104,6 +158,95 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
                     result.success(deleted)
                 }
 
+                "setWebViewAdBlock" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    adBlockEnabledByView[webViewId] = enabled
+                    result.success(true)
+                }
+
+                "updateAdBlockRules" -> {
+                    val hosts = call.argument<List<String>>("blockedHosts") ?: emptyList()
+                    val tokens = call.argument<List<String>>("urlTokens") ?: emptyList()
+                    val allow = call.argument<List<String>>("allowlistedHosts") ?: emptyList()
+                    blockedHostSet = hosts.map { it.lowercase(Locale.US).trim() }
+                        .filter { it.isNotEmpty() }.toHashSet()
+                    blockedTokenList = tokens.map { it.lowercase(Locale.US).trim() }
+                        .filter { it.length >= 4 }
+                    allowlistHostSet = allow.map { it.lowercase(Locale.US).trim() }
+                        .filter { it.isNotEmpty() }.toHashSet()
+                    result.success(blockedHostSet.size)
+                }
+
+                "getAdBlockStats" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    result.success(
+                        mapOf(
+                            "tabBlocked" to (blockedCountByView[webViewId]?.get() ?: 0),
+                            "totalBlocked" to totalBlockedCount.get(),
+                        ),
+                    )
+                }
+
+                "startDohProxy" -> {
+                    val dohUrl = call.argument<String>("dohUrl") ?: ""
+                    val fallbackSystem = call.argument<Boolean>("fallbackSystem") ?: true
+                    dohProxy.start(dohUrl, fallbackSystem) { ok, port, err ->
+                        mainHandler.post {
+                            result.success(
+                                mapOf(
+                                    "success" to ok,
+                                    "port" to port,
+                                    "error" to err,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                "stopDohProxy" -> {
+                    dohProxy.stop {
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+
+                "getDohStatus" -> {
+                    result.success(dohProxy.status())
+                }
+
+                "testDohResolution" -> {
+                    val dohUrl = call.argument<String>("dohUrl") ?: ""
+                    val domain = call.argument<String>("domain") ?: "example.com"
+                    bgExecutor.execute {
+                        val res = dohProxy.testResolve(dohUrl, domain)
+                        mainHandler.post { result.success(res) }
+                    }
+                }
+
+                "copyImageBytesToClipboard" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName") ?: "image.png"
+                    if (bytes == null || bytes.isEmpty()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    result.success(copyImageToClipboard(bytes, fileName))
+                }
+
+                "saveBytesToDownloadsNexora" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName") ?: "download.bin"
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    if (bytes == null || bytes.isEmpty()) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    bgExecutor.execute {
+                        val saved = saveToDownloadsNexora(bytes, fileName, mimeType)
+                        mainHandler.post { result.success(saved) }
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -119,6 +262,8 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
         interceptPopups: Boolean,
         interceptDownloads: Boolean,
         userAgent: String?,
+        adBlockEnabled: Boolean,
+        enableLongPress: Boolean,
     ) {
         if (!profileName.isNullOrBlank() &&
             WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
@@ -126,15 +271,15 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
             try {
                 WebViewCompat.setProfile(webView, profileName)
             } catch (_: Exception) {
-                // Keep default profile on older/incompatible system WebView builds.
             }
         }
 
         val settings = webView.settings
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
-        settings.javaScriptCanOpenWindowsAutomatically = interceptPopups
+        settings.mediaPlaybackRequiresUserGesture = false
         settings.setSupportMultipleWindows(interceptPopups)
+        settings.javaScriptCanOpenWindowsAutomatically = interceptPopups
         if (!userAgent.isNullOrBlank()) {
             settings.userAgentString = userAgent
         }
@@ -145,12 +290,38 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
 
         applyDarkModeSetting(webView, darkMode)
 
-        if (interceptPopups) {
-            val currentChrome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                webView.webChromeClient
-            } else {
-                null
+        adBlockEnabledByView[webViewId] = adBlockEnabled
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val currentClient = webView.webViewClient
+            if (currentClient !is AdBlockForwardingWebViewClient) {
+                webView.webViewClient = AdBlockForwardingWebViewClient(
+                    delegate = currentClient,
+                    webViewId = webViewId,
+                    channel = channel,
+                    isAdBlockEnabled = { adBlockEnabledByView[webViewId] == true },
+                    mainHostTracker = mainFrameHostByView,
+                    isRequestBlocked = ::shouldBlockUrl,
+                    onBlocked = {
+                        val tabCount = blockedCountByView
+                            .getOrPut(webViewId) { AtomicInteger(0) }
+                            .incrementAndGet()
+                        val total = totalBlockedCount.incrementAndGet()
+                        mainHandler.post {
+                            channel.invokeMethod(
+                                "onAdBlocked",
+                                mapOf(
+                                    "webViewId" to webViewId,
+                                    "tabBlocked" to tabCount,
+                                    "totalBlocked" to total,
+                                ),
+                            )
+                        }
+                    },
+                )
             }
+
+            val currentChrome = webView.webChromeClient
             if (currentChrome !is ForwardingWebChromeClient) {
                 webView.webChromeClient = ForwardingWebChromeClient(
                     delegate = currentChrome,
@@ -174,6 +345,194 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
                     ),
                 )
             }
+        }
+
+        if (enableLongPress) {
+            installLongPressHandler(webView, webViewId)
+        }
+    }
+
+    private fun shouldBlockUrl(url: Uri, mainPageHost: String?): Boolean {
+        if (!mainPageHost.isNullOrBlank() && isHostInSet(mainPageHost, allowlistHostSet)) {
+            return false
+        }
+        val reqHost = url.host?.lowercase(Locale.US) ?: return false
+        if (isHostInSet(reqHost, blockedHostSet)) {
+            return true
+        }
+        val fullLower = url.toString().lowercase(Locale.US)
+        for (tok in blockedTokenList) {
+            if (fullLower.contains(tok)) return true
+        }
+        return false
+    }
+
+    private fun isHostInSet(host: String, hostSet: Set<String>): Boolean {
+        if (hostSet.isEmpty()) return false
+        var current = host.lowercase(Locale.US)
+        while (true) {
+            if (hostSet.contains(current)) return true
+            val dot = current.indexOf('.')
+            if (dot < 0 || dot >= current.length - 1) return false
+            current = current.substring(dot + 1)
+        }
+    }
+
+    private fun installLongPressHandler(webView: WebView, webViewId: Long) {
+        var lastX = 0f
+        var lastY = 0f
+        webView.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                lastX = event.x
+                lastY = event.y
+            }
+            false
+        }
+
+        webView.setOnLongClickListener {
+            val hit = webView.hitTestResult
+            val hitType = hit.type
+            val hitExtra = hit.extra ?: ""
+            val isInteresting = hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
+                hitType == WebView.HitTestResult.IMAGE_TYPE ||
+                hitType == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE ||
+                hitType == WebView.HitTestResult.ANCHOR_TYPE
+
+            val density = webView.resources.displayMetrics.density.coerceAtLeast(1f)
+            val cssX = (lastX / density).roundToInt()
+            val cssY = (lastY / density).roundToInt()
+
+            val msg = mainHandler.obtainMessage()
+            webView.requestFocusNodeHref(msg)
+
+            val js = """
+                (function(x,y){
+                  var el=document.elementFromPoint(x,y);
+                  if(!el)return '{}';
+                  var a=el.closest('a');
+                  var img=(el.tagName==='IMG')?el:(el.closest('img')||(a?a.querySelector('img'):null));
+                  return JSON.stringify({
+                    linkUrl: a ? (a.href || '') : '',
+                    linkText: a ? ((a.innerText || a.getAttribute('aria-label') || a.title || '').trim()) : '',
+                    imageUrl: img ? (img.currentSrc || img.src || '') : '',
+                    imageAlt: img ? (img.alt || '') : ''
+                  });
+                })($cssX,$cssY);
+            """.trimIndent()
+
+            webView.evaluateJavascript(js) { rawJson ->
+                val data = runCatching {
+                    val trimmed = rawJson?.trim() ?: "{}"
+                    val unwrapped = if (trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
+                        JSONObject("{\"v\":$trimmed}").getString("v")
+                    } else {
+                        trimmed
+                    }
+                    JSONObject(unwrapped)
+                }.getOrNull()
+
+                val msgBundle = msg.data
+                val hrefUrl = msgBundle?.getString("url") ?: ""
+                val hrefTitle = msgBundle?.getString("title") ?: ""
+                val hrefSrc = msgBundle?.getString("src") ?: ""
+
+                var linkUrl = data?.optString("linkUrl").orEmpty()
+                if (linkUrl.isEmpty() && hrefUrl.isNotEmpty()) linkUrl = hrefUrl
+                if (linkUrl.isEmpty() &&
+                    (hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
+                        hitType == WebView.HitTestResult.ANCHOR_TYPE)
+                ) {
+                    linkUrl = hitExtra
+                }
+
+                var linkText = data?.optString("linkText").orEmpty()
+                if (linkText.isEmpty() && hrefTitle.isNotEmpty()) linkText = hrefTitle
+
+                var imageUrl = data?.optString("imageUrl").orEmpty()
+                if (imageUrl.isEmpty() && hrefSrc.isNotEmpty()) imageUrl = hrefSrc
+                if (imageUrl.isEmpty() &&
+                    (hitType == WebView.HitTestResult.IMAGE_TYPE ||
+                        hitType == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+                ) {
+                    imageUrl = hitExtra
+                }
+
+                if (linkUrl.isNotEmpty() || imageUrl.isNotEmpty()) {
+                    channel.invokeMethod(
+                        "onWebViewLongPress",
+                        mapOf(
+                            "webViewId" to webViewId,
+                            "linkUrl" to linkUrl,
+                            "linkText" to linkText,
+                            "imageUrl" to imageUrl,
+                            "imageAlt" to (data?.optString("imageAlt") ?: ""),
+                        ),
+                    )
+                }
+            }
+            isInteresting
+        }
+    }
+
+    private fun copyImageToClipboard(bytes: ByteArray, fileName: String): Boolean {
+        return try {
+            val dir = File(context.cacheDir, "clipboard")
+            if (!dir.exists()) dir.mkdirs()
+            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val file = File(dir, safeName)
+            FileOutputStream(file).use { it.write(bytes) }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "Image", uri))
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun saveToDownloadsNexora(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String,
+    ): String? {
+        return try {
+            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                    put(
+                        MediaStore.Downloads.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_DOWNLOADS}/Nexora",
+                    )
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = context.contentResolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    values,
+                ) ?: return null
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+                uri.toString()
+            } else {
+                @Suppress("DEPRECATION")
+                val baseDir = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS,
+                )
+                val targetDir = File(baseDir, "Nexora")
+                if (!targetDir.exists()) targetDir.mkdirs()
+                val outFile = File(targetDir, safeName)
+                FileOutputStream(outFile).use { it.write(bytes) }
+                outFile.absolutePath
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -211,6 +570,136 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
         }
     }
 
+    private class AdBlockForwardingWebViewClient(
+        private val delegate: WebViewClient?,
+        private val webViewId: Long,
+        private val channel: MethodChannel,
+        private val isAdBlockEnabled: () -> Boolean,
+        private val mainHostTracker: ConcurrentHashMap<Long, String>,
+        private val isRequestBlocked: (Uri, String?) -> Boolean,
+        private val onBlocked: () -> Unit,
+    ) : WebViewClient() {
+
+        override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?,
+        ): WebResourceResponse? {
+            if (isAdBlockEnabled() && request != null && !request.isForMainFrame) {
+                val mainHost = mainHostTracker[webViewId]
+                if (isRequestBlocked(request.url, mainHost)) {
+                    onBlocked()
+                    return WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        ByteArrayInputStream(ByteArray(0)),
+                    )
+                }
+            }
+            return delegate?.shouldInterceptRequest(view, request)
+                ?: super.shouldInterceptRequest(view, request)
+        }
+
+        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+            val host = runCatching { Uri.parse(url ?: "").host?.lowercase(Locale.US) }.getOrNull()
+            if (!host.isNullOrBlank()) {
+                mainHostTracker[webViewId] = host
+            }
+            delegate?.onPageStarted(view, url, favicon) ?: super.onPageStarted(view, url, favicon)
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            delegate?.onPageFinished(view, url) ?: super.onPageFinished(view, url)
+        }
+
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?,
+        ): Boolean {
+            return delegate?.shouldOverrideUrlLoading(view, request)
+                ?: super.shouldOverrideUrlLoading(view, request)
+        }
+
+        @Suppress("DEPRECATION")
+        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+            return delegate?.shouldOverrideUrlLoading(view, url)
+                ?: super.shouldOverrideUrlLoading(view, url)
+        }
+
+        override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: WebResourceError?,
+        ) {
+            delegate?.onReceivedError(view, request, error)
+                ?: super.onReceivedError(view, request, error)
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            errorResponse: WebResourceResponse?,
+        ) {
+            delegate?.onReceivedHttpError(view, request, errorResponse)
+                ?: super.onReceivedHttpError(view, request, errorResponse)
+        }
+
+        override fun onReceivedSslError(
+            view: WebView?,
+            handler: SslErrorHandler?,
+            error: SslError?,
+        ) {
+            delegate?.onReceivedSslError(view, handler, error)
+                ?: super.onReceivedSslError(view, handler, error)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+            delegate?.doUpdateVisitedHistory(view, url, isReload)
+                ?: super.doUpdateVisitedHistory(view, url, isReload)
+        }
+
+        override fun onPageCommitVisible(view: WebView?, url: String?) {
+            delegate?.onPageCommitVisible(view, url)
+                ?: super.onPageCommitVisible(view, url)
+        }
+
+        override fun onScaleChanged(view: WebView?, oldScale: Float, newScale: Float) {
+            delegate?.onScaleChanged(view, oldScale, newScale)
+                ?: super.onScaleChanged(view, oldScale, newScale)
+        }
+
+        override fun onFormResubmission(
+            view: WebView?,
+            dontResend: Message?,
+            resend: Message?,
+        ) {
+            delegate?.onFormResubmission(view, dontResend, resend)
+                ?: super.onFormResubmission(view, dontResend, resend)
+        }
+
+        override fun onReceivedHttpAuthRequest(
+            view: WebView?,
+            handler: HttpAuthHandler?,
+            host: String?,
+            realm: String?,
+        ) {
+            delegate?.onReceivedHttpAuthRequest(view, handler, host, realm)
+                ?: super.onReceivedHttpAuthRequest(view, handler, host, realm)
+        }
+
+        override fun onUnhandledKeyEvent(view: WebView?, event: KeyEvent?) {
+            delegate?.onUnhandledKeyEvent(view, event)
+                ?: super.onUnhandledKeyEvent(view, event)
+        }
+
+        override fun onRenderProcessGone(
+            view: WebView?,
+            detail: RenderProcessGoneDetail?,
+        ): Boolean {
+            return delegate?.onRenderProcessGone(view, detail)
+                ?: super.onRenderProcessGone(view, detail)
+        }
+    }
+
     private class ForwardingWebChromeClient(
         private val delegate: WebChromeClient?,
         private val webViewId: Long,
@@ -220,23 +709,16 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
             delegate?.onProgressChanged(view, newProgress)
         }
 
+        override fun onReceivedTitle(view: WebView?, title: String?) {
+            delegate?.onReceivedTitle(view, title)
+        }
+
         override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
             delegate?.onShowCustomView(view, callback)
         }
 
         override fun onHideCustomView() {
             delegate?.onHideCustomView()
-        }
-
-        override fun onGeolocationPermissionsShowPrompt(
-            origin: String?,
-            callback: GeolocationPermissions.Callback?,
-        ) {
-            delegate?.onGeolocationPermissionsShowPrompt(origin, callback)
-        }
-
-        override fun onGeolocationPermissionsHidePrompt() {
-            delegate?.onGeolocationPermissionsHidePrompt()
         }
 
         override fun onShowFileChooser(
@@ -248,11 +730,19 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
         }
 
         override fun onPermissionRequest(request: PermissionRequest?) {
-            delegate?.onPermissionRequest(request)
+            delegate?.onPermissionRequest(request) ?: request?.deny()
+        }
+
+        override fun onGeolocationPermissionsShowPrompt(
+            origin: String?,
+            callback: GeolocationPermissions.Callback?,
+        ) {
+            delegate?.onGeolocationPermissionsShowPrompt(origin, callback)
+                ?: callback?.invoke(origin, false, false)
         }
 
         override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-            return delegate?.onConsoleMessage(consoleMessage) ?: super.onConsoleMessage(consoleMessage)
+            return delegate?.onConsoleMessage(consoleMessage) ?: false
         }
 
         override fun onJsAlert(
@@ -261,7 +751,7 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
             message: String?,
             result: JsResult?,
         ): Boolean {
-            return delegate?.onJsAlert(view, url, message, result) ?: super.onJsAlert(view, url, message, result)
+            return delegate?.onJsAlert(view, url, message, result) ?: false
         }
 
         override fun onJsConfirm(
@@ -270,8 +760,7 @@ class NexoraWebViewPlugin(private val flutterEngine: FlutterEngine) {
             message: String?,
             result: JsResult?,
         ): Boolean {
-            return delegate?.onJsConfirm(view, url, message, result)
-                ?: super.onJsConfirm(view, url, message, result)
+            return delegate?.onJsConfirm(view, url, message, result) ?: false
         }
 
         override fun onJsPrompt(

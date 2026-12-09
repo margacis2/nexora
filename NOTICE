@@ -1,0 +1,47 @@
+NEXORA — Third-Party Open-Source Notices & Attribution
+======================================================
+
+NEXORA (com.nexora.app) builds on open-source software, specifications, and
+open data sources. No proprietary ad SDKs or analytics trackers are included.
+
+1. Core Framework & Dart/Flutter Dependencies
+-------------------------------------------
+- Flutter & Dart SDK (Google LLC) — BSD-3-Clause
+- Pub packages (`flutter_riverpod`, `go_router`, `drift`, `drift_sqflite`,
+  `sqflite`, `material_ui`, `archive`, `dio`, `crypto`, `cryptography`,
+  `flutter_secure_storage`, `flutter_local_notifications`, `timezone`,
+  `webview_flutter`, `webview_flutter_android`, `file_picker`, `share_plus`,
+  `url_launcher`, `image`, `table_calendar`, `just_audio`, `audio_session`,
+  `video_player`, `xml`, `flutter_map`, `latlong2`, `path`, `path_provider`,
+  `intl`) — Permissive MIT / BSD / Apache-2.0 / MPL-2.0 licenses. Full verbatim
+  package texts are compiled into the app's in-app Flutter License Registry.
+
+2. Android Jetpack & Platform Components
+----------------------------------------
+- AndroidX WebKit (`androidx.webkit:webkit:1.15.0`) — Apache License 2.0
+- AndroidX Core / Media3 ExoPlayer (via `video_player` & `just_audio`) —
+  Apache License 2.0
+
+3. Native C/C++ Runtime (`arm64-v8a`)
+-------------------------------------
+- `llama.cpp` (Georgi Gerganov & ggml contributors, github.com/ggml-org/llama.cpp)
+  — MIT License. Compiled CPU-only (`native/llama_bridge/`) into
+  `libnexora_llama.so` for optional on-device GGUF inference.
+
+4. Specifications & Feature Design Attribution
+----------------------------------------------
+- Open Location Code / Plus Codes (Google LLC) — Apache License 2.0
+  specification; pure-Dart encoder implemented in `lib/features/maps/maps_engine.dart`.
+- ImageToolbox (github.com/T8RIN/ImageToolbox, Apache License 2.0) —
+  acknowledged as UI/UX feature-set inspiration (proxy editing, filters, batch,
+  target-KB compression, EXIF tools, eyedropper) implemented cleanly in Dart/Kotlin
+  without copying source code.
+
+5. Open Data & Optional Network Endpoints
+-----------------------------------------
+- OpenStreetMap (Map tiles, Nominatim geocoding, Photon, OSRM, FOSSGIS Valhalla)
+  — Map data © OpenStreetMap contributors under ODbL 1.0; routing software
+  under BSD-2-Clause (OSRM) and MIT (Valhalla).
+- AdBlock / DNS Filter Formats — Supports standard Adblock Plus / uBlock
+  Origin / hosts syntax (`EasyList`, `AdGuard`, `Quad9`, `Cloudflare`) for
+  on-demand downloaded filter lists; third-party list terms apply upstream.

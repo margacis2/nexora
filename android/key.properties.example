@@ -1,0 +1,6 @@
+# Copy this template to `android/key.properties` (which is gitignored) and fill
+# in your local upload/release keystore credentials. Never commit secrets!
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=nexora
+storeFile=nexora-release.jks

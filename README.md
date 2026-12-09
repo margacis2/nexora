@@ -51,8 +51,11 @@ flutter build appbundle --release
 ## Documentation
 
 - [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) — Milestone progress & verified build status
+- [`docs/QA_CHECKLIST.md`](docs/QA_CHECKLIST.md) — Milestone 9 manual & automated verification checklist
+- [`docs/RELEASE_SIGNING.md`](docs/RELEASE_SIGNING.md) — Android keystore & `android/key.properties` signing guide
+- [`NOTICE`](NOTICE) — Third-party open-source licenses & attribution summary
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System architecture & module structure
 - [`docs/SECURITY.md`](docs/SECURITY.md) — Threat model, cryptography, WebView sandbox boundaries
-- [`docs/APK_SIZE_REPORT.md`](docs/APK_SIZE_REPORT.md) — Core, Release, AAB, and mini-app size measurements
+- [`docs/APK_SIZE_REPORT.md`](docs/APK_SIZE_REPORT.md) — Core, Release split sizes, M9 deltas, and mini-app size measurements
 - [`docs/EVALUATIONS.md`](docs/EVALUATIONS.md) — SQLCipher, PDFium, libVLC, Collabora/ONLYOFFICE, MapLibre, Matrix/WebRTC, AI evaluations
 - [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md) — Transparent platform & environment boundaries

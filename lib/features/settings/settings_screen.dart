@@ -13,6 +13,7 @@ import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/security/security_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+import 'open_source_notice_screen.dart';
 
 /// Application settings covering theming, privacy & Keystore security,
 /// encrypted backups, per-module notification rules, and user data deletion.
@@ -414,6 +415,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             'Permanently delete user content and stored keys',
                           ),
                           onTap: _confirmClearAllData,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const NexoraSectionHeader(
+                    title: 'About & Open-Source Licenses',
+                    subtitle: 'Attributions, NOTICE, and package licenses',
+                  ),
+                  const SizedBox(height: NexoraTokens.spaceSm),
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.description_outlined),
+                          title: const Text('Open-Source NOTICE & Attributions'),
+                          subtitle: const Text(
+                            'llama.cpp (MIT), OpenStreetMap (ODbL), ImageToolbox notice & more',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const OpenSourceNoticeScreen(),
+                            ),
+                          ),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.gavel_outlined),
+                          title: const Text('Flutter & Dart Package Licenses'),
+                          subtitle: const Text('Full third-party license texts'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => showLicensePage(
+                            context: context,
+                            applicationName: 'NEXORA',
+                            applicationVersion: '0.1.0+1',
+                          ),
                         ),
                       ],
                     ),

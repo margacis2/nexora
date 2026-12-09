@@ -1,6 +1,6 @@
 # NEXORA APK Size Report
 
-Generated: 2026-12-09  
+Generated: 2026-12-09 (Updated through Milestone 9 Section 12)  
 Application ID: `com.nexora.app`  
 Minimum Android SDK: API 26 (Android 8.0) | Compile SDK: 37
 
@@ -8,53 +8,41 @@ Minimum Android SDK: API 26 (Android 8.0) | Compile SDK: 37
 
 ## 1. Executive Summary
 
-All final **Milestones 1–8** Android builds (`--release --split-per-abi`, universal `--release`, `--debug`, and Play Store `.aab` App Bundle) compiled cleanly.
+All **Milestone 9 (`Sections 1–12`)** split release APKs (`flutter build apk --release --split-per-abi`) built cleanly using a verified keystore configuration (`android/key.properties` via temporary gitignored test keystore during verification; secrets excluded from Git):
 
-- **ARM Split Release APKs under `< 25 MiB` Target:**
-  - `app-armeabi-v7a-release.apk`: **22.69 MiB** (`23,790,159` bytes) — **Under 25 MB**
-  - `app-arm64-v8a-release.apk`: **24.02 MiB** (`25,187,157` bytes; reported as `24.0MB` by Flutter CLI) — **Under 25 MiB**
-  - `app-x86_64-release.apk`: **25.39 MiB** (`26,619,180` bytes; reported as `25.4MB` by Flutter CLI)
-- **Play Store App Bundle (`.aab`):** **66.69 MiB** (`69,925,248` bytes across all 3 ABIs; per-device Play delivery serves ~22.7–25.4 MiB for the target ABI).
-- **Zero Non-Flutter Native `.so` Bloat:** Inspecting `app-arm64-v8a-release.apk` confirms that **all native libraries (`lib/*.so`) are strictly Flutter/Dart runtime binaries** (`libapp.so`, `libflutter.so`, `libdartjni.so`), with zero bundled SQLCipher, PDFium, libVLC, Chromium, LibreOffice, MapLibre, or AI inference native libraries.
+- **`app-armeabi-v7a-release.apk`:** **`24.96 MiB`** (`26,175,403` bytes; reported as `25.0MB` by Flutter CLI) — remains `< 25 MiB`
+- **`app-arm64-v8a-release.apk`:** **`32.49 MiB`** (`34,069,339` bytes; reported as `32.5MB` by Flutter CLI) — includes stripped CPU-only `llama.cpp` C-ABI native library (`libnexora_llama.so` = `6,931,472` B / `6.61 MiB`, within Section 10's `8 MB` threshold); core non-LLM `arm64-v8a` overhead is `25.88 MiB` (`27,137,867` B) across all 12 Milestone 9 feature overhauls.
+- **`app-x86_64-release.apk`:** **`27.30 MiB`** (`28,627,588` bytes; reported as `27.3MB` by Flutter CLI) — does not bundle `libnexora_llama.so`.
+- **Lean Native Strategy Maintained:** Zero bundled SQLCipher, PDFium, libVLC, Chromium, LibreOffice, MapLibre GL, or Google Play Services binaries (`NexoraPdfPlugin`, `NexoraStoragePlugin`, `NexoraMediaPlugin`, `NexoraLocationPlugin`, `NexoraDohProxy` run strictly on Android OS framework & Jetpack AndroidX APIs).
 
 ---
 
-## 2. Final Build Measurements (Milestones 1–8 Complete)
+## 2. Final Build Measurements (Milestone 9 Complete)
 
-### A. Core Application APK & App Bundle Outputs (`build/app/outputs/`)
+### A. Split Release APK Outputs (`flutter build apk --release --split-per-abi`)
 
 | Artifact | Path | Exact Size (Bytes) | Size (MiB) | Notes |
 | :--- | :--- | ---: | ---: | :--- |
-| Split Release APK (`armeabi-v7a`) | `build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk` | 23,790,159 | 22.69 MiB | **Under 25 MiB target** |
-| Split Release APK (`arm64-v8a`) | `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` | 25,187,157 | 24.02 MiB | **Under 25 MiB target** (`24.0MB` CLI) |
-| Split Release APK (`x86_64`) | `build/app/outputs/flutter-apk/app-x86_64-release.apk` | 26,619,180 | 25.39 MiB | Emulator / x86_64 target (`25.4MB` CLI) |
-| Universal Release APK (all 3 ABIs) | `build/app/outputs/flutter-apk/app-release.apk` | 72,773,340 | 69.40 MiB | Multi-ABI universal binary (`69.4MB` CLI) |
-| Android App Bundle (`.aab`) | `build/app/outputs/bundle/release/app-release.aab` | 69,925,248 | 66.69 MiB | Play Store multi-ABI bundle (`66.7MB` CLI) |
-| Debug APK (unstripped + VM symbols) | `build/app/outputs/flutter-apk/app-debug.apk` | 217,496,547 | 207.42 MiB | Debug / dev only |
+| Split Release APK (`armeabi-v7a`) | `build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk` | `26,175,403` | `24.96 MiB` | No bundled GGUF native `.so` (`25.0MB` CLI) |
+| Split Release APK (`arm64-v8a`) | `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` | `34,069,339` | `32.49 MiB` | Includes `6,931,472` B `libnexora_llama.so` (`32.5MB` CLI) |
+| Split Release APK (`x86_64`) | `build/app/outputs/flutter-apk/app-x86_64-release.apk` | `28,627,588` | `27.30 MiB` | Emulator / x86_64 target (`27.3MB` CLI) |
 
-### B. Milestone 1 Core Shell vs Full Milestones 1–8 Ecosystem Comparison
+*(Baseline M1–M8 historical builds before M9: `armeabi-v7a` `23,790,159` B, `arm64-v8a` `25,187,157` B, `x86_64` `26,619,180` B, universal `72,773,340` B, `.aab` `69,925,248` B, `app-debug.apk` `217,496,547` B.)*
 
-| Split ABI | Core Shell Only (Milestone 1) | Full Ecosystem (Milestones 1–8) | Delta Added by All Modules & Plugins |
-| :--- | ---: | ---: | ---: |
-| `armeabi-v7a` | `16,790,438` B (`16.01 MiB`) | `23,790,159` B (`22.69 MiB`) | `+6,999,721` B (`+6.68 MiB`) |
-| `arm64-v8a` | `19,072,172` B (`18.19 MiB`) | `25,187,157` B (`24.02 MiB`) | `+6,114,985` B (`+5.83 MiB`) |
-| `x86_64` | `20,373,123` B (`19.43 MiB`) | `26,619,180` B (`25.39 MiB`) | `+6,246,057` B (`+5.96 MiB`) |
+### B. Internal Breakdown of Final `app-arm64-v8a-release.apk` (`34,069,339` bytes)
 
-Adding the Mini-App Store/Runtime, WebView Browser, Converter, Kotlin `PdfToolboxPlugin`, Image Editor, Calendar, Calculator, Notes, Expense Tracker, File Manager, Media3 Audio/Video (`just_audio`, `video_player`, `audio_session`), OpenXML Document Previews, Communication Hub, AI Center, and OSM Maps (`flutter_map`) increased the primary `arm64-v8a` APK by only **5.83 MiB**.
+Inspected directly from the final Section 12 APK ZIP central directory:
 
-### C. Internal Breakdown of `app-arm64-v8a-release.apk` (`25,187,157` bytes)
-
-Inspected directly from the ZIP table of contents of the final release APK:
-
-| Category / Entry | Compressed Size | Uncompressed Size | Share / Contents |
+| Category / Entry | Compressed Size | Uncompressed Size | Contents |
 | :--- | ---: | ---: | :--- |
-| `lib/arm64-v8a/libapp.so` | 12,256,216 B | 12,256,216 B | Ahead-of-Time compiled NEXORA Dart/Flutter application code |
-| `lib/arm64-v8a/libflutter.so` | 11,346,352 B | 11,346,352 B | Flutter Engine runtime (`Impeller`/Skia + Dart VM) |
-| `lib/arm64-v8a/libdartjni.so` | 131,944 B | 131,944 B | Dart JNI bridge |
-| `dex` (`classes.dex`) | 1,149,058 B | 2,317,088 B | R8-shrunk Android/Kotlin + Media3 + WebView + PdfToolboxPlugin (`1.10 MiB`) |
-| `flutter_assets` | 158,467 B | 248,805 B | Notices (`114,596` B), tree-shaken `MaterialIcons-Regular.otf` (`13,214` B / `21,992` B raw, 98.7% reduction), JS SDK, `.nexora` seed apps, `apps.json`, shaders |
-| `resources` (`res/` + `resources.arsc`) | 51,411 B | 54,116 B | R8-shrunk Android resources (`isShrinkResources = true`) |
-| Manifest & ZIP metadata | 27,662 B | 99,347 B | `AndroidManifest.xml`, signatures, metadata |
+| `lib/arm64-v8a/libapp.so` | `14,156,760` B | `14,156,760` B | AOT-compiled NEXORA Dart/Flutter application code (`13.50 MiB`) |
+| `lib/arm64-v8a/libflutter.so` | `11,346,352` B | `11,346,352` B | Flutter Engine runtime (`Impeller`/Skia + Dart VM, `10.82 MiB`) |
+| `lib/arm64-v8a/libnexora_llama.so` | `6,931,472` B | `6,931,472` B | Stripped `arm64-v8a` CPU-only `llama.cpp` C-ABI wrapper (`6.61 MiB`, `< 8 MB`) |
+| `lib/arm64-v8a/libdartjni.so` | `131,944` B | `131,944` B | Dart JNI bridge (`128.85 KiB`) |
+| `dex` (`classes.dex`) | `1,193,144` B | `2,405,420` B | R8-shrunk Kotlin/Java plugins (`WebView`, `DohProxy`, `Storage`, `Media`, `Location`, `PdfToolbox`, `1.14 MiB`) |
+| `assets/flutter_assets` | `166,416` B | `264,741` B | Notices, tree-shaken `MaterialIcons-Regular.otf` (`38,180` B raw, `97.7%` reduction), JS SDK, seed `.nexora` apps & registry |
+| `res/` + `resources.arsc` | `51,799` B | `55,128` B | R8-shrunk Android resources (`isShrinkResources = true`) |
+| Manifest & ZIP metadata | `28,791` B | `103,356` B | `AndroidManifest.xml`, APK v2/v3/v1 signatures, ZIP metadata |
 
 ---
 
@@ -62,33 +50,31 @@ Inspected directly from the ZIP table of contents of the final release APK:
 
 | Artifact | Path | Exact Size (Bytes) | Size (KiB) | Notes |
 | :--- | :--- | ---: | ---: | :--- |
-| Focus Timer mini-app | `assets/miniapps/focus-timer.nexora` | 3,567 | 3.48 KiB | Offline Pomodoro & session tracker |
-| Quick Scratchpad mini-app | `assets/miniapps/quick-scratchpad.nexora` | 2,299 | 2.25 KiB | Offline persistent mini-app pad |
-| Password Dice mini-app | `assets/miniapps/password-dice.nexora` | 2,241 | 2.19 KiB | CSPRNG passphrase generator |
-| Offline Seed Registry | `assets/registry/apps.json` | 6,879 | 6.72 KiB | 7-entry SHA-256 verified catalog |
-| **Total Bundled Seed Assets** | **`assets/miniapps/` + `assets/registry/`** | **14,986** | **14.63 KiB** | **~0.014 MiB** |
-
-At runtime, user-downloaded `.nexora` packages reside separately under app-private files (`<files>/miniapps/<id>/`) and can be uninstalled or have their storage cleared independently.
+| Focus Timer mini-app | `assets/miniapps/focus-timer.nexora` | `3,567` | `3.48 KiB` | Offline Pomodoro & session tracker |
+| Quick Scratchpad mini-app | `assets/miniapps/quick-scratchpad.nexora` | `2,299` | `2.25 KiB` | Offline persistent mini-app pad |
+| Password Dice mini-app | `assets/miniapps/password-dice.nexora` | `2,241` | `2.19 KiB` | CSPRNG passphrase generator |
+| Offline Seed Registry | `assets/registry/apps.json` | — | — | Bundled offline seed index including `nexora-miniapps/apps/instagram` metadata |
+| Instagram Webapp Package | `nexora-miniapps/apps/instagram/` | — | — | **Not bundled in APK**; distributed as `.nexora` via `nexora-miniapps` repo |
 
 ---
 
-## 4. Optional & Heavyweight Native Components (Intentionally Omitted)
+## 4. Optional & Heavyweight Native Components Strategy
 
 | Component Category | Avoided Heavy Dependency | Strategy Used in NEXORA | Extra Native `.so` Overhead |
 | :--- | :--- | :--- | ---: |
-| SQLite Native Engine | `sqlite3_flutter_libs` / `sqlcipher_flutter_libs` (`+eol`) | Android system SQLite via `drift_sqflite` (`sqlite3.source: system`) | **0 B** |
+| SQLite Engine | `sqlite3_flutter_libs` / `sqlcipher_flutter_libs` | Android system SQLite via `drift_sqflite` (`sqlite3.source: system`) | **0 B** |
 | PDF Viewing & Tools | Bundled PDFium / MuPDF native binaries | Android `PdfRenderer` + `PdfDocument` in `PdfToolboxPlugin.kt` | **0 B** |
-| Web Runtime & Browser | Bundled Chromium / GeckoView | Android System WebView via `webview_flutter_android` | **0 B** |
-| Media Playback | Bundled `libVLC` / `FFmpeg` native builds | Android Media3 (`just_audio`, `video_player`) + OS codecs + PiP | **0 B** extra `.so` (`classes.dex` Media3 bytecode only) |
-| Office Document Suite | Bundled LibreOffice / native converters | Pure-Dart `archive` + `xml` OpenXML parsers (`.docx`, `.xlsx`, `.pptx`) + CSV/MD/TXT (`document_parser.dart`) + intent handoff | **0 B** |
-| AI / LLM Inference | Bundled GGUF / ONNX / PyTorch weights | On-demand local HTTP (`llama.cpp` / Ollama) or opt-in cloud endpoints (Keystore-wrapped API keys) | **0 B** |
-| Offline Mapping | MapLibre GL native binaries & MBTiles packs | Pure-Dart `flutter_map` + OSM tiles / `geo:` external map intent handoff | **0 B** |
+| Web Runtime & Browser | Bundled Chromium / GeckoView | Android System WebView + `androidx.webkit` (`ProxyController`, DoH proxy) | **0 B** |
+| Media Playback | Bundled `libVLC` / `FFmpeg` native builds | Android Media3 (`just_audio`, `video_player`) + `NexoraMediaPlugin.kt` + `NexoraMediaService.kt` | **0 B** extra `.so` |
+| Office Documents | Bundled LibreOffice | Pure-Dart OpenXML read-only parser + external app handoff (`Collabora`/`ONLYOFFICE`) | **0 B** |
+| AI / LLM Inference | Bundled GGUF / ONNX weights (`> 500 MB`) | Thin CPU-only `arm64-v8a` `libnexora_llama.so` (`6,931,472` B) + optional download path (`<appSupport>/native_modules/arm64-v8a/`) + Cloud/Server APIs | **`6,931,472` B** (`arm64-v8a` only; `< 8 MB` threshold) |
+| Offline Mapping | MapLibre GL native binaries & MBTiles packs | Pure-Dart `flutter_map` + `NexoraLocationPlugin.kt` (`LocationManager` / `SensorManager`) + small viewport OSM tile cache | **0 B** |
 
 ---
 
 ## 5. Total Installed Storage Estimate
 
-No physical Android device or emulator was attached in this build environment (`adb devices` and `flutter emulators` returned empty), so on-device ART `.odex`/`.vdex` expansion could not be measured live. From the verified `arm64-v8a` release APK internals (`24.02 MiB` APK; total uncompressed entries across native libs, DEX, assets, resources, and manifest = `26,453,868` B / `25.23 MiB` before Android runtime DEX-to-OAT optimization), initial footprint remains compact at baseline plus per-user `.nexora` mini-app downloads (`~2–4 KiB` for seed apps) and user media/documents.
+No physical Android device or emulator was attached in this build environment (`adb devices` and `flutter emulators` returned empty), so live ART `.odex`/`.vdex` expansion could not be sampled on-device. Uncompressed entries across the final `arm64-v8a` APK total `35,395,173` B (`33.76 MiB`), with user `.nexora` packages, offline OSM tiles, and downloaded `.gguf` models managed in user-clearable app directories.
 
 ---
 
@@ -98,16 +84,8 @@ Enabled in `android/app/build.gradle.kts`:
 - `isMinifyEnabled = true` (R8 shrinking & obfuscation with `android/app/proguard-rules.pro`)
 - `isShrinkResources = true` (removes unused Android resources)
 - `coreLibraryDesugaringEnabled = true`
-- Flutter icon font tree-shaking (`MaterialIcons-Regular.otf`: `1,645,184` B -> `21,992` B, `98.7%` reduction)
-
-Reproducible build commands:
-
-```bash
-flutter build apk --release --split-per-abi
-flutter build apk --release
-flutter build appbundle --release
-flutter build apk --debug
-```
+- Flutter icon font tree-shaking (`MaterialIcons-Regular.otf`: `1,645,184` B -> `38,180` B, `97.7%` reduction)
+- Keystore release signing enforced via `android/key.properties` (`docs/RELEASE_SIGNING.md`, zero silent debug-signing fallback)
 
 ---
 
@@ -129,4 +107,4 @@ Tracked against the Milestone 8 (`50517a9`) `arm64-v8a` release split baseline o
 | **Section 9** | Dual-home File Manager (`FileManagerEngine` isolate listing/search/ZIP traversal check/SHA-256 duplicates/junk cleaner/trash + `NexoraStoragePlugin.kt` `StatFs`, MediaStore categories & SAF tree browser) | `26,669,393` B (`25.43 MiB` / `25.4MB`) | `+591,004` B (`+577.15 KiB`) | `+1,482,236` B (`+1.41 MiB`) |
 | **Section 10** | AI Center 3-step Wizard (Cloud/Server/Local presets, Keystore keys), isolate `dart:ffi` `llama.cpp` CPU-only `libnexora_llama.so` (`6,931,472` B stripped, `< 8 MB` APK cost), GGUF header parser, RAM guard & curated resumable downloader | `33,805,911` B (`32.24 MiB` / `32.2MB`) | `+7,136,518` B (`+6.81 MiB` / `+7.14 MB`) | `+8,618,754` B (`+8.22 MiB`) |
 | **Section 11** | Maps & Explore foreground location (`NexoraLocationPlugin.kt` Fused/GPS/Compass), >50 m accuracy warning, Plus Codes (`OLC 8+2`), Nominatim/Photon cached autocomplete, OSRM/Valhalla/ORS routing + turn-by-turn guidance, saved places & history | `33,938,103` B (`32.37 MiB` / `32.4MB`) | `+132,192` B (`+129.09 KiB`) | `+8,750,946` B (`+8.35 MiB`) |
-
+| **Section 12** | Open-Source `NOTICE` & In-App Licenses screen (`OpenSourceNoticeScreen`), `android/key.properties` signing enforcement (no debug fallback), final QA checklist & documentation | `34,069,339` B (`32.49 MiB` / `32.5MB`) | `+131,236` B (`+128.16 KiB`) | `+8,882,182` B (`+8.47 MiB`) |

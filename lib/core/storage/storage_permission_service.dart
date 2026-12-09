@@ -63,6 +63,63 @@ class ScannedPdfRecord {
   }
 }
 
+class GalleryAlbum {
+  const GalleryAlbum({
+    required this.id,
+    required this.name,
+    required this.count,
+  });
+
+  final String id;
+  final String name;
+  final int count;
+
+  factory GalleryAlbum.fromMap(Map<dynamic, dynamic> map) => GalleryAlbum(
+        id: (map['id'] as String?) ?? 'all',
+        name: (map['name'] as String?) ?? 'Album',
+        count: (map['count'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class GalleryImageItem {
+  const GalleryImageItem({
+    required this.contentUri,
+    required this.path,
+    required this.name,
+    required this.albumId,
+    required this.albumName,
+    required this.sizeBytes,
+    required this.modifiedAt,
+    required this.width,
+    required this.height,
+  });
+
+  final String contentUri;
+  final String path;
+  final String name;
+  final String albumId;
+  final String albumName;
+  final int sizeBytes;
+  final DateTime modifiedAt;
+  final int width;
+  final int height;
+
+  factory GalleryImageItem.fromMap(Map<dynamic, dynamic> map) {
+    final modMs = (map['modifiedMs'] as num?)?.toInt() ?? 0;
+    return GalleryImageItem(
+      contentUri: (map['contentUri'] as String?) ?? '',
+      path: (map['path'] as String?) ?? '',
+      name: (map['name'] as String?) ?? 'image.jpg',
+      albumId: (map['albumId'] as String?) ?? 'all',
+      albumName: (map['albumName'] as String?) ?? 'Pictures',
+      sizeBytes: (map['sizeBytes'] as num?)?.toInt() ?? 0,
+      modifiedAt: DateTime.fromMillisecondsSinceEpoch(modMs, isUtc: true),
+      width: (map['width'] as num?)?.toInt() ?? 0,
+      height: (map['height'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// Shared storage access, MediaStore, SAF grant, printing, and external
 /// "Open with" service shared across PDF Tools (Section 4), Image Editor (Section 5),
 /// Media Center (Section 8), and File Manager (Section 9).
@@ -234,6 +291,100 @@ class StoragePermissionService {
       return res ?? false;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<({List<GalleryAlbum> albums, List<GalleryImageItem> images})>
+      queryMediaStoreImages({
+    String? bucketId,
+    String? query,
+    int limit = 400,
+  }) async {
+    if (!isAndroid) {
+      return (albums: const <GalleryAlbum>[], images: const <GalleryImageItem>[]);
+    }
+    try {
+      final raw = await _storageChannel.invokeMapMethod<String, Object?>(
+        'queryMediaStoreImages',
+        {'bucketId': bucketId, 'query': query, 'limit': limit},
+      );
+      final albums = (raw?['albums'] as List<dynamic>? ?? const [])
+          .whereType<Map<dynamic, dynamic>>()
+          .map(GalleryAlbum.fromMap)
+          .toList(growable: false);
+      final images = (raw?['images'] as List<dynamic>? ?? const [])
+          .whereType<Map<dynamic, dynamic>>()
+          .map(GalleryImageItem.fromMap)
+          .toList(growable: false);
+      return (albums: albums, images: images);
+    } catch (_) {
+      return (albums: const <GalleryAlbum>[], images: const <GalleryImageItem>[]);
+    }
+  }
+
+  Future<Uint8List?> loadMediaThumbnail(
+    String uriOrPath, {
+    int maxSize = 240,
+  }) async {
+    if (!isAndroid) return null;
+    try {
+      return await _storageChannel.invokeMethod<Uint8List>(
+        'loadMediaThumbnail',
+        {'uriOrPath': uriOrPath, 'maxSize': maxSize},
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> readUriBytes(String uriOrPath) async {
+    if (!isAndroid) {
+      final f = File(uriOrPath);
+      return f.existsSync() ? f.readAsBytes() : null;
+    }
+    try {
+      return await _storageChannel.invokeMethod<Uint8List>(
+        'readUriBytes',
+        {'uriOrPath': uriOrPath},
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> captureCameraImage() async {
+    if (!isAndroid) return null;
+    final permMap = await _platformChannel.invokeMapMethod<String, bool>(
+      'requestPermissions',
+      {'permissions': const ['android.permission.CAMERA']},
+    );
+    if (permMap?['android.permission.CAMERA'] != true) {
+      return null;
+    }
+    try {
+      return await _storageChannel.invokeMethod<String>('captureCameraImage');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> saveImageToGalleryMediaStore({
+    required String sourcePath,
+    required String displayName,
+    required String mimeType,
+  }) async {
+    if (!isAndroid) return null;
+    try {
+      return await _storageChannel.invokeMethod<String>(
+        'saveImageToGalleryMediaStore',
+        {
+          'sourcePath': sourcePath,
+          'displayName': displayName,
+          'mimeType': mimeType,
+        },
+      );
+    } catch (_) {
+      return null;
     }
   }
 

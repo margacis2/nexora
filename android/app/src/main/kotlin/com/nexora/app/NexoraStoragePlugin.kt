@@ -1,7 +1,10 @@
 package com.nexora.app
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,14 +21,17 @@ import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Size
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import kotlin.math.max
 
 /**
  * Shared storage access, MediaStore indexer, SAF directory grant handler,
@@ -35,11 +41,14 @@ class NexoraStoragePlugin(private val activity: Activity) : MethodChannel.Method
     companion object {
         const val CHANNEL = "com.nexora.app/storage"
         private const val REQ_SAF_TREE = 9102
+        private const val REQ_CAMERA_CAPTURE = 9103
     }
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingSafResult: MethodChannel.Result? = null
+    private var pendingCameraResult: MethodChannel.Result? = null
+    private var pendingCameraPath: String? = null
 
     fun register(messenger: BinaryMessenger) {
         MethodChannel(messenger, CHANNEL).setMethodCallHandler(this)
@@ -168,11 +177,80 @@ class NexoraStoragePlugin(private val activity: Activity) : MethodChannel.Method
                 }
             }
 
+            "queryMediaStoreImages" -> {
+                val bucketId = call.argument<String>("bucketId")
+                val queryText = call.argument<String>("query")
+                val limit = (call.argument<Int>("limit") ?: 400).coerceIn(1, 2000)
+                executor.execute {
+                    val data = queryMediaImages(bucketId, queryText, limit)
+                    mainHandler.post { result.success(data) }
+                }
+            }
+
+            "loadMediaThumbnail" -> {
+                val uriOrPath = call.argument<String>("uriOrPath") ?: return result.error("ARGS", "Missing uriOrPath", null)
+                val maxSize = (call.argument<Int>("maxSize") ?: 260).coerceIn(64, 512)
+                executor.execute {
+                    val bytes = decodeThumbnailBytes(uriOrPath, maxSize)
+                    mainHandler.post { result.success(bytes) }
+                }
+            }
+
+            "readUriBytes" -> {
+                val uriOrPath = call.argument<String>("uriOrPath") ?: return result.error("ARGS", "Missing uriOrPath", null)
+                executor.execute {
+                    val bytes = readBytesFromPathOrUri(uriOrPath)
+                    mainHandler.post { result.success(bytes) }
+                }
+            }
+
+            "captureCameraImage" -> {
+                if (pendingCameraResult != null) {
+                    pendingCameraResult?.error("CANCELLED", "Superseded", null)
+                }
+                val outFile = File(activity.cacheDir, "cam_${System.currentTimeMillis()}.jpg")
+                pendingCameraPath = outFile.absolutePath
+                pendingCameraResult = result
+                val contentUri = FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.fileprovider",
+                    outFile,
+                )
+                val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                    putExtra(MediaStore.EXTRA_OUTPUT, contentUri)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                @Suppress("DEPRECATION")
+                activity.startActivityForResult(intent, REQ_CAMERA_CAPTURE)
+            }
+
+            "saveImageToGalleryMediaStore" -> {
+                val sourcePath = call.argument<String>("sourcePath") ?: return result.error("ARGS", "Missing sourcePath", null)
+                val displayName = call.argument<String>("displayName") ?: "NEXORA_${System.currentTimeMillis()}.jpg"
+                val mimeType = call.argument<String>("mimeType") ?: "image/jpeg"
+                executor.execute {
+                    val savedUri = insertImageIntoMediaStore(sourcePath, displayName, mimeType)
+                    mainHandler.post { result.success(savedUri) }
+                }
+            }
+
             else -> result.notImplemented()
         }
     }
 
     fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQ_CAMERA_CAPTURE) {
+            val res = pendingCameraResult
+            val path = pendingCameraPath
+            pendingCameraResult = null
+            pendingCameraPath = null
+            if (resultCode == Activity.RESULT_OK && path != null && File(path).exists()) {
+                res?.success(path)
+            } else {
+                res?.success(null)
+            }
+            return true
+        }
         if (requestCode != REQ_SAF_TREE) return false
         val res = pendingSafResult
         pendingSafResult = null
@@ -188,6 +266,167 @@ class NexoraStoragePlugin(private val activity: Activity) : MethodChannel.Method
             res?.success(null)
         }
         return true
+    }
+
+    private fun queryMediaImages(
+        bucketId: String?,
+        queryText: String?,
+        limit: Int,
+    ): Map<String, Any> {
+        val images = mutableListOf<Map<String, Any>>()
+        val albums = linkedMapOf<String, MutableMap<String, Any>>()
+        try {
+            val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val projection = arrayOf(
+                MediaStore.Images.Media._ID,
+                MediaStore.Images.Media.DISPLAY_NAME,
+                MediaStore.Images.Media.BUCKET_ID,
+                MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+                MediaStore.Images.Media.SIZE,
+                MediaStore.Images.Media.DATE_MODIFIED,
+                MediaStore.Images.Media.WIDTH,
+                MediaStore.Images.Media.HEIGHT,
+                MediaStore.Images.Media.DATA,
+            )
+            val needle = queryText?.trim()?.lowercase()
+            activity.contentResolver.query(
+                collection,
+                projection,
+                null,
+                null,
+                "${MediaStore.Images.Media.DATE_MODIFIED} DESC",
+            )?.use { c ->
+                val idCol = c.getColumnIndex(MediaStore.Images.Media._ID)
+                val nameCol = c.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                val bIdCol = c.getColumnIndex(MediaStore.Images.Media.BUCKET_ID)
+                val bNameCol = c.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                val sizeCol = c.getColumnIndex(MediaStore.Images.Media.SIZE)
+                val modCol = c.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
+                val wCol = c.getColumnIndex(MediaStore.Images.Media.WIDTH)
+                val hCol = c.getColumnIndex(MediaStore.Images.Media.HEIGHT)
+                val dataCol = c.getColumnIndex(MediaStore.Images.Media.DATA)
+
+                while (c.moveToNext()) {
+                    val id = if (idCol >= 0) c.getLong(idCol) else continue
+                    val name = (if (nameCol >= 0) c.getString(nameCol) else null) ?: "IMG_$id.jpg"
+                    val bId = (if (bIdCol >= 0) c.getString(bIdCol) else null) ?: "all"
+                    val bName = (if (bNameCol >= 0) c.getString(bNameCol) else null) ?: "Camera"
+                    val albumEntry = albums.getOrPut(bId) {
+                        mutableMapOf("id" to bId, "name" to bName, "count" to 0)
+                    }
+                    albumEntry["count"] = (albumEntry["count"] as Int) + 1
+
+                    if (!bucketId.isNullOrBlank() && bucketId != "all" && bId != bucketId) continue
+                    if (!needle.isNullOrBlank() &&
+                        !name.lowercase().contains(needle) &&
+                        !bName.lowercase().contains(needle)
+                    ) {
+                        continue
+                    }
+                    if (images.size >= limit) continue
+
+                    val contentUri = Uri.withAppendedPath(collection, id.toString()).toString()
+                    val dataPath = if (dataCol >= 0) c.getString(dataCol) else null
+                    val modSec = if (modCol >= 0) c.getLong(modCol) else 0L
+                    images.add(
+                        mapOf(
+                            "contentUri" to contentUri,
+                            "path" to (dataPath ?: contentUri),
+                            "name" to name,
+                            "albumId" to bId,
+                            "albumName" to bName,
+                            "sizeBytes" to (if (sizeCol >= 0) c.getLong(sizeCol) else 0L),
+                            "modifiedMs" to modSec * 1000L,
+                            "width" to (if (wCol >= 0) c.getInt(wCol) else 0),
+                            "height" to (if (hCol >= 0) c.getInt(hCol) else 0),
+                        ),
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return mapOf(
+            "albums" to albums.values.toList(),
+            "images" to images,
+        )
+    }
+
+    private fun decodeThumbnailBytes(uriOrPath: String, maxSize: Int): ByteArray? {
+        return try {
+            val bmp = if (uriOrPath.startsWith("content://") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                activity.contentResolver.loadThumbnail(Uri.parse(uriOrPath), Size(maxSize, maxSize), null)
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                if (uriOrPath.startsWith("content://")) {
+                    activity.contentResolver.openInputStream(Uri.parse(uriOrPath))?.use {
+                        BitmapFactory.decodeStream(it, null, bounds)
+                    }
+                } else {
+                    BitmapFactory.decodeFile(uriOrPath, bounds)
+                }
+                val dim = max(bounds.outWidth, bounds.outHeight)
+                var sample = 1
+                while (dim / sample > maxSize * 2) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                if (uriOrPath.startsWith("content://")) {
+                    activity.contentResolver.openInputStream(Uri.parse(uriOrPath))?.use {
+                        BitmapFactory.decodeStream(it, null, opts)
+                    }
+                } else {
+                    BitmapFactory.decodeFile(uriOrPath, opts)
+                }
+            } ?: return null
+
+            val out = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            bmp.recycle()
+            out.toByteArray()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun readBytesFromPathOrUri(uriOrPath: String): ByteArray? {
+        return try {
+            if (uriOrPath.startsWith("content://")) {
+                activity.contentResolver.openInputStream(Uri.parse(uriOrPath))?.use { it.readBytes() }
+            } else {
+                File(uriOrPath).takeIf { it.exists() }?.readBytes()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun insertImageIntoMediaStore(
+        sourcePath: String,
+        displayName: String,
+        mimeType: String,
+    ): String? {
+        return try {
+            val bytes = File(sourcePath).readBytes()
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/NEXORA")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val resolver = activity.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+            resolver.openOutputStream(uri)?.use { out ->
+                out.write(bytes)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+            uri.toString()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun scanPdfs(includeFilesystem: Boolean): List<Map<String, Any>> {

@@ -45,7 +45,7 @@ void main() {
 
     await tester.pumpWidget(
       MediaQuery(
-        data: const MediaQueryData(textScaler: TextScaler.linear(1.2)),
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
         child: wrapScreen(screen),
       ),
     );
@@ -62,6 +62,62 @@ void main() {
 
   testWidgets('ConverterScreen renders cleanly at 320px and landscape',
       (tester) => verifyResponsive(tester, const ConverterScreen()));
+
+  testWidgets('ConverterScreen swaps units+values and opens searchable currency picker',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+        child: wrapScreen(const ConverterScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tap Swap units and value (1 Meter -> 0.001 Kilometer => input becomes 0.001)
+    await tester.tap(find.byTooltip('Swap units and value'));
+    await tester.pumpAndSettle();
+    expect(find.text('Input Value (km)'), findsOneWidget);
+    expect(find.text('1 m'), findsOneWidget);
+
+    // Switch to Currency tab
+    await tester.tap(find.text('Currency (Optional)'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Offline cached reference rates'),
+      findsOneWidget,
+    );
+    expect(find.text('USD → INR'), findsOneWidget);
+
+    // Scroll down slightly inside currency ListView so swap + pickers mount & enter viewport
+    await tester.drag(find.byType(ListView).last, const Offset(0, -250));
+    await tester.pumpAndSettle();
+
+    // Swap currencies and amount cleanly
+    final curSwap = find.byTooltip('Swap currencies and amount');
+    await tester.ensureVisible(curSwap);
+    await tester.tap(curSwap);
+    await tester.pumpAndSettle();
+    expect(find.text('Amount (EUR)'), findsOneWidget);
+
+    // Open searchable picker and pick INR
+    final fromTile = find.textContaining('EUR — Euro');
+    await tester.ensureVisible(fromTile);
+    await tester.tap(fromTile);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Rupee');
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('INR — Indian Rupee'));
+    await tester.pumpAndSettle();
+    expect(find.text('Amount (INR)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 50));
+  });
 
   testWidgets('CalculatorScreen renders cleanly and computes 7+8=15',
       (tester) async {

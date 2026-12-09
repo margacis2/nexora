@@ -250,4 +250,127 @@ class ConverterEngine {
       rates: parsedRates,
     );
   }
+
+  /// Performs a unit+value swap: computes converted output (`from -> to`), swaps
+  /// units, and returns the converted value as the new input (`newFrom`, `newTo`,
+  /// `newInputValue`). Round-tripping twice preserves the original value/units.
+  static ({String fromUnitId, String toUnitId, double value}) swapUnitAndValue({
+    required String categoryId,
+    required String fromUnitId,
+    required String toUnitId,
+    required double inputValue,
+  }) {
+    final output = convert(
+      categoryId: categoryId,
+      fromUnitId: fromUnitId,
+      toUnitId: toUnitId,
+      value: inputValue,
+    );
+    return (
+      fromUnitId: toUnitId,
+      toUnitId: fromUnitId,
+      value: output,
+    );
+  }
+
+  /// Converts [amount] between currencies using [rates] relative to common base
+  /// and swaps `(fromCode, toCode, amount -> converted)`.
+  static double convertCurrency({
+    required double amount,
+    required String fromCode,
+    required String toCode,
+    required Map<String, double> rates,
+  }) {
+    if (fromCode == toCode) return amount;
+    final fromRate = rates[fromCode];
+    final toRate = rates[toCode];
+    if (fromRate == null || toRate == null || fromRate <= 0) {
+      throw ArgumentError('Unsupported currency pair $fromCode -> $toCode');
+    }
+    return (amount / fromRate) * toRate;
+  }
+
+  static ({String fromCode, String toCode, double amount})
+      swapCurrencyAndAmount({
+    required double amount,
+    required String fromCode,
+    required String toCode,
+    required Map<String, double> rates,
+  }) {
+    final output = convertCurrency(
+      amount: amount,
+      fromCode: fromCode,
+      toCode: toCode,
+      rates: rates,
+    );
+    return (
+      fromCode: toCode,
+      toCode: fromCode,
+      amount: output,
+    );
+  }
+
+  static const List<CurrencyInfo> currencies = [
+    CurrencyInfo('USD', 'US Dollar', '🇺🇸', 1.0),
+    CurrencyInfo('EUR', 'Euro', '🇪🇺', 0.92),
+    CurrencyInfo('INR', 'Indian Rupee', '🇮🇳', 84.5),
+    CurrencyInfo('GBP', 'British Pound', '🇬🇧', 0.79),
+    CurrencyInfo('JPY', 'Japanese Yen', '🇯🇵', 150.0),
+    CurrencyInfo('CAD', 'Canadian Dollar', '🇨🇦', 1.40),
+    CurrencyInfo('AUD', 'Australian Dollar', '🇦🇺', 1.54),
+    CurrencyInfo('CHF', 'Swiss Franc', '🇨🇭', 0.88),
+    CurrencyInfo('CNY', 'Chinese Yuan', '🇨🇳', 7.25),
+    CurrencyInfo('SGD', 'Singapore Dollar', '🇸🇬', 1.34),
+    CurrencyInfo('AED', 'UAE Dirham', '🇦🇪', 3.6725),
+    CurrencyInfo('SAR', 'Saudi Riyal', '🇸🇦', 3.75),
+    CurrencyInfo('KRW', 'South Korean Won', '🇰🇷', 1400.0),
+    CurrencyInfo('BRL', 'Brazilian Real', '🇧🇷', 5.80),
+    CurrencyInfo('MXN', 'Mexican Peso', '🇲🇽', 20.2),
+    CurrencyInfo('ZAR', 'South African Rand', '🇿🇦', 18.0),
+    CurrencyInfo('SEK', 'Swedish Krona', '🇸🇪', 10.9),
+    CurrencyInfo('NOK', 'Norwegian Krone', '🇳🇴', 11.0),
+    CurrencyInfo('DKK', 'Danish Krone', '🇩🇰', 6.86),
+    CurrencyInfo('NZD', 'New Zealand Dollar', '🇳🇿', 1.69),
+    CurrencyInfo('HKD', 'Hong Kong Dollar', '🇭🇰', 7.78),
+    CurrencyInfo('TRY', 'Turkish Lira', '🇹🇷', 34.6),
+    CurrencyInfo('PLN', 'Polish Zloty', '🇵🇱', 4.05),
+    CurrencyInfo('THB', 'Thai Baht', '🇹🇭', 34.4),
+    CurrencyInfo('IDR', 'Indonesian Rupiah', '🇮🇩', 15850.0),
+    CurrencyInfo('MYR', 'Malaysian Ringgit', '🇲🇾', 4.46),
+    CurrencyInfo('PHP', 'Philippine Peso', '🇵🇭', 58.6),
+    CurrencyInfo('ILS', 'Israeli New Shekel', '🇮🇱', 3.65),
+    CurrencyInfo('CZK', 'Czech Koruna', '🇨🇿', 23.4),
+    CurrencyInfo('HUF', 'Hungarian Forint', '🇭🇺', 388.0),
+    CurrencyInfo('RON', 'Romanian Leu', '🇷🇴', 4.58),
+    CurrencyInfo('ISK', 'Icelandic Krona', '🇮🇸', 138.0),
+  ];
+
+  static const List<String> defaultPinnedCurrencies = [
+    'USD',
+    'EUR',
+    'INR',
+    'GBP',
+  ];
+
+  static const String offlineSeedDate = '2026-12-09 (Offline Reference)';
+
+  static Map<String, double> get offlineSeedRates => {
+        for (final c in currencies) c.code: c.fallbackUsdRate,
+      };
+
+  static CurrencyInfo? currencyByCode(String code) {
+    for (final c in currencies) {
+      if (c.code == code) return c;
+    }
+    return null;
+  }
+}
+
+class CurrencyInfo {
+  const CurrencyInfo(this.code, this.name, this.flag, this.fallbackUsdRate);
+
+  final String code;
+  final String name;
+  final String flag;
+  final double fallbackUsdRate;
 }

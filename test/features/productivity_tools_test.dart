@@ -57,6 +57,62 @@ void main() {
     );
   });
 
+  test('converter swap round-trip A -> B -> swap -> A is idempotent across units and currency',
+      () {
+    // 1. Linear category (km <-> mi)
+    final step1 = ConverterEngine.swapUnitAndValue(
+      categoryId: 'length',
+      fromUnitId: 'km',
+      toUnitId: 'mi',
+      inputValue: 42.195,
+    );
+    expect(step1.fromUnitId, 'mi');
+    expect(step1.toUnitId, 'km');
+    final step2 = ConverterEngine.swapUnitAndValue(
+      categoryId: 'length',
+      fromUnitId: step1.fromUnitId,
+      toUnitId: step1.toUnitId,
+      inputValue: step1.value,
+    );
+    expect(step2.fromUnitId, 'km');
+    expect(step2.toUnitId, 'mi');
+    expect(step2.value, closeTo(42.195, 1e-9));
+
+    // 2. Affine category (Celsius <-> Fahrenheit)
+    final temp1 = ConverterEngine.swapUnitAndValue(
+      categoryId: 'temperature',
+      fromUnitId: 'c',
+      toUnitId: 'f',
+      inputValue: 37.0,
+    );
+    final temp2 = ConverterEngine.swapUnitAndValue(
+      categoryId: 'temperature',
+      fromUnitId: temp1.fromUnitId,
+      toUnitId: temp1.toUnitId,
+      inputValue: temp1.value,
+    );
+    expect(temp2.fromUnitId, 'c');
+    expect(temp2.toUnitId, 'f');
+    expect(temp2.value, closeTo(37.0, 1e-9));
+
+    // 3. Currency (USD <-> INR)
+    final cur1 = ConverterEngine.swapCurrencyAndAmount(
+      amount: 250.0,
+      fromCode: 'USD',
+      toCode: 'INR',
+      rates: ConverterEngine.offlineSeedRates,
+    );
+    final cur2 = ConverterEngine.swapCurrencyAndAmount(
+      amount: cur1.amount,
+      fromCode: cur1.fromCode,
+      toCode: cur1.toCode,
+      rates: ConverterEngine.offlineSeedRates,
+    );
+    expect(cur2.fromCode, 'USD');
+    expect(cur2.toCode, 'INR');
+    expect(cur2.amount, closeTo(250.0, 1e-9));
+  });
+
   test('calculator evaluates precedence, parentheses, and scientific functions',
       () {
     expect(CalculatorEngine.evaluate('2 + 3 * 4'), closeTo(14.0, 1e-9));

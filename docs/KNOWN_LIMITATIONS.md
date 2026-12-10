@@ -2,7 +2,7 @@
 
 1. **Physical Device / Emulator Verification:**
    - The development environment had no physical Android device (`adb devices` empty) and no Android emulator AVDs installed (`flutter emulators` empty).
-   - Static checks (`flutter analyze`), unit/widget tests (`flutter test`), NDK C++ compilation (`libnexora_llama.so`), and Android split release APK builds (`flutter build apk --release --split-per-abi`) succeeded, while **all on-device runtime QA** (`WebView` rendering, `PdfRenderer`, `MediaStore`, `NexoraMediaService`, `NexoraDohProxy`, `NexoraLocationPlugin`, FFI inference speed, and external intents) remains marked **`Not tested`** in [`docs/QA_CHECKLIST.md`](QA_CHECKLIST.md).
+   - Static checks (`flutter analyze` / `dart analyze lib/ test/`: 0 issues), unit/widget tests (`flutter test`: 96 passing), NDK C++ compilation (`libnexora_llama.so`), and obfuscated Android split release APK builds (`flutter build apk --release --target-platform android-arm,android-arm64 --split-per-abi --obfuscate --split-debug-info=build/symbols`) succeeded, while **all on-device runtime QA and hardware benchmarks** (PDF `< 400 ms` first page / 60 fps scroll / `< 250 MB` RAM on 500-page doc, `SurfaceProducer` composite time, File Manager `10k`-item 60 fps scroll / `< 150 ms` first paint, `WebView` rendering, `MediaStore`, `NexoraMediaService`, `NexoraDohProxy`, `NexoraLocationPlugin`, FFI inference speed, and external intents) remain marked **`Not tested`** / **`not measured`** in [`docs/QA_CHECKLIST.md`](QA_CHECKLIST.md) and [`docs/PDF_PROFILE_REPORT.md`](PDF_PROFILE_REPORT.md).
 
 2. **Android WebView Process Isolation:**
    - Android WebView executes inside NEXORA's host process UID. Per-mini-app cookie partitions, origin isolation, disabled `file://` access, custom-scheme redirect blocking, strict CSP, and disabled `NexoraBridge` on remote `webapp` origins provide logical isolation rather than OS-level multi-process sandboxing.
@@ -12,8 +12,10 @@
    - Native-only Instagram capabilities (AR camera effects, live video filters, some DM features) do not exist in the mobile web experience.
    - Websites that block mobile WebView headers or `X-Frame-Options` (e.g., WhatsApp Web) are kept explicitly as external app/browser handoffs.
 
-4. **PDF Tools & Text Search (API < 35):**
-   - Structured text extraction (`PdfRenderer.Page.getTextContents()`) requires Android 15 (API 35+). On API 26–34, search scans literal uncompressed PDF text streams cleanly and skips scanned image-only/compressed stream text without bundling PDFium (`~12–15 MB`).
+4. **PDF Tools, Encryption & Text Search (API 26–37):**
+   - Uses native OS `PdfRenderer` + Pigeon (`PdfHostApi`) + `TextureRegistry.SurfaceProducer` (`0` heavy native `.so` libraries added vs ~12–15 MB PDFium). Text selection & freehand annotation are out of scope.
+   - Password-protected PDF decryption via `PdfRenderer` `LoadParams` is supported on **Android 15+ (API 35+)** only; older API levels show an explicit prompt offering external PDF reader handoff.
+   - Structured text search (`PdfRenderer.Page.getTextContents()`) requires API 35+; API 26–34 performs best-effort literal uncompressed PDF string scanning and offers external search handoff cleanly.
 
 5. **Image Editor Formats:**
    - Editing uses downsampled preview proxies in Dart isolates (`image` package) with full-resolution rendering on export. JPEG, PNG, and Android WebP encoding are supported; **AVIF export** is omitted from pure-Dart export because universal encoding without heavy native encoders (`libavif`) is not available across all Android 8+ devices.
@@ -25,8 +27,12 @@
 7. **Office Documents (DOCX/XLSX/PPTX):**
    - Built-in support is explicitly **read-only text/table/slide preview**. Editing or legacy binary `.doc`/`.xls`/`.ppt` rendering opens installed external office suites (`Collabora Office`, `ONLYOFFICE`, etc.).
 
-8. **On-Device AI (`llama.cpp` `libnexora_llama.so`):**
-   - Stripped `libnexora_llama.so` (`6,931,472` B, compiled CPU-only for `arm64-v8a` `< 8 MB` APK delta) runs pure CPU quantized inference; **on mid-range `arm64-v8a` phones, expect ~2–10 tokens/sec** depending on model (`0.5B–3B`), thermal throttling, and `Q4_K_M` context length, with notable battery drain and OOM risk above ~78% total RAM. `armeabi-v7a` and `x86_64` APK splits omit bundled native GGUF inference (`Cloud` / `My Server` presets and optional native path work across ABIs).
+8. **On-Device AI (`llama.cpp` `libnexora_llama.so` Optional Pack):**
+   - To keep the core NEXORA APK below 25 MB (`25,306,649` B / `24.13 MiB` `arm64-v8a`), stripped `libnexora_llama.so` (`6,931,472` B `arm64-v8a`) is delivered as a separate SHA-256 verified optional module pack (`assets/registry/module_packs.json`, `NativeModuleInstaller`) rather than bundled inside the APK. Running locally requires downloading/importing the module pack; **on mid-range `arm64-v8a` phones, expect ~2–10 tokens/sec** CPU inference with notable battery drain and OOM risk above ~78% total RAM.
+
+9. **File Manager Scoped Storage & Out-of-Scope Remote Backends:**
+   - Remote network filesystems (`FTP`, `SFTP`, `SMB`, `WebDAV`) are intentionally **out of core APK scope** (`lib/features/file_manager/remote_storage_provider.dart` documents the extension contract).
+   - On Android 11+, scoped storage blocks direct third-party listing of `/Android/data` and `/Android/obb`; NEXORA displays a lock state + SAF grant option cleanly instead of failing silently.
 
 9. **Maps Free Public Geocoding, Routing & Transit Limits:**
    - **Nominatim / Photon:** Respects 1 request/second rate limit + query caching + mandatory `User-Agent`, which is suitable for interactive personal lookups rather than rapid continuous bursts.

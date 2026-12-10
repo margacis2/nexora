@@ -48,9 +48,9 @@ Allowed Result values: `Pass` | `Fail` | `Not tested`
 
 | ID | Feature / Scenario | Expected Behavior | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| PDF-01 | Opens on Library tab & storage flow | Lands on Library tab; shows clear `MANAGE_EXTERNAL_STORAGE` (sideload) / SAF (`playFlavor`) explainer; caches `.pdf` scan in Drift | Not tested | Widget test `pdf_library_test.dart` passes; on-device scan pending |
-| PDF-02 | Library views & multi-select | Grid/list toggle, lazy `PdfRenderer` thumbnails, sort (name/date/size), search, Recent/Starred/Folders, long-press Share/Delete/Merge | Not tested | Needs physical device PDF library |
-| PDF-03 | Continuous Viewer & Tools tab | Vertical smooth scroll, pinch/double-tap zoom, `3 / 42` fast-scroll thumb, jump to page, night/invert mode, remember last page, Share/Print/Open-with, Tools tab (merge/split/reorder/rotate/compress/images-to-PDF) | Not tested | Requires Android `PdfRenderer` / `PdfDocument` QA |
+| PDF-01 | Opens on Library tab & storage flow | Lands on Library tab; shows clear `MANAGE_EXTERNAL_STORAGE` (sideload) / SAF (`playFlavor`) explainer; caches `.pdf` scan in Drift; handles `ACTION_VIEW` external PDF intents | Not tested | Widget test `pdf_library_test.dart` passes; on-device scan & intent launch pending |
+| PDF-02 | Library views & multi-select | Grid/list toggle, lazy `RGB_565` `160px` WebP thumbnails, sort (name/date/size), search, Recent/Starred/Folders, long-press Share/Delete/Merge/Rename/Details | Not tested | Needs physical device PDF library |
+| PDF-03 | High-DPI Continuous Viewer, Tile Zoom & Tools | Single background thread persistent `PdfRenderer`, progressive `0.35x` -> DPR full -> visible `> 1.75x` tile crop, `SurfaceProducer`/RGBA zero-PNG transfer, LRU `1/8` heap cache, `+/-2` prefetch, `"3 / 42"` draggable thumbnail scrubber, vertical/horizontal/night/rotate, API 35 password & text search, per-file page+zoom persistence, cancellable Tools tab | Not tested | Benchmark `40.2x` Raw RGBA host speedup verified (`pdf_benchmark_test.dart`); widget tests pass (`320px`, `1.3x`, dark/light, landscape); `< 400 ms` / 60 fps / `< 250 MB` hardware targets **Not tested** |
 
 ---
 
@@ -98,8 +98,9 @@ Allowed Result values: `Pass` | `Fail` | `Not tested`
 
 | ID | Feature / Scenario | Expected Behavior | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| FM-01 | Dual Home & Storage Categories | Category counts (Images/Videos/Audio/Docs/Downloads/APKs/Archives/Recent), device `StatFs` bar, quick locations (Internal, SAF SD/USB, Downloads, DCIM) | Not tested | `file_manager_test.dart` renders dual home at `320px`/landscape; live `StatFs`/SAF pending |
-| FM-02 | Browser, Isolate Search, Trash & Analyzer | Breadcrumbs, list/grid/detailed views, hidden files, multi-select Copy/Move (background notification + cancel/undo), Trash/Recycle Bin restore, Batch rename, ZIP compress/extract, SHA-256 duplicates, Junk cleaner, Properties/Checksums | Not tested | Engine isolate search, Zip-Slip check & Trash restore unit-tested; real file ops & SAF write pending |
+| FM-01 | Dual Home, Volumes & Scoped Permissions | `StorageManager` + `StatFs` internal/SD/USB rings/bars, live MediaStore category counts/sizes (`+Large`), WhatsApp/Telegram quick links, `Android/data` lock indicator + SAF/sideload explainer | Not tested | `file_manager_test.dart` renders dual home at `320px @ 1.3x` dark/light & landscape; live `StorageManager`/SAF/MediaStore pending |
+| FM-02 | Paginated Browser, Previews & APK Inspector | 200-entry chunk pagination, multi-tab + landscape dual-pane, clickable breadcrumbs, list/detailed/grid/thumbnail views, lazy image/video/PDF/APK thumbnails, swipeable image viewer, TXT/code editor, Zip-Slip-safe ZIP explorer, APK permissions & unknown-sources install flow, Properties + MD5/SHA-256 + EXIF | Not tested | Controller, Zip-Slip, breadcrumbs, sort/filter & UI verified in `file_manager_test.dart`; `10k @ 60 fps` / `< 150 ms` on-device benchmarks **Not tested** |
+| FM-03 | Foreground DataSync Service, Undo Trash & Cleaner | Resumable/cancellable `NexoraFileJobService` notification, atomic `.part` copy/move, conflict modal (`Replace`/`Skip`/`Keep Both`/`Apply all`), self/subfolder move guard, `.nexora_trash` 30-day restore/purge, native Search stream, SHA-256 duplicates & junk cleaner | Not tested | Conflict policy, 30-day trash expiry, self-move guard, case-collision & job queue coordinator unit-tested (`file_manager_test.dart`); Android Foreground Service pending device |
 
 ---
 
@@ -130,4 +131,13 @@ Allowed Result values: `Pass` | `Fail` | `Not tested`
 | :--- | :--- | :--- | :--- | :--- |
 | GL-01 | Responsive Layout (`320px`, `1.3x`, Landscape, Dark/Light) | Zero `RenderFlex` overflows, clipped controls, or unreadable dark-mode text across all screens | Not tested | Automated widget tests exercise `320x640` at `1.3x` scale & `800x400` landscape across screens (`flutter test`: 100% pass); real device OEM font scaling QA pending |
 | GL-02 | Open-Source `NOTICE` & Licenses screen | Accessible from `Settings -> About & Open-Source Licenses`; shows attributions (`llama.cpp`, `ImageToolbox`, `OSM`, `OLC`) and Flutter package licenses | Not tested | `settings_notice_test.dart` passes; interactive click-through pending device |
-| GL-03 | Release Signing (`key.properties`) & Split APKs | `android/app/build.gradle.kts` rejects unsigned/debug release builds unless `android/key.properties` exists; `flutter build apk --release --split-per-abi` outputs `armeabi-v7a`, `arm64-v8a`, `x86_64`; APK installs and launches on device | Not tested | Gradle missing-keystore guard and split APK build with temporary gitignored JKS keystore both verified (`Pass`); physical device `adb install` pending |
+| GL-03 | Release Signing (`key.properties`) & Split APKs | `android/app/build.gradle.kts` rejects unsigned/debug release builds unless `android/key.properties` exists; `flutter build apk --release --split-per-abi` outputs `armeabi-v7a`, `arm64-v8a`; APK installs and launches on device | Not tested | Release split APKs built cleanly after Milestone 10A/PDF/FileManager (`arm64-v8a`: `25,306,649` B, `armeabi-v7a`: `23,827,731` B); physical device `adb install` pending |
+
+---
+
+## 13. Milestone 10A — Design System, Branding & Size Diet
+
+| ID | Feature / Scenario | Expected Behavior | Result | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| DS-01 | Design Tokens, Typography & Per-Module Accents | `lib/core/design/` tokens (`#0B0D14` dark surface, `#4F46E5->#7C3AED` brand, 15 WCAG AA `ModuleTheme` accents), Plus Jakarta Sans Latin variable font, custom SVG module icons, Home pill nav & staggered motion (respecting reduce-motion) | Not tested | Verified in `design_system_test.dart` & visual widget tests (`Pass`); physical device OLED/motion QA pending |
+| DS-02 | Optional Native AI Module Pack | `libnexora_llama.so` excluded from core APK (`< 25 MB` target met at `24.13 MiB` `arm64-v8a`); imported/verified via SHA-256 `NativeModuleInstaller` into app support dir | Not tested | Hash verification & pack registry tested in `ai_center_test.dart`; live download/load on `arm64-v8a` phone pending |

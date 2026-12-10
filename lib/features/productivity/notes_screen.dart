@@ -167,8 +167,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           ]))
         .watch();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notes')),
+    return NexoraScaffold(
+      moduleId: 'notes',
+      title: 'Notes',
+      subtitle: 'Encrypted local Markdown notes',
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(),
         icon: const Icon(Icons.add_rounded),

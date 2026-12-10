@@ -1,14 +1,14 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../app/theme/nexora_theme.dart';
 import '../../core/database/app_database.dart';
+import '../../core/design/design_system.dart';
 import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
@@ -163,25 +163,24 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
     InstalledMiniApp? installed,
   ) {
     final theme = Theme.of(context);
-    showModalBottomSheet<void>(
+    showNexoraSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(NexoraTokens.spaceMd),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(entry.name, style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 4),
-              Text(
-                '${entry.developer} • v${entry.version} • ${entry.license}',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              Wrap(
+      builder: (ctx) => NexoraSheet(
+        title: entry.name,
+        subtitle: '${entry.developer} • v${entry.version} • ${entry.license}',
+        trailing: NexoraMiniAppAvatar(
+          appId: entry.id,
+          name: entry.name,
+          iconPath: installed?.iconPath,
+          size: 42,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(NexoraShapes.spaceMd),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
@@ -191,7 +190,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                         ? Icons.offline_pin_outlined
                         : Icons.wifi_outlined,
                     color: entry.offlineCapable
-                        ? NexoraTokens.successGreen
+                        ? NexoraColors.success(theme.brightness)
                         : theme.colorScheme.tertiary,
                   ),
                   StatusBadge(
@@ -278,7 +277,8 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                 ],
               ),
               const SizedBox(height: 16),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -353,7 +353,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                             ? Icons.check_circle_outline
                             : Icons.error_outline,
                         color: log.success
-                            ? NexoraTokens.successGreen
+                            ? NexoraColors.success(Theme.of(ctx).brightness)
                             : Theme.of(ctx).colorScheme.error,
                       ),
                       title: Text('${log.action.toUpperCase()} • ${log.appId}'),
@@ -392,36 +392,36 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
           e.developer.toLowerCase().contains(query);
     }).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mini-App Store'),
-        actions: [
-          IconButton(
-            tooltip: 'Import local .nexora',
-            onPressed: _importLocalPackage,
-            icon: const Icon(Icons.file_open_outlined),
-          ),
-          IconButton(
-            tooltip: 'Installation logs',
-            onPressed: _showLogsDialog,
-            icon: const Icon(Icons.receipt_long_outlined),
-          ),
-          IconButton(
-            tooltip: 'Refresh registry',
-            onPressed: () {
-              setState(() => _syncing = true);
-              _loadAndSync();
-            },
-            icon: const Icon(Icons.sync_rounded),
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            const Tab(text: 'Discover'),
-            Tab(text: 'Installed (${installedList.length})'),
-          ],
+    return NexoraScaffold(
+      moduleId: 'miniapp_store',
+      title: 'Mini-App Store',
+      subtitle: 'Discover & manage sandboxed .nexora apps',
+      actions: [
+        IconButton(
+          tooltip: 'Import local .nexora',
+          onPressed: _importLocalPackage,
+          icon: const Icon(Icons.file_open_outlined),
         ),
+        IconButton(
+          tooltip: 'Installation logs',
+          onPressed: _showLogsDialog,
+          icon: const Icon(Icons.receipt_long_outlined),
+        ),
+        IconButton(
+          tooltip: 'Refresh registry',
+          onPressed: () {
+            setState(() => _syncing = true);
+            _loadAndSync();
+          },
+          icon: const Icon(Icons.sync_rounded),
+        ),
+      ],
+      bottom: TabBar(
+        controller: _tabController,
+        tabs: [
+          const Tab(text: 'Discover'),
+          Tab(text: 'Installed (${installedList.length})'),
+        ],
       ),
       body: SafeArea(
         child: TabBarView(
@@ -432,7 +432,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: NexoraTokens.spaceSm),
+                  const SizedBox(height: NexoraShapes.spaceSm),
                   TextField(
                     controller: _searchController,
                     onChanged: (_) => setState(() {}),
@@ -441,7 +441,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
+                  const SizedBox(height: NexoraShapes.spaceSm),
                   if (_syncing) const LinearProgressIndicator(minHeight: 2),
                   if (_statusNotice != null)
                     Padding(
@@ -451,7 +451,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
+                  const SizedBox(height: NexoraShapes.spaceSm),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -459,17 +459,17 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                         for (final cat in _categories)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(cat),
+                            child: NexoraChip(
+                              label: cat,
                               selected: _selectedCategory == cat,
-                              onSelected: (_) =>
+                              onSelected: () =>
                                   setState(() => _selectedCategory = cat),
                             ),
                           ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceMd),
+                  const SizedBox(height: NexoraShapes.spaceMd),
                   Expanded(
                     child: filteredCatalog.isEmpty
                         ? const NexoraEmptyState(
@@ -490,42 +490,47 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                   SemVer.parse(installed.version) <
                                       SemVer.parse(entry.version);
                               final busy = _busyApps.contains(entry.id);
-                              return Card(
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () =>
-                                      _showEntryDetails(entry, installed),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                              return NexoraCard(
+                                onTap: () =>
+                                    _showEntryDetails(entry, installed),
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                entry.name,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium,
-                                              ),
-                                            ),
-                                            StatusBadge(
-                                              label: entry.offlineCapable
-                                                  ? 'Offline'
-                                                  : 'Online',
-                                              icon: entry.offlineCapable
-                                                  ? Icons.offline_bolt_outlined
-                                                  : Icons.wifi_outlined,
-                                              color: entry.offlineCapable
-                                                  ? NexoraTokens.successGreen
-                                                  : Theme.of(context)
-                                                      .colorScheme
-                                                      .tertiary,
-                                            ),
-                                          ],
+                                        NexoraMiniAppAvatar(
+                                          appId: entry.id,
+                                          name: entry.name,
+                                          iconPath: installed?.iconPath,
+                                          size: 42,
                                         ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            entry.name,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                        ),
+                                        StatusBadge(
+                                          label: entry.offlineCapable
+                                              ? 'Offline'
+                                              : 'Online',
+                                          icon: entry.offlineCapable
+                                              ? Icons.offline_bolt_outlined
+                                              : Icons.wifi_outlined,
+                                          color: entry.offlineCapable
+                                              ? NexoraColors.success(
+                                                  Theme.of(context).brightness,
+                                                )
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .tertiary,
+                                        ),
+                                      ],
+                                    ),
                                         const SizedBox(height: 4),
                                         Text(
                                           entry.description,
@@ -576,9 +581,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ),
-                              );
+                                  );
                             },
                           ),
                   ),
@@ -601,7 +604,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(
-                        vertical: NexoraTokens.spaceMd,
+                        vertical: NexoraShapes.spaceMd,
                       ),
                       itemCount: installedList.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -612,34 +615,41 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                             (jsonDecode(app.permissionsJson) as List<dynamic>)
                                 .whereType<String>()
                                 .toList();
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            app.name,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
-                                          ),
-                                          Text(
-                                            'v${app.version} • ${app.type} • ${app.license}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                        ],
-                                      ),
+                        return NexoraCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  NexoraMiniAppAvatar(
+                                    appId: app.id,
+                                    name: app.name,
+                                    iconPath: app.iconPath,
+                                    size: 44,
+                                    enabled: app.isEnabled,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          app.name,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                        Text(
+                                          'v${app.version} • ${app.type} • ${app.license}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ],
                                     ),
+                                  ),
                                     Switch(
                                       value: app.isEnabled,
                                       onChanged: (val) async {
@@ -727,8 +737,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                 ),
                               ],
                             ),
-                          ),
-                        );
+                          );
                       },
                     ),
             ),

@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../app/theme/nexora_theme.dart';
+import '../../core/design/design_system.dart';
 import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/security/security_service.dart';
@@ -243,28 +243,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final miniAppsCount =
         ref.watch(installedMiniAppsProvider).value?.length ?? 0;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+    return NexoraScaffold(
+      title: 'Settings',
+      subtitle: 'Theme, security, notifications & data',
+      showModuleIcon: false,
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: NexoraTokens.spaceXl),
+          padding: const EdgeInsets.only(bottom: 108),
           children: [
             ResponsivePageContainer(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: NexoraTokens.spaceSm),
+                  const SizedBox(height: NexoraShapes.spaceSm),
                   const NexoraSectionHeader(
                     title: 'Appearance',
                     subtitle: 'Material 3 adaptive theme persisted locally',
                   ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(NexoraTokens.spaceMd),
-                      child: SizedBox(
+                  const SizedBox(height: NexoraShapes.spaceSm),
+                  NexoraCard(
+                    padding: const EdgeInsets.all(NexoraShapes.spaceMd),
+                    child: SizedBox(
                         width: double.infinity,
                         child: SegmentedButton<ThemeMode>(
                           segments: const [
@@ -291,18 +291,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 .setThemeMode(selection.first);
                           },
                         ),
-                      ),
                     ),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const SizedBox(height: NexoraShapes.spaceLg),
                   NexoraSectionHeader(
                     title: 'Notifications',
                     subtitle: 'Per-module alerts & lock-screen privacy',
                     actionLabel: 'Inbox',
                     onAction: () => context.push('/notifications'),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
-                  Card(
+                  const SizedBox(height: NexoraShapes.spaceSm),
+                  NexoraCard(
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
                         SwitchListTile(
@@ -334,13 +334,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const SizedBox(height: NexoraShapes.spaceLg),
                   const NexoraSectionHeader(
                     title: 'Privacy & Security',
                     subtitle: 'Zero ads, zero trackers, Keystore-backed keys',
                   ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
-                  Card(
+                  const SizedBox(height: NexoraShapes.spaceSm),
+                  NexoraCard(
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
                         ListTile(
@@ -376,12 +377,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const SizedBox(height: NexoraShapes.spaceLg),
                   const NexoraSectionHeader(
                     title: 'Ecosystem & Data Control',
                   ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
-                  Card(
+                  const SizedBox(height: NexoraShapes.spaceSm),
+                  NexoraCard(
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
                         ListTile(
@@ -419,13 +421,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: NexoraTokens.spaceLg),
+                  const SizedBox(height: NexoraShapes.spaceLg),
                   const NexoraSectionHeader(
                     title: 'About & Open-Source Licenses',
                     subtitle: 'Attributions, NOTICE, and package licenses',
                   ),
-                  const SizedBox(height: NexoraTokens.spaceSm),
-                  Card(
+                  const SizedBox(height: NexoraShapes.spaceSm),
+                  NexoraCard(
+                    padding: EdgeInsets.zero,
                     child: Column(
                       children: [
                         ListTile(

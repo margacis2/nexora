@@ -3,14 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../app/theme/nexora_theme.dart';
 import '../../core/database/app_database.dart';
-import '../../core/modules/module_registry.dart';
+import '../../core/design/design_system.dart';
+import '../../core/recents/app_recents_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
-/// Primary NEXORA dashboard featuring greeting, universal search entry,
-/// pinned favorite modules, installed mini-apps, quick tools, media shortcut,
-/// recent activity, and persistent customization (reorder, pin, hide).
+/// Primary NEXORA dashboard with gradient greeting hero, search entry,
+/// recent active tasks strip, pinned favorites, colorful module grid, and mini-apps.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -44,10 +43,12 @@ class HomeScreen extends ConsumerWidget {
     final modulesAsync = ref.watch(dashboardModulesProvider);
     final miniAppsAsync = ref.watch(installedMiniAppsProvider);
     final activitiesAsync = ref.watch(recentActivitiesProvider);
+    final appRecents = ref.watch(appRecentsServiceProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
 
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
@@ -55,18 +56,43 @@ class HomeScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: NexoraTokens.spaceMd),
-                    _HomeHeader(
+                    const SizedBox(height: NexoraShapes.spaceMd),
+                    _HomeHeroHeader(
                       greeting: _greetingForNow(DateTime.now()),
                       unreadCount: unreadCount,
                       onOpenNotifications: () => context.push('/notifications'),
                       onCustomize: () => _showCustomizeSheet(context, ref),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceMd),
+                    const SizedBox(height: NexoraShapes.spaceMd),
                     _SearchBarTrigger(
                       onTap: () => context.go('/search'),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceLg),
+                    const SizedBox(height: NexoraShapes.spaceLg),
+                    ListenableBuilder(
+                      listenable: appRecents,
+                      builder: (context, _) {
+                        if (appRecents.tasks.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            NexoraSectionHeader(
+                              title: 'Recent',
+                              subtitle: 'Jump back into open tools',
+                              actionLabel: 'Switcher',
+                              onAction: () => context.go('/recents'),
+                            ),
+                            const SizedBox(height: NexoraShapes.spaceSm),
+                            _RecentTasksRow(
+                              tasks: appRecents.tasks,
+                              onOpenTask: (t) => context.push(t.route),
+                            ),
+                            const SizedBox(height: NexoraShapes.spaceLg),
+                          ],
+                        );
+                      },
+                    ),
                     modulesAsync.when(
                       data: (modules) => _ModulesDashboardSection(
                         modules: modules,
@@ -75,9 +101,9 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       loading: () => const Column(
                         children: [
-                          NexoraSkeletonBox(height: 92),
-                          SizedBox(height: NexoraTokens.spaceMd),
-                          NexoraSkeletonBox(height: 120),
+                          NexoraSkeletonBox(height: 108, radius: 22),
+                          SizedBox(height: NexoraShapes.spaceMd),
+                          NexoraSkeletonBox(height: 140, radius: 22),
                         ],
                       ),
                       error: (err, _) => NexoraEmptyState(
@@ -86,33 +112,34 @@ class HomeScreen extends ConsumerWidget {
                         message: err.toString(),
                       ),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceLg),
+                    const SizedBox(height: NexoraShapes.spaceLg),
                     NexoraSectionHeader(
                       title: 'Installed Mini-Apps',
-                      subtitle: 'Sandboxed offline-first web & native modules',
+                      subtitle: 'Sandboxed web & offline .nexora packages',
                       actionLabel: 'Store',
                       onAction: () => context.push('/store'),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceSm),
+                    const SizedBox(height: NexoraShapes.spaceSm),
                     miniAppsAsync.when(
                       data: (apps) => _InstalledMiniAppsStrip(apps: apps),
-                      loading: () => const NexoraSkeletonBox(height: 84),
+                      loading: () =>
+                          const NexoraSkeletonBox(height: 92, radius: 22),
                       error: (err, _) => NexoraEmptyState(
                         icon: Icons.widgets_outlined,
                         title: 'Mini-app storage unavailable',
                         message: err.toString(),
                       ),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceLg),
+                    const SizedBox(height: NexoraShapes.spaceLg),
                     _MediaShortcutBanner(
                       onTap: () => context.push('/media'),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceLg),
+                    const SizedBox(height: NexoraShapes.spaceLg),
                     const NexoraSectionHeader(
                       title: 'Recent Activity',
-                      subtitle: 'On-device history across modules',
+                      subtitle: 'Local encrypted timeline',
                     ),
-                    const SizedBox(height: NexoraTokens.spaceSm),
+                    const SizedBox(height: NexoraShapes.spaceSm),
                     activitiesAsync.when(
                       data: (items) {
                         if (items.isEmpty) {
@@ -123,7 +150,8 @@ class HomeScreen extends ConsumerWidget {
                                 'Open any built-in tool or mini-app and your local timeline will appear here.',
                           );
                         }
-                        return Card(
+                        return NexoraCard(
+                          padding: EdgeInsets.zero,
                           child: ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
@@ -133,14 +161,15 @@ class HomeScreen extends ConsumerWidget {
                             itemBuilder: (context, index) {
                               final item = items[index];
                               return ListTile(
-                                leading: Icon(
-                                  Icons.bolt_outlined,
-                                  color: theme.colorScheme.primary,
+                                leading: ModuleIcon(
+                                  moduleId: item.moduleId,
+                                  size: 38,
                                 ),
                                 title: Text(
                                   item.actionTitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall,
                                 ),
                                 subtitle: item.subtitle.isEmpty
                                     ? null
@@ -161,7 +190,8 @@ class HomeScreen extends ConsumerWidget {
                       loading: () => const NexoraSkeletonBox(height: 96),
                       error: (_, _) => const SizedBox.shrink(),
                     ),
-                    const SizedBox(height: NexoraTokens.spaceXl),
+                    // Clear space above the floating pill navigation bar
+                    const SizedBox(height: 108),
                   ],
                 ),
               ),
@@ -173,18 +203,15 @@ class HomeScreen extends ConsumerWidget {
   }
 
   Future<void> _showCustomizeSheet(BuildContext context, WidgetRef ref) async {
-    await showModalBottomSheet<void>(
+    await showNexoraSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (context) => const _CustomizeModulesSheet(),
     );
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
+class _HomeHeroHeader extends StatelessWidget {
+  const _HomeHeroHeader({
     required this.greeting,
     required this.unreadCount,
     required this.onOpenNotifications,
@@ -199,63 +226,125 @@ class _HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'NEXORA',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(NexoraShapes.spaceMd),
+      decoration: BoxDecoration(
+        gradient: NexoraGradients.heroBanner(theme.brightness),
+        borderRadius: NexoraShapes.heroRadius,
+        border: Border.all(
+          color: isDark
+              ? NexoraColors.darkBorder
+              : Colors.white.withValues(alpha: 0.25),
+        ),
+        boxShadow: NexoraShapes.softShadow(
+          theme.brightness,
+          tint: NexoraColors.primaryIndigo,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.asset(
+              'assets/branding/nexora_logo.webp',
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  gradient: NexoraGradients.brandPrimary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'N',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 22,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'NEXORA',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
+                    Text(
                       'Offline-first ecosystem',
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  greeting,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(greeting, style: theme.textTheme.headlineSmall),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
-        IconButton(
-          tooltip: 'Customize dashboard',
-          onPressed: onCustomize,
-          icon: const Icon(Icons.dashboard_customize_outlined),
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        ),
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: onOpenNotifications,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: Badge(
-            isLabelVisible: unreadCount > 0,
-            label: Text('$unreadCount'),
-            child: const Icon(Icons.notifications_outlined),
+          IconButton(
+            tooltip: 'Customize dashboard',
+            onPressed: onCustomize,
+            color: Colors.white,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            padding: const EdgeInsets.all(6),
+            icon: const Icon(Icons.dashboard_customize_outlined),
           ),
-        ),
-      ],
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: onOpenNotifications,
+            color: Colors.white,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            padding: const EdgeInsets.all(6),
+            icon: Badge(
+              isLabelVisible: unreadCount > 0,
+              backgroundColor: NexoraColors.accentCoral,
+              label: Text('$unreadCount'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -271,18 +360,21 @@ class _SearchBarTrigger extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Search apps, notes, events, files, and bookmarks',
-      child: InkWell(
+      child: NexoraPressableScale(
+        borderRadius: NexoraShapes.cardRadius,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(NexoraTokens.radiusMd),
-        child: Ink(
+        child: Container(
           padding: const EdgeInsets.symmetric(
-            horizontal: NexoraTokens.spaceMd,
+            horizontal: NexoraShapes.spaceMd,
             vertical: 14,
           ),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(NexoraTokens.radiusMd),
+            color: theme.colorScheme.surface,
+            borderRadius: NexoraShapes.cardRadius,
             border: Border.all(color: theme.colorScheme.outlineVariant),
+            boxShadow: theme.brightness == Brightness.dark
+                ? null
+                : NexoraShapes.softShadow(theme.brightness),
           ),
           child: Row(
             children: [
@@ -304,6 +396,55 @@ class _SearchBarTrigger extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RecentTasksRow extends StatelessWidget {
+  const _RecentTasksRow({
+    required this.tasks,
+    required this.onOpenTask,
+  });
+
+  final List<RecentAppTask> tasks;
+  final ValueChanged<RecentAppTask> onOpenTask;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final modTheme = ModuleTheme.of(context);
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: tasks.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final task = tasks[index];
+          final palette = modTheme.paletteFor(task.iconKey);
+          return SizedBox(
+            width: 184,
+            child: NexoraTile(
+              title: task.title,
+              subtitle: task.subtitle,
+              accentColor: palette.accent,
+              leading: ModuleIcon(moduleId: task.iconKey, size: 38),
+              trailing: task.isPinned
+                  ? Icon(
+                      Icons.push_pin_rounded,
+                      size: 14,
+                      color: palette.accent,
+                    )
+                  : Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+              onTap: () => onOpenTask(task),
+            ),
+          );
+        },
       ),
     );
   }
@@ -334,9 +475,10 @@ class _ModulesDashboardSection extends StatelessWidget {
 
     final pinned = modules.where((m) => m.isPinned).toList(growable: false);
     final quickTools = modules.where((m) => !m.isPinned).toList(growable: false);
-    final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
-    final pinnedExtent = (114 * scale).ceilToDouble();
-    final toolExtent = (110 * scale).ceilToDouble();
+    final scale =
+        (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
+    final pinnedExtent = (122 * scale).ceilToDouble();
+    final toolExtent = (118 * scale).ceilToDouble();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -344,50 +486,57 @@ class _ModulesDashboardSection extends StatelessWidget {
         if (pinned.isNotEmpty) ...[
           NexoraSectionHeader(
             title: 'Pinned Favorites',
+            subtitle: 'Quick access favorites',
             actionLabel: 'Edit',
             onAction: onCustomize,
           ),
-          const SizedBox(height: NexoraTokens.spaceSm),
+          const SizedBox(height: NexoraShapes.spaceSm),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: pinned.length,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 260,
+              maxCrossAxisExtent: 250,
               mainAxisExtent: pinnedExtent,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
             ),
-            itemBuilder: (context, index) => _ModuleCard(
-              module: pinned[index],
-              isHighlighted: true,
-              onTap: () => onOpenModule(pinned[index]),
+            itemBuilder: (context, index) => NexoraStaggeredEntrance(
+              index: index,
+              child: _ModuleCard(
+                module: pinned[index],
+                isHighlighted: true,
+                onTap: () => onOpenModule(pinned[index]),
+              ),
             ),
           ),
-          const SizedBox(height: NexoraTokens.spaceLg),
+          const SizedBox(height: NexoraShapes.spaceLg),
         ],
         if (quickTools.isNotEmpty) ...[
           NexoraSectionHeader(
-            title: 'Quick Tools',
-            subtitle: 'Core modules & integrations',
+            title: 'Modules',
+            subtitle: 'Built-in offline tools & integrations',
             actionLabel: pinned.isEmpty ? 'Customize' : null,
             onAction: pinned.isEmpty ? onCustomize : null,
           ),
-          const SizedBox(height: NexoraTokens.spaceSm),
+          const SizedBox(height: NexoraShapes.spaceSm),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: quickTools.length,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 220,
+              maxCrossAxisExtent: 210,
               mainAxisExtent: toolExtent,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
             ),
-            itemBuilder: (context, index) => _ModuleCard(
-              module: quickTools[index],
-              isHighlighted: false,
-              onTap: () => onOpenModule(quickTools[index]),
+            itemBuilder: (context, index) => NexoraStaggeredEntrance(
+              index: index,
+              child: _ModuleCard(
+                module: quickTools[index],
+                isHighlighted: false,
+                onTap: () => onOpenModule(quickTools[index]),
+              ),
             ),
           ),
         ],
@@ -410,59 +559,68 @@ class _ModuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent =
-        isHighlighted ? theme.colorScheme.primary : theme.colorScheme.secondary;
+    final isDark = theme.brightness == Brightness.dark;
+    final palette = ModuleTheme.of(context).paletteFor(module.id);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      ModuleRegistry.iconForKey(module.iconKey),
-                      size: 20,
-                      color: accent,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (module.offlineReady)
-                    Icon(
-                      Icons.offline_pin_outlined,
-                      size: 16,
-                      color: theme.colorScheme.secondary,
-                    ),
-                ],
-              ),
-              const Spacer(),
-              Text(
-                module.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                module.category,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+    return NexoraPressableScale(
+      borderRadius: NexoraShapes.tileRadius,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: NexoraShapes.tileRadius,
+          gradient: isHighlighted
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    palette.accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                    theme.colorScheme.surface,
+                  ],
+                )
+              : null,
+          border: Border.all(
+            color: palette.accent.withValues(
+              alpha: isHighlighted ? (isDark ? 0.45 : 0.30) : (isDark ? 0.24 : 0.16),
+            ),
+            width: 1,
           ),
+          boxShadow: isDark ? null : NexoraShapes.softShadow(theme.brightness),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ModuleIcon(
+                  moduleId: module.id,
+                  size: 40,
+                  heroTag: 'home-module-${module.id}',
+                ),
+                const Spacer(),
+                if (module.offlineReady)
+                  Icon(
+                    Icons.offline_pin_outlined,
+                    size: 15,
+                    color: palette.accent,
+                  ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              module.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall,
+            ),
+            Text(
+              module.category,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
         ),
       ),
     );
@@ -489,7 +647,7 @@ class _InstalledMiniAppsStrip extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 112,
+      height: 120,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: apps.length,
@@ -497,56 +655,51 @@ class _InstalledMiniAppsStrip extends StatelessWidget {
         itemBuilder: (context, index) {
           final app = apps[index];
           return SizedBox(
-            width: 196,
-            child: Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: app.isEnabled
-                    ? () => context.push('/miniapp/${Uri.encodeComponent(app.id)}')
-                    : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            width: 204,
+            child: NexoraCard(
+              padding: const EdgeInsets.all(13),
+              onTap: app.isEnabled
+                  ? () =>
+                      context.push('/miniapp/${Uri.encodeComponent(app.id)}')
+                  : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.widgets_outlined,
-                            color: app.isEnabled
-                                ? theme.colorScheme.primary
-                                : theme.disabledColor,
-                          ),
-                          const Spacer(),
-                          StatusBadge(
-                            label: app.offlineCapable ? 'Offline' : 'Online',
-                            icon: app.offlineCapable
-                                ? Icons.offline_bolt_outlined
-                                : Icons.wifi_outlined,
-                            color: app.offlineCapable
-                                ? NexoraTokens.successGreen
-                                : theme.colorScheme.tertiary,
-                          ),
-                        ],
+                      NexoraMiniAppAvatar(
+                        appId: app.id,
+                        name: app.name,
+                        iconPath: app.iconPath,
+                        size: 40,
+                        enabled: app.isEnabled,
                       ),
                       const Spacer(),
-                      Text(
-                        app.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        'v${app.version} • ${app.isEnabled ? app.developer : "Disabled"}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                      StatusBadge(
+                        label: app.offlineCapable ? 'Offline' : 'Online',
+                        icon: app.offlineCapable
+                            ? Icons.offline_bolt_outlined
+                            : Icons.wifi_outlined,
+                        color: app.offlineCapable
+                            ? NexoraColors.success(theme.brightness)
+                            : theme.colorScheme.tertiary,
                       ),
                     ],
                   ),
-                ),
+                  const Spacer(),
+                  Text(
+                    app.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    'v${app.version} • ${app.isEnabled ? app.developer : "Disabled"}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
           );
@@ -563,49 +716,15 @@ class _MediaShortcutBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(NexoraTokens.spaceMd),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiary.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.play_arrow_rounded,
-                  color: theme.colorScheme.tertiary,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: NexoraTokens.spaceMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Media Center',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      'Local audio & video playback via Android Media3',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
-          ),
-        ),
-      ),
+    final palette = ModuleTheme.of(context).paletteFor('media_center');
+    return NexoraTile(
+      title: 'Media Center',
+      subtitle: 'Local audio & video playback via Android Media3',
+      accentColor: palette.accent,
+      padding: const EdgeInsets.all(NexoraShapes.spaceMd),
+      leading: ModuleIcon(moduleId: 'media_center', size: 46),
+      trailing: Icon(Icons.chevron_right_rounded, color: palette.accent),
+      onTap: onTap,
     );
   }
 }
@@ -618,112 +737,86 @@ class _CustomizeModulesSheet extends ConsumerWidget {
     final modulesAsync = ref.watch(allDashboardModulesProvider);
     final db = ref.read(appDatabaseProvider);
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.72,
-      maxChildSize: 0.92,
-      builder: (context, scrollController) {
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: NexoraTokens.spaceMd,
-                vertical: 8,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    return NexoraSheet(
+      title: 'Customize Dashboard',
+      subtitle: 'Drag to reorder, pin favorites, or hide modules',
+      trailing: TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Done'),
+      ),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        builder: (context, scrollController) {
+          return modulesAsync.when(
+            data: (modules) {
+              final sorted = [...modules]
+                ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+              return ReorderableListView.builder(
+                scrollController: scrollController,
+                itemCount: sorted.length,
+                onReorderItem: (oldIndex, newIndex) async {
+                  final ids = sorted.map((m) => m.id).toList();
+                  final moved = ids.removeAt(oldIndex);
+                  ids.insert(newIndex, moved);
+                  await db.reorderModules(ids);
+                },
+                itemBuilder: (context, index) {
+                  final mod = sorted[index];
+                  final palette = ModuleTheme.of(context).paletteFor(mod.id);
+                  return ListTile(
+                    key: ValueKey(mod.id),
+                    leading: ModuleIcon(moduleId: mod.id, size: 36),
+                    title: Text(mod.title),
+                    subtitle: Text(mod.category),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Customize Dashboard',
-                          style: Theme.of(context).textTheme.titleLarge,
+                        IconButton(
+                          tooltip:
+                              mod.isPinned ? 'Unpin module' : 'Pin module',
+                          icon: Icon(
+                            mod.isPinned
+                                ? Icons.push_pin_rounded
+                                : Icons.push_pin_outlined,
+                            color: mod.isPinned ? palette.accent : null,
+                          ),
+                          onPressed: () =>
+                              db.setModulePinned(mod.id, !mod.isPinned),
                         ),
-                        Text(
-                          'Drag to reorder, pin favorites, or hide modules',
-                          style: Theme.of(context).textTheme.bodySmall,
+                        IconButton(
+                          tooltip:
+                              mod.isHidden ? 'Show module' : 'Hide module',
+                          icon: Icon(
+                            mod.isHidden
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                          onPressed: () =>
+                              db.setModuleHidden(mod.id, !mod.isHidden),
+                        ),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8.0),
+                            child: Icon(Icons.drag_handle_rounded),
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(),
-            Expanded(
-              child: modulesAsync.when(
-                data: (modules) {
-                  final sorted = [...modules]
-                    ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-                  return ReorderableListView.builder(
-                    scrollController: scrollController,
-                    itemCount: sorted.length,
-                    onReorderItem: (oldIndex, newIndex) async {
-                      final ids = sorted.map((m) => m.id).toList();
-                      final moved = ids.removeAt(oldIndex);
-                      ids.insert(newIndex, moved);
-                      await db.reorderModules(ids);
-                    },
-                    itemBuilder: (context, index) {
-                      final mod = sorted[index];
-                      return ListTile(
-                        key: ValueKey(mod.id),
-                        leading: Icon(ModuleRegistry.iconForKey(mod.iconKey)),
-                        title: Text(mod.title),
-                        subtitle: Text(mod.category),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip:
-                                  mod.isPinned ? 'Unpin module' : 'Pin module',
-                              icon: Icon(
-                                mod.isPinned
-                                    ? Icons.push_pin_rounded
-                                    : Icons.push_pin_outlined,
-                                color: mod.isPinned
-                                    ? Theme.of(context).colorScheme.primary
-                                    : null,
-                              ),
-                              onPressed: () =>
-                                  db.setModulePinned(mod.id, !mod.isPinned),
-                            ),
-                            IconButton(
-                              tooltip:
-                                  mod.isHidden ? 'Show module' : 'Hide module',
-                              icon: Icon(
-                                mod.isHidden
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                              onPressed: () =>
-                                  db.setModuleHidden(mod.id, !mod.isHidden),
-                            ),
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: const Padding(
-                                padding: EdgeInsets.all(8.0),
-                                child: Icon(Icons.drag_handle_rounded),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
                   );
                 },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (err, _) => Center(child: Text(err.toString())),
-              ),
+              );
+            },
+            loading: () => const Padding(
+              padding: EdgeInsets.all(20),
+              child: NexoraSkeletonBox(height: 160),
             ),
-          ],
-        );
-      },
+            error: (err, _) => Center(child: Text(err.toString())),
+          );
+        },
+      ),
     );
   }
 }

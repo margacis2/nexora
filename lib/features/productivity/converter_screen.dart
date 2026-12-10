@@ -380,16 +380,16 @@ class _ConverterScreenState extends ConsumerState<ConverterScreen>
     final currentPair = '$_fromCurrency->$_toCurrency';
     final isPairFavorited = _favoritePairs.contains(currentPair);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Universal Converter'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Offline Units (13)'),
-            Tab(text: 'Currency (Optional)'),
-          ],
-        ),
+    return NexoraScaffold(
+      moduleId: 'converter',
+      title: 'Universal Converter',
+      subtitle: '13 offline categories & optional rates',
+      bottom: TabBar(
+        controller: _tabs,
+        tabs: const [
+          Tab(text: 'Offline Units (13)'),
+          Tab(text: 'Currency (Optional)'),
+        ],
       ),
       body: SafeArea(
         child: TabBarView(

@@ -1,0 +1,14 @@
+flutter_native_splash:
+  color: "#F6F7FB"
+  image: "assets/branding/nexora_splash_mark.png"
+  color_dark: "#0B0D14"
+  image_dark: "assets/branding/nexora_splash_mark.png"
+  android_12:
+    color: "#F6F7FB"
+    icon_background_color: "#F6F7FB"
+    image: "assets/branding/nexora_splash_mark.png"
+    color_dark: "#0B0D14"
+    icon_background_color_dark: "#0B0D14"
+    image_dark: "assets/branding/nexora_splash_mark.png"
+  ios: false
+  web: false

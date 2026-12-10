@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../app/theme/nexora_theme.dart';
+import '../../core/design/design_system.dart';
 import '../../core/search/universal_search_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
@@ -72,26 +72,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Universal Search'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: StatusBadge(
-              label: 'On-Device',
-              icon: Icons.shield_outlined,
-              color: theme.colorScheme.secondary,
-            ),
+    return NexoraScaffold(
+      title: 'Universal Search',
+      subtitle: 'Private on-device index',
+      showModuleIcon: false,
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: StatusBadge(
+            label: 'On-Device',
+            icon: Icons.shield_outlined,
+            color: theme.colorScheme.secondary,
           ),
-        ],
-      ),
+        ),
+      ],
       body: SafeArea(
+        bottom: false,
         child: ResponsivePageContainer(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: NexoraTokens.spaceSm),
+              const SizedBox(height: NexoraShapes.spaceSm),
               TextField(
                 controller: _controller,
                 onChanged: _onQueryChanged,
@@ -112,17 +113,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                 ),
               ),
-              const SizedBox(height: NexoraTokens.spaceSm),
+              const SizedBox(height: NexoraShapes.spaceSm),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: const Text('All'),
+                      child: NexoraChip(
+                        label: 'All',
                         selected: _categoryFilter == null,
-                        onSelected: (_) {
+                        onSelected: () {
                           setState(() => _categoryFilter = null);
                           _runSearch(_controller.text);
                         },
@@ -131,10 +132,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     for (final cat in SearchResultCategory.values)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(cat.label),
+                        child: NexoraChip(
+                          label: cat.label,
                           selected: _categoryFilter == cat,
-                          onSelected: (_) {
+                          onSelected: () {
                             setState(() => _categoryFilter = cat);
                             _runSearch(_controller.text);
                           },
@@ -143,9 +144,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: NexoraTokens.spaceMd),
-              if (_loading)
-                const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: NexoraShapes.spaceMd),
+              if (_loading) const LinearProgressIndicator(minHeight: 2),
               Expanded(
                 child: _results.isEmpty && !_loading
                     ? NexoraEmptyState(
@@ -158,35 +158,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             : 'Try another keyword or clear category filters.',
                       )
                     : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 108),
                         itemCount: _results.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: 8),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final item = _results[index];
-                          return Card(
-                            clipBehavior: Clip.antiAlias,
-                            child: ListTile(
-                              leading: Icon(
-                                _iconForCategory(item.category),
-                                color: theme.colorScheme.primary,
-                              ),
-                              title: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                item.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: StatusBadge(
-                                label: item.category.label,
-                                icon: _iconForCategory(item.category),
-                                color: theme.colorScheme.secondary,
-                              ),
-                              onTap: () => context.push(item.route),
+                          return NexoraTile(
+                            title: item.title,
+                            subtitle: item.subtitle,
+                            leading: Icon(
+                              _iconForCategory(item.category),
+                              color: theme.colorScheme.primary,
                             ),
+                            trailing: StatusBadge(
+                              label: item.category.label,
+                              icon: _iconForCategory(item.category),
+                              color: theme.colorScheme.secondary,
+                            ),
+                            onTap: () => context.push(item.route),
                           );
                         },
                       ),

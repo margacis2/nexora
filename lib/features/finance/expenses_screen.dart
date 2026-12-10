@@ -175,17 +175,17 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         }
         final balance = income - spent;
 
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('Expense Tracker'),
-            actions: [
-              IconButton(
-                tooltip: 'Export CSV',
-                onPressed: items.isEmpty ? null : () => _exportCsv(items),
-                icon: const Icon(Icons.download_outlined),
-              ),
-            ],
-          ),
+        return NexoraScaffold(
+          moduleId: 'expenses',
+          title: 'Expense Tracker',
+          subtitle: 'Private local ledger & CSV export',
+          actions: [
+            IconButton(
+              tooltip: 'Export CSV',
+              onPressed: items.isEmpty ? null : () => _exportCsv(items),
+              icon: const Icon(Icons.download_outlined),
+            ),
+          ],
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _addEntry,
             icon: const Icon(Icons.add_rounded),

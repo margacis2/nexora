@@ -107,25 +107,25 @@ class _DocumentsCenterScreenState extends ConsumerState<DocumentsCenterScreen> {
     final doc = _doc;
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(doc?.fileName ?? 'Documents Center'),
-        actions: [
+    return NexoraScaffold(
+      moduleId: 'documents',
+      title: doc?.fileName ?? 'Documents Center',
+      subtitle: doc == null ? 'TXT, Markdown, CSV & Office preview' : doc.filePath,
+      actions: [
+        IconButton(
+          tooltip: 'Open document',
+          onPressed: _pickDocument,
+          icon: const Icon(Icons.folder_open_outlined),
+        ),
+        if (doc != null)
           IconButton(
-            tooltip: 'Open document',
-            onPressed: _pickDocument,
-            icon: const Icon(Icons.folder_open_outlined),
-          ),
-          if (doc != null)
-            IconButton(
-              tooltip: 'Open / Share externally',
-              onPressed: () => SharePlus.instance.share(
-                ShareParams(files: [XFile(doc.filePath)]),
-              ),
-              icon: const Icon(Icons.open_in_new_rounded),
+            tooltip: 'Open / Share externally',
+            onPressed: () => SharePlus.instance.share(
+              ShareParams(files: [XFile(doc.filePath)]),
             ),
-        ],
-      ),
+            icon: const Icon(Icons.open_in_new_rounded),
+          ),
+      ],
       body: SafeArea(
         child: ResponsivePageContainer(
           child: _loading

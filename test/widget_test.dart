@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora/app/app.dart';
 import 'package:nexora/app/providers/core_providers.dart';
+import 'package:nexora/shared/widgets/adaptive_shell.dart';
 
 import 'helpers/test_db.dart';
 
@@ -39,7 +40,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(NexoraBottomNavBar),
         matching: find.text('Explore'),
       ),
     );
@@ -48,7 +49,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(NexoraBottomNavBar),
         matching: find.text('Search'),
       ),
     );
@@ -57,7 +58,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(NexoraBottomNavBar),
         matching: find.text('Settings'),
       ),
     );
@@ -86,7 +87,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NexoraBottomNavBar), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(840, 600);

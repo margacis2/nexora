@@ -809,26 +809,23 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
     final providersStream = _db.select(_db.aiProviders).watch();
     final modelsStream = _db.select(_db.localAiModels).watch();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'AI Center',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+    return NexoraScaffold(
+      moduleId: 'ai_center',
+      title: 'AI Center',
+      subtitle: 'Local GGUF, private server & cloud',
+      actions: [
+        IconButton(
+          tooltip: 'Conversations & System Prompt',
+          onPressed: _openConversationsAndPromptSheet,
+          icon: const Icon(Icons.forum_outlined),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Conversations & System Prompt',
-            onPressed: _openConversationsAndPromptSheet,
-            icon: const Icon(Icons.forum_outlined),
-          ),
-          IconButton(
-            tooltip: '3-Step Setup Wizard',
-            onPressed: () => _tabs.animateTo(1),
-            icon: const Icon(Icons.auto_fix_high_outlined),
-          ),
-        ],
-        bottom: TabBar(
+        IconButton(
+          tooltip: '3-Step Setup Wizard',
+          onPressed: () => _tabs.animateTo(1),
+          icon: const Icon(Icons.auto_fix_high_outlined),
+        ),
+      ],
+      bottom: TabBar(
           controller: _tabs,
           tabs: const [
             Tab(
@@ -851,7 +848,6 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
             ),
           ],
         ),
-      ),
       body: SafeArea(
         child: StreamBuilder<List<AiProvider>>(
           stream: providersStream,

@@ -47,6 +47,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.17.1
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.4
 
 hooks:
   user_defines:
@@ -59,6 +61,12 @@ hooks:
 flutter:
   uses-material-design: true
   assets:
+    - assets/branding/nexora_logo.webp
+    - assets/branding/modules/
     - assets/miniapps/
     - assets/registry/
     - miniapp-sdk/javascript/nexora-sdk.js
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Latin.ttf

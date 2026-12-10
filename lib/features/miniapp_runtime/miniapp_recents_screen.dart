@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../app/theme/nexora_theme.dart';
 import '../../core/database/app_database.dart';
+import '../../core/design/design_system.dart';
 import '../../core/miniapp_runtime/miniapp_session_manager.dart';
 import '../../core/modules/module_registry.dart';
 import '../../core/recents/app_recents_service.dart';
@@ -287,15 +287,15 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
     final db = ref.watch(appDatabaseProvider);
     final sessionMgr = ref.watch(miniAppSessionManagerProvider);
     final appRecents = ref.watch(appRecentsServiceProvider);
+    final installedApps =
+        ref.watch(installedMiniAppsProvider).value ?? const <InstalledMiniApp>[];
+    final iconPathByAppId = {for (final a in installedApps) a.id: a.iconPath};
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Recent Apps',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
+    return NexoraScaffold(
+      title: 'Recent Apps',
+      subtitle: 'Live tasks & suspended mini-apps',
+      showModuleIcon: false,
+      actions: [
           PopupMenuButton<_RecentsLayoutMode>(
             tooltip: 'Switch Recents layout',
             icon: Icon(switch (_layoutMode) {
@@ -325,7 +325,6 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
             label: const Text('Close all'),
           ),
         ],
-      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([sessionMgr, appRecents]),
@@ -338,6 +337,7 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
                   liveMiniApps: sessionMgr.activeSessions,
                   persistedMiniApps: persistedMini,
                   builtInTasks: appRecents.tasks,
+                  iconPathByAppId: iconPathByAppId,
                 );
 
                 if (merged.isEmpty) {
@@ -370,8 +370,8 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: NexoraTokens.spaceMd,
-                            vertical: NexoraTokens.spaceXs,
+                            horizontal: NexoraShapes.spaceMd,
+                            vertical: NexoraShapes.spaceXs,
                           ),
                           child: Row(
                             children: [
@@ -569,15 +569,20 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
                                       sessionMgr,
                                       appRecents,
                                     ),
-                                    child: Card(
+                                    child: NexoraCard(
+                                      padding: EdgeInsets.zero,
                                       child: ListTile(
-                                        leading: CircleAvatar(
-                                          child: Icon(
-                                            ModuleRegistry.iconForKey(
-                                              item.iconKey,
-                                            ),
-                                          ),
-                                        ),
+                                        leading: item.isMiniApp
+                                            ? NexoraMiniAppAvatar(
+                                                appId: item.id,
+                                                name: item.title,
+                                                iconPath: item.iconPath,
+                                                size: 40,
+                                              )
+                                            : ModuleIcon(
+                                                moduleId: item.iconKey,
+                                                size: 40,
+                                              ),
                                         title: Row(
                                           children: [
                                             Expanded(
@@ -671,6 +676,7 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
     required List<MiniAppSession> liveMiniApps,
     required List<MiniAppRecent> persistedMiniApps,
     required List<RecentAppTask> builtInTasks,
+    Map<String, String?> iconPathByAppId = const {},
   }) {
     final liveById = {for (final s in liveMiniApps) s.appId: s};
     final out = <_UnifiedRecentItem>[];
@@ -690,6 +696,7 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
           isMiniApp: true,
           isLiveInMemory: true,
           isPinned: _pinnedMiniAppIds.contains(s.appId),
+          iconPath: iconPathByAppId[s.appId],
           snapshotBytes: s.snapshotBytes,
           snapshotPath: s.snapshotPath,
           lastActiveAt: s.lastActiveAt,
@@ -712,6 +719,7 @@ class _MiniAppRecentsScreenState extends ConsumerState<MiniAppRecentsScreen> {
           isMiniApp: true,
           isLiveInMemory: s != null,
           isPinned: _pinnedMiniAppIds.contains(pRow.appId),
+          iconPath: iconPathByAppId[pRow.appId],
           snapshotBytes: s?.snapshotBytes,
           snapshotPath: pRow.snapshotPath,
           lastActiveAt: pRow.updatedAt,
@@ -755,6 +763,7 @@ class _UnifiedRecentItem {
     required this.isLiveInMemory,
     required this.isPinned,
     required this.lastActiveAt,
+    this.iconPath,
     this.snapshotBytes,
     this.snapshotPath,
   });
@@ -770,6 +779,7 @@ class _UnifiedRecentItem {
   final bool isLiveInMemory;
   final bool isPinned;
   final DateTime lastActiveAt;
+  final String? iconPath;
   final List<int>? snapshotBytes;
   final String? snapshotPath;
 }
@@ -831,15 +841,18 @@ class _RecentAppTaskCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircleAvatar(
-                    radius: avatarRadius,
-                    backgroundColor: colors.primaryContainer,
-                    child: Icon(
-                      ModuleRegistry.iconForKey(item.iconKey),
-                      size: avatarRadius,
-                      color: colors.onPrimaryContainer,
+                  if (item.isMiniApp)
+                    NexoraMiniAppAvatar(
+                      appId: item.id,
+                      name: item.title,
+                      iconPath: item.iconPath,
+                      size: avatarRadius * 2,
+                    )
+                  else
+                    ModuleIcon(
+                      moduleId: item.iconKey,
+                      size: avatarRadius * 2,
                     ),
-                  ),
                   const SizedBox(height: 8),
                   Text(
                     item.subtitle.isEmpty
@@ -903,15 +916,18 @@ class _RecentAppTaskCard extends StatelessWidget {
               color: colors.surfaceContainerHigh,
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 13,
-                    backgroundColor: colors.primary.withValues(alpha: 0.16),
-                    child: Icon(
-                      ModuleRegistry.iconForKey(item.iconKey),
-                      size: 15,
-                      color: colors.primary,
+                  if (item.isMiniApp)
+                    NexoraMiniAppAvatar(
+                      appId: item.id,
+                      name: item.title,
+                      iconPath: item.iconPath,
+                      size: 28,
+                    )
+                  else
+                    ModuleIcon(
+                      moduleId: item.iconKey,
+                      size: 28,
                     ),
-                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -944,7 +960,7 @@ class _RecentAppTaskCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: item.isLiveInMemory && item.isMiniApp
-                                ? NexoraTokens.successGreen
+                                ? NexoraColors.success(theme.brightness)
                                 : colors.onSurfaceVariant,
                           ),
                         ),

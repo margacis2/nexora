@@ -186,8 +186,10 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
     final shortcutsStream = db.select(db.communicationShortcuts).watch();
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Communication Center')),
+    return NexoraScaffold(
+      moduleId: 'communication',
+      title: 'Communication Center',
+      subtitle: 'Permission-safe intents & shortcuts',
       body: SafeArea(
         child: ResponsivePageContainer(
           child: ListView(

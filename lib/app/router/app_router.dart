@@ -26,6 +26,7 @@ import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../shared/widgets/adaptive_shell.dart';
+import '../../shared/widgets/nexora_ui_components.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -90,7 +91,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/store',
-        builder: (context, state) => const MiniAppStoreScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'miniapp_store',
+          child: MiniAppStoreScreen(),
+        ),
       ),
       GoRoute(
         path: '/miniapp/:appId',
@@ -100,63 +104,105 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/converter',
-        builder: (context, state) => const ConverterScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'converter',
+          child: ConverterScreen(),
+        ),
       ),
       GoRoute(
         path: '/tools/pdf',
-        builder: (context, state) => PdfToolsScreen(
-          initialFilePath: state.uri.queryParameters['path'],
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'pdf_tools',
+          child: PdfToolsScreen(
+            initialFilePath: state.uri.queryParameters['path'],
+          ),
         ),
       ),
       GoRoute(
         path: '/tools/image-editor',
-        builder: (context, state) => const ImageEditorScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'image_editor',
+          child: ImageEditorScreen(),
+        ),
       ),
       GoRoute(
         path: '/tools/notes',
-        builder: (context, state) => const NotesScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'notes',
+          child: NotesScreen(),
+        ),
       ),
       GoRoute(
         path: '/tools/calendar',
-        builder: (context, state) => const CalendarScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'calendar',
+          child: CalendarScreen(),
+        ),
       ),
       GoRoute(
         path: '/tools/browser',
-        builder: (context, state) => BrowserScreen(
-          initialUrl: state.uri.queryParameters['url'],
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'browser',
+          child: BrowserScreen(
+            initialUrl: state.uri.queryParameters['url'],
+          ),
         ),
       ),
       GoRoute(
         path: '/tools/expenses',
-        builder: (context, state) => const ExpensesScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'expenses',
+          child: ExpensesScreen(),
+        ),
       ),
       GoRoute(
         path: '/tools/calculator',
-        builder: (context, state) => const CalculatorScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'calculator',
+          child: CalculatorScreen(),
+        ),
       ),
       GoRoute(
         path: '/media',
-        builder: (context, state) => const MediaCenterScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'media_center',
+          child: MediaCenterScreen(),
+        ),
       ),
       GoRoute(
         path: '/documents',
-        builder: (context, state) => const DocumentsCenterScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'documents',
+          child: DocumentsCenterScreen(),
+        ),
       ),
       GoRoute(
         path: '/files',
-        builder: (context, state) => const FileManagerScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'file_manager',
+          child: FileManagerScreen(),
+        ),
       ),
       GoRoute(
         path: '/communication',
-        builder: (context, state) => const CommunicationScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'communication',
+          child: CommunicationScreen(),
+        ),
       ),
       GoRoute(
         path: '/ai',
-        builder: (context, state) => const AiCenterScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'ai_center',
+          child: AiCenterScreen(),
+        ),
       ),
       GoRoute(
         path: '/maps',
-        builder: (context, state) => const MapsScreen(),
+        builder: (context, state) => const NexoraModuleScope(
+          moduleId: 'maps',
+          child: MapsScreen(),
+        ),
       ),
     ],
   );

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/widgets/nexora_ui_components.dart';
+
 class _NoticeItem {
   const _NoticeItem({
     required this.name,
@@ -18,6 +20,12 @@ class OpenSourceNoticeScreen extends StatelessWidget {
   const OpenSourceNoticeScreen({super.key});
 
   static const List<_NoticeItem> _items = [
+    _NoticeItem(
+      name: 'Plus Jakarta Sans (Latin Subset)',
+      license: 'SIL Open Font License 1.1',
+      summary:
+          'Variable UI typeface (assets/fonts/PlusJakartaSans-Latin.ttf, subsetted Latin-only for minimal APK footprint).',
+    ),
     _NoticeItem(
       name: 'Flutter & Dart SDK',
       license: 'BSD-3-Clause',
@@ -77,27 +85,23 @@ class OpenSourceNoticeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Open-Source Licenses & NOTICE',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Dart Package Licenses',
-            onPressed: () => showLicensePage(
-              context: context,
-              applicationName: 'NEXORA',
-              applicationVersion: '0.1.0+1',
-              applicationLegalese:
-                  'Modular, Offline-First Super App & Mini-App Ecosystem.\nSee NOTICE file in repository for full attributions.',
-            ),
-            icon: const Icon(Icons.article_outlined),
+    return NexoraScaffold(
+      title: 'Open-Source Licenses & NOTICE',
+      subtitle: 'Third-party copyright & license notices',
+      showModuleIcon: false,
+      actions: [
+        IconButton(
+          tooltip: 'Dart Package Licenses',
+          onPressed: () => showLicensePage(
+            context: context,
+            applicationName: 'NEXORA',
+            applicationVersion: '0.1.0+1',
+            applicationLegalese:
+                'Modular, Offline-First Super App & Mini-App Ecosystem.\nSee NOTICE file in repository for full attributions.',
           ),
-        ],
-      ),
+          icon: const Icon(Icons.article_outlined),
+        ),
+      ],
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(14),
@@ -141,15 +145,20 @@ class OpenSourceNoticeScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              item.name,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
+                          Text(
+                            item.name,
+                            style: Theme.of(context).textTheme.titleSmall,
                           ),
-                          Chip(label: Text(item.license)),
+                          StatusBadge(
+                            label: item.license,
+                            icon: Icons.verified_outlined,
+                            color: cs.primary,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../app/theme/nexora_theme.dart';
+import '../../core/design/design_system.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
 /// Shared Notification Center displaying reminders, mini-app updates,
@@ -17,10 +17,11 @@ class NotificationsScreen extends ConsumerWidget {
     final notificationsAsync = ref.watch(notificationsStreamProvider);
     final db = ref.read(appDatabaseProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notification Center'),
-        actions: [
+    return NexoraScaffold(
+      title: 'Notification Center',
+      subtitle: 'Local reminders & module alerts',
+      showModuleIcon: false,
+      actions: [
           IconButton(
             tooltip: 'Mark all read',
             onPressed: db.markAllNotificationsRead,
@@ -32,7 +33,6 @@ class NotificationsScreen extends ConsumerWidget {
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
-      ),
       body: SafeArea(
         child: ResponsivePageContainer(
           child: notificationsAsync.when(
@@ -59,7 +59,7 @@ class NotificationsScreen extends ConsumerWidget {
               }
               return ListView.separated(
                 padding: const EdgeInsets.symmetric(
-                  vertical: NexoraTokens.spaceMd,
+                  vertical: NexoraShapes.spaceMd,
                 ),
                 itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),

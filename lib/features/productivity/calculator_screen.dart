@@ -546,8 +546,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Calculator')),
+    return NexoraScaffold(
+      moduleId: 'calculator',
+      title: 'Calculator',
+      subtitle: 'Compact scientific & expression keypad',
       body: SafeArea(
         child: ResponsivePageContainer(
           maxWidth: 680,

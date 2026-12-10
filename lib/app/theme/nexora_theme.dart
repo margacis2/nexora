@@ -1,222 +1,231 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Semantic design tokens for NEXORA across light and dark modes.
+import '../../core/design/design_system.dart';
+
+/// Backward-compatible token bridge delegating to [NexoraColors] & [NexoraShapes].
 class NexoraTokens {
   const NexoraTokens._();
 
-  // Brand & accent palette
-  static const Color primaryBlue = Color(0xFF2563EB);
-  static const Color secondaryBlue = Color(0xFF3B82F6);
-  static const Color primaryLightContainer = Color(0xFFDBEAFE);
-  static const Color primaryDarkContainer = Color(0xFF1E3A8A);
-  static const Color accentAmber = Color(0xFFEA580C);
-  static const Color accentTeal = Color(0xFF0D9488);
-  static const Color successGreen = Color(0xFF16A34A);
-  static const Color warningAmber = Color(0xFFD97706);
-  static const Color errorRed = Color(0xFFDC2626);
+  static const Color primaryBlue = NexoraColors.primaryIndigo;
+  static const Color secondaryBlue = NexoraColors.primaryViolet;
+  static const Color primaryLightContainer = Color(0xFFE0E7FF);
+  static const Color primaryDarkContainer = Color(0xFF1E1B4B);
+  static const Color accentAmber = NexoraColors.accentCoral;
+  static const Color accentTeal = NexoraColors.accentCyan;
+  static const Color successGreen = NexoraColors.successLight;
+  static const Color warningAmber = NexoraColors.warningLight;
+  static const Color errorRed = NexoraColors.errorLight;
 
-  // Dark surface hierarchy (contrast >= 4.5:1 verified)
-  static const Color darkBackground = Color(0xFF0B1120);
-  static const Color darkSurface = Color(0xFF111827);
-  static const Color darkSurfaceElevated = Color(0xFF1E293B);
-  static const Color darkBorder = Color(0xFF334155);
-  static const Color darkTextPrimary = Color(0xFFF8FAFC);
-  static const Color darkTextSecondary = Color(0xFFCBD5E1);
+  static const Color darkBackground = NexoraColors.darkBackground;
+  static const Color darkSurface = NexoraColors.darkSurface;
+  static const Color darkSurfaceElevated = NexoraColors.darkSurfaceElevated;
+  static const Color darkBorder = NexoraColors.darkBorder;
+  static const Color darkTextPrimary = NexoraColors.darkTextPrimary;
+  static const Color darkTextSecondary = NexoraColors.darkTextSecondary;
 
-  // Light surface hierarchy (contrast >= 4.5:1 verified)
-  static const Color lightBackground = Color(0xFFF8FAFC);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceElevated = Color(0xFFF1F5F9);
-  static const Color lightBorder = Color(0xFFE2E8F0);
-  static const Color lightTextPrimary = Color(0xFF0F172A);
-  static const Color lightTextSecondary = Color(0xFF475569);
+  static const Color lightBackground = NexoraColors.lightBackground;
+  static const Color lightSurface = NexoraColors.lightSurface;
+  static const Color lightSurfaceElevated = NexoraColors.lightSurfaceElevated;
+  static const Color lightBorder = NexoraColors.lightBorder;
+  static const Color lightTextPrimary = NexoraColors.lightTextPrimary;
+  static const Color lightTextSecondary = NexoraColors.lightTextSecondary;
 
-  // 4/8dp spacing rhythm
-  static const double spaceXs = 4;
-  static const double spaceSm = 8;
-  static const double spaceMd = 16;
-  static const double spaceLg = 24;
-  static const double spaceXl = 32;
+  static const double spaceXs = NexoraShapes.spaceXs;
+  static const double spaceSm = NexoraShapes.spaceSm;
+  static const double spaceMd = NexoraShapes.spaceMd;
+  static const double spaceLg = NexoraShapes.spaceLg;
+  static const double spaceXl = NexoraShapes.spaceXl;
 
-  static const double radiusSm = 10;
-  static const double radiusMd = 16;
-  static const double radiusLg = 22;
+  static const double radiusSm = NexoraShapes.radiusSm;
+  static const double radiusMd = NexoraShapes.radiusMd;
+  static const double radiusLg = NexoraShapes.radiusLg;
 
-  static const double tabletBreakpoint = 600;
-  static const double maxContentWidth = 1080;
+  static const double tabletBreakpoint = NexoraShapes.tabletBreakpoint;
+  static const double maxContentWidth = NexoraShapes.maxContentWidth;
 }
 
-/// Builds NEXORA's Material 3 light and dark themes.
+/// Builds NEXORA's custom Material 3 light and dark themes with bundled
+/// typography, module palette extension, true-dark surfaces, and AA contrast.
 class NexoraTheme {
   const NexoraTheme._();
 
   static ThemeData light({bool reduceMotion = false}) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: NexoraTokens.primaryBlue,
+      seedColor: NexoraColors.primaryIndigo,
       brightness: Brightness.light,
-      primary: NexoraTokens.primaryBlue,
+      primary: NexoraColors.primaryIndigo,
       onPrimary: Colors.white,
-      secondary: NexoraTokens.accentTeal,
-      onSecondary: Colors.white,
-      tertiary: NexoraTokens.accentAmber,
-      error: NexoraTokens.errorRed,
-      surface: NexoraTokens.lightSurface,
-      onSurface: NexoraTokens.lightTextPrimary,
-      surfaceContainerLowest: NexoraTokens.lightBackground,
-      surfaceContainerLow: NexoraTokens.lightSurface,
-      surfaceContainer: NexoraTokens.lightSurfaceElevated,
-      surfaceContainerHigh: const Color(0xFFE2E8F0),
-      outlineVariant: NexoraTokens.lightBorder,
+      primaryContainer: const Color(0xFFE0E7FF),
+      onPrimaryContainer: const Color(0xFF1E1B4B),
+      secondary: NexoraColors.accentCyan,
+      onSecondary: const Color(0xFF042F38),
+      secondaryContainer: const Color(0xFFCFFAFE),
+      onSecondaryContainer: const Color(0xFF083344),
+      tertiary: NexoraColors.accentCoral,
+      onTertiary: Colors.white,
+      error: NexoraColors.errorLight,
+      surface: NexoraColors.lightSurface,
+      onSurface: NexoraColors.lightTextPrimary,
+      onSurfaceVariant: NexoraColors.lightTextSecondary,
+      surfaceContainerLowest: NexoraColors.lightBackground,
+      surfaceContainerLow: NexoraColors.lightSurface,
+      surfaceContainer: NexoraColors.lightSurfaceElevated,
+      surfaceContainerHigh: NexoraColors.lightSurfaceHighest,
+      outline: const Color(0xFF94A3B8),
+      outlineVariant: NexoraColors.lightBorder,
     );
 
     return _buildTheme(
       scheme: scheme,
-      scaffoldBg: NexoraTokens.lightBackground,
-      cardColor: NexoraTokens.lightSurface,
-      borderColor: NexoraTokens.lightBorder,
-      secondaryText: NexoraTokens.lightTextSecondary,
+      moduleTheme: ModuleTheme.light(),
+      scaffoldBg: NexoraColors.lightBackground,
+      cardColor: NexoraColors.lightSurface,
+      borderColor: NexoraColors.lightBorder,
+      primaryText: NexoraColors.lightTextPrimary,
+      secondaryText: NexoraColors.lightTextSecondary,
       reduceMotion: reduceMotion,
     );
   }
 
   static ThemeData dark({bool reduceMotion = false}) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: NexoraTokens.primaryBlue,
+      seedColor: NexoraColors.primaryIndigo,
       brightness: Brightness.dark,
-      primary: const Color(0xFF60A5FA),
-      onPrimary: const Color(0xFF0A192F),
-      secondary: const Color(0xFF2DD4BF),
-      onSecondary: const Color(0xFF042F2E),
-      tertiary: const Color(0xFFFB923C),
-      error: const Color(0xFFF87171),
-      surface: NexoraTokens.darkSurface,
-      onSurface: NexoraTokens.darkTextPrimary,
-      surfaceContainerLowest: NexoraTokens.darkBackground,
-      surfaceContainerLow: NexoraTokens.darkSurface,
-      surfaceContainer: NexoraTokens.darkSurfaceElevated,
-      surfaceContainerHigh: const Color(0xFF273549),
-      outlineVariant: NexoraTokens.darkBorder,
+      primary: NexoraColors.darkPrimary,
+      onPrimary: NexoraColors.darkOnPrimary,
+      primaryContainer: const Color(0xFF282461),
+      onPrimaryContainer: const Color(0xFFE0E7FF),
+      secondary: NexoraColors.darkSecondary,
+      onSecondary: NexoraColors.darkOnSecondary,
+      secondaryContainer: const Color(0xFF0B3B46),
+      onSecondaryContainer: const Color(0xFFCFFAFE),
+      tertiary: NexoraColors.darkTertiary,
+      onTertiary: const Color(0xFF3B090C),
+      error: NexoraColors.errorDark,
+      surface: NexoraColors.darkSurface,
+      onSurface: NexoraColors.darkTextPrimary,
+      onSurfaceVariant: NexoraColors.darkTextSecondary,
+      surfaceContainerLowest: NexoraColors.darkBackground,
+      surfaceContainerLow: NexoraColors.darkSurface,
+      surfaceContainer: NexoraColors.darkSurfaceElevated,
+      surfaceContainerHigh: NexoraColors.darkSurfaceHighest,
+      outline: const Color(0xFF475569),
+      outlineVariant: NexoraColors.darkBorder,
     );
 
     return _buildTheme(
       scheme: scheme,
-      scaffoldBg: NexoraTokens.darkBackground,
-      cardColor: NexoraTokens.darkSurface,
-      borderColor: NexoraTokens.darkBorder,
-      secondaryText: NexoraTokens.darkTextSecondary,
+      moduleTheme: ModuleTheme.dark(),
+      scaffoldBg: NexoraColors.darkBackground,
+      cardColor: NexoraColors.darkSurface,
+      borderColor: NexoraColors.darkBorder,
+      primaryText: NexoraColors.darkTextPrimary,
+      secondaryText: NexoraColors.darkTextSecondary,
       reduceMotion: reduceMotion,
     );
   }
 
   static ThemeData _buildTheme({
     required ColorScheme scheme,
+    required ModuleTheme moduleTheme,
     required Color scaffoldBg,
     required Color cardColor,
     required Color borderColor,
+    required Color primaryText,
     required Color secondaryText,
     required bool reduceMotion,
   }) {
-    final baseText = ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-    ).textTheme;
-
-    final textTheme = baseText.copyWith(
-      headlineSmall: baseText.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-        color: scheme.onSurface,
-      ),
-      titleLarge: baseText.titleLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
-        color: scheme.onSurface,
-      ),
-      titleMedium: baseText.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurface,
-      ),
-      bodyLarge: baseText.bodyLarge?.copyWith(
-        height: 1.45,
-        color: scheme.onSurface,
-      ),
-      bodyMedium: baseText.bodyMedium?.copyWith(
-        height: 1.45,
-        color: secondaryText,
-      ),
-      labelMedium: baseText.labelMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.2,
-      ),
+    final isDark = scheme.brightness == Brightness.dark;
+    final textTheme = NexoraTypography.buildTextTheme(
+      primaryText: primaryText,
+      secondaryText: secondaryText,
     );
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: NexoraTypography.fontFamily,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
       textTheme: textTheme,
-      pageTransitionsTheme: reduceMotion
-          ? const PageTransitionsTheme(
-              builders: {
-                TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-                TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
-              },
-            )
-          : const PageTransitionsTheme(
-              builders: {
-                TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-              },
-            ),
+      extensions: [moduleTheme],
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android:
+              NexoraMotion.androidTransition(reduceMotion: reduceMotion),
+          TargetPlatform.windows:
+              NexoraMotion.androidTransition(reduceMotion: reduceMotion),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: scaffoldBg,
-        foregroundColor: scheme.onSurface,
+        foregroundColor: primaryText,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleTextStyle: textTheme.titleLarge,
       ),
       cardTheme: CardThemeData(
         color: cardColor,
-        elevation: 0,
+        elevation: isDark ? 0 : 0.5,
+        shadowColor: Colors.black.withValues(alpha: 0.08),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NexoraTokens.radiusMd),
+          borderRadius: NexoraShapes.cardRadius,
           side: BorderSide(color: borderColor, width: 1),
         ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: NexoraShapes.sheetRadius),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: NexoraShapes.heroRadius),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainer,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: NexoraTokens.spaceMd,
+          horizontal: NexoraShapes.spaceMd,
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(NexoraTokens.radiusSm),
+          borderRadius: BorderRadius.circular(NexoraShapes.radiusSm),
           borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(NexoraTokens.radiusSm),
+          borderRadius: BorderRadius.circular(NexoraShapes.radiusSm),
           borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(NexoraTokens.radiusSm),
+          borderRadius: BorderRadius.circular(NexoraShapes.radiusSm),
           borderSide: BorderSide(color: scheme.primary, width: 1.8),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NexoraShapes.radiusSm),
+          ),
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: cardColor,
-        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+        backgroundColor: Colors.transparent,
+        indicatorColor: scheme.primary.withValues(alpha: 0.16),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        height: 68,
+        height: 66,
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: cardColor,
-        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+        indicatorColor: scheme.primary.withValues(alpha: 0.16),
       ),
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NexoraTokens.radiusSm),
+          borderRadius: NexoraShapes.chipRadius,
         ),
+        side: BorderSide(color: borderColor),
       ),
       dividerTheme: DividerThemeData(
         color: borderColor,

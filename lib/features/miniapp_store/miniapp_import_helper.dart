@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../app/providers/core_providers.dart';
 import '../../core/design/design_system.dart';
@@ -11,7 +12,7 @@ import '../../core/miniapp_installer/miniapp_installer_service.dart';
 import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
-enum _ImportMode { packageFile, devFolder }
+enum _ImportMode { downloadsScan, packageFile, devFolder }
 
 /// Shared manual `.nexora` & debug dev-folder importer with pre-install
 /// Zip-Slip/manifest/SHA-256 validation, permission summary, and explicit
@@ -34,10 +35,19 @@ class MiniAppImportHelper {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.inventory_2_outlined),
-                title: const Text('Import .nexora file'),
+                leading: const Icon(Icons.download_for_offline_outlined),
+                title: const Text('Browse Downloads (.nexora)'),
                 subtitle: const Text(
-                  'Pick a standalone .nexora package from Downloads or device storage',
+                  'Pick .nexora packages directly in-app (bypasses Android picker filters)',
+                ),
+                onTap: () => Navigator.pop(ctx, _ImportMode.downloadsScan),
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: const Text('Import .nexora / .zip (System Picker)'),
+                subtitle: const Text(
+                  'Open the system file picker for .nexora or .zip archives',
                 ),
                 onTap: () => Navigator.pop(ctx, _ImportMode.packageFile),
               ),
@@ -64,7 +74,12 @@ class MiniAppImportHelper {
       late final Uint8List bytes;
       late final String sourceLabel;
 
-      if (mode == _ImportMode.packageFile) {
+      if (mode == _ImportMode.downloadsScan) {
+        final chosenFile = await _pickFromDeviceDownloads(context, ref);
+        if (chosenFile == null) return;
+        bytes = await chosenFile.readAsBytes();
+        sourceLabel = 'local:${p.basename(chosenFile.path)}';
+      } else if (mode == _ImportMode.packageFile) {
         final picked = await FilePicker.pickFile(
           dialogTitle: 'Select .nexora package',
           type: FileType.any,
@@ -121,6 +136,78 @@ class MiniAppImportHelper {
         );
       }
     }
+  }
+
+  static Future<File?> _pickFromDeviceDownloads(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final storage = ref.read(storagePermissionServiceProvider);
+    final stats = await storage.getDeviceStorageStats();
+    final roots = <String>[
+      if (stats?.downloadsDir.isNotEmpty ?? false) stats!.downloadsDir,
+      if (stats?.documentsDir.isNotEmpty ?? false) stats!.documentsDir,
+      if (stats?.internalRoot.isNotEmpty ?? false) stats!.internalRoot,
+      '/storage/emulated/0/Download',
+    ];
+
+    final found = <File>[];
+    final seen = <String>{};
+    for (final root in roots) {
+      final dir = Directory(root);
+      if (!dir.existsSync()) continue;
+      try {
+        for (final ent in dir.listSync(followLinks: false)) {
+          if (ent is File) {
+            final lower = ent.path.toLowerCase();
+            if ((lower.endsWith('.nexora') || lower.endsWith('.zip')) &&
+                seen.add(ent.path)) {
+              found.add(ent);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!context.mounted) return null;
+    if (found.isEmpty) {
+      final status = await storage.getAccessStatus();
+      if (!status.hasBroadOrSafAccess && context.mounted) {
+        await storage.requestAllFilesAccess();
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No .nexora or .zip files found in Downloads. Use System Picker or grant storage access.',
+            ),
+          ),
+        );
+      }
+      return null;
+    }
+
+    return showNexoraSheet<File>(
+      context: context,
+      builder: (ctx) => NexoraSheet(
+        title: 'Select Package',
+        subtitle: '${found.length} package(s) found',
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: found.length,
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (_, i) {
+            final f = found[i];
+            final sizeKb = (f.lengthSync() / 1024).toStringAsFixed(1);
+            return ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(p.basename(f.path)),
+              subtitle: Text('$sizeKb KB • ${p.dirname(f.path)}'),
+              onTap: () => Navigator.pop(ctx, f),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   /// Displays pre-install permission summary + unsigned/unverified warning.

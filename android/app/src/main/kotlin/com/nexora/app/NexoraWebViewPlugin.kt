@@ -266,11 +266,12 @@ class NexoraWebViewPlugin(
         enableLongPress: Boolean,
     ) {
         if (!profileName.isNullOrBlank() &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+            profileName != "nexora_browser" &&
+            runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
         ) {
             try {
                 WebViewCompat.setProfile(webView, profileName)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
         }
 
@@ -284,71 +285,88 @@ class NexoraWebViewPlugin(
             settings.userAgentString = userAgent
         }
 
-        val cookies = CookieManager.getInstance()
-        cookies.setAcceptCookie(acceptCookies)
-        cookies.setAcceptThirdPartyCookies(webView, acceptCookies && acceptThirdPartyCookies)
+        try {
+            val cookies = CookieManager.getInstance()
+            cookies.setAcceptCookie(acceptCookies)
+            cookies.setAcceptThirdPartyCookies(webView, acceptCookies && acceptThirdPartyCookies)
+        } catch (_: Throwable) {
+        }
 
-        applyDarkModeSetting(webView, darkMode)
+        try {
+            applyDarkModeSetting(webView, darkMode)
+        } catch (_: Throwable) {
+        }
 
         adBlockEnabledByView[webViewId] = adBlockEnabled
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val currentClient = webView.webViewClient
-            if (currentClient !is AdBlockForwardingWebViewClient) {
-                webView.webViewClient = AdBlockForwardingWebViewClient(
-                    delegate = currentClient,
-                    webViewId = webViewId,
-                    channel = channel,
-                    isAdBlockEnabled = { adBlockEnabledByView[webViewId] == true },
-                    mainHostTracker = mainFrameHostByView,
-                    isRequestBlocked = ::shouldBlockUrl,
-                    onBlocked = {
-                        val tabCount = blockedCountByView
-                            .getOrPut(webViewId) { AtomicInteger(0) }
-                            .incrementAndGet()
-                        val total = totalBlockedCount.incrementAndGet()
-                        mainHandler.post {
-                            channel.invokeMethod(
-                                "onAdBlocked",
-                                mapOf(
-                                    "webViewId" to webViewId,
-                                    "tabBlocked" to tabCount,
-                                    "totalBlocked" to total,
-                                ),
-                            )
-                        }
-                    },
-                )
+            try {
+                val currentClient = webView.webViewClient
+                if (currentClient !is AdBlockForwardingWebViewClient) {
+                    webView.webViewClient = AdBlockForwardingWebViewClient(
+                        delegate = currentClient,
+                        webViewId = webViewId,
+                        channel = channel,
+                        isAdBlockEnabled = { adBlockEnabledByView[webViewId] == true },
+                        mainHostTracker = mainFrameHostByView,
+                        isRequestBlocked = ::shouldBlockUrl,
+                        onBlocked = {
+                            val tabCount = blockedCountByView
+                                .getOrPut(webViewId) { AtomicInteger(0) }
+                                .incrementAndGet()
+                            val total = totalBlockedCount.incrementAndGet()
+                            mainHandler.post {
+                                runCatching {
+                                    channel.invokeMethod(
+                                        "onAdBlocked",
+                                        mapOf(
+                                            "webViewId" to webViewId,
+                                            "tabBlocked" to tabCount,
+                                            "totalBlocked" to total,
+                                        ),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            } catch (_: Throwable) {
             }
 
-            val currentChrome = webView.webChromeClient
-            if (currentChrome !is ForwardingWebChromeClient) {
-                webView.webChromeClient = ForwardingWebChromeClient(
-                    delegate = currentChrome,
-                    webViewId = webViewId,
-                    channel = channel,
-                )
+            try {
+                val currentChrome = webView.webChromeClient
+                if (currentChrome !is ForwardingWebChromeClient) {
+                    webView.webChromeClient = ForwardingWebChromeClient(
+                        delegate = currentChrome,
+                        webViewId = webViewId,
+                        channel = channel,
+                        mainHandler = mainHandler,
+                    )
+                }
+            } catch (_: Throwable) {
             }
         }
 
         if (interceptDownloads) {
             webView.setDownloadListener { url, ua, contentDisposition, mimetype, contentLength ->
-                channel.invokeMethod(
-                    "onDownloadStart",
-                    mapOf(
-                        "webViewId" to webViewId,
-                        "url" to url,
-                        "userAgent" to ua,
-                        "contentDisposition" to contentDisposition,
-                        "mimetype" to mimetype,
-                        "contentLength" to contentLength,
-                    ),
-                )
+                runCatching {
+                    channel.invokeMethod(
+                        "onDownloadStart",
+                        mapOf(
+                            "webViewId" to webViewId,
+                            "url" to url,
+                            "userAgent" to ua,
+                            "contentDisposition" to contentDisposition,
+                            "mimetype" to mimetype,
+                            "contentLength" to contentLength,
+                        ),
+                    )
+                }
             }
         }
 
         if (enableLongPress) {
-            installLongPressHandler(webView, webViewId)
+            runCatching { installLongPressHandler(webView, webViewId) }
         }
     }
 
@@ -704,6 +722,7 @@ class NexoraWebViewPlugin(
         private val delegate: WebChromeClient?,
         private val webViewId: Long,
         private val channel: MethodChannel,
+        private val mainHandler: Handler,
     ) : WebChromeClient() {
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             delegate?.onProgressChanged(view, newProgress)
@@ -790,12 +809,16 @@ class NexoraWebViewPlugin(
                 ): Boolean {
                     val targetUrl = request?.url?.toString()
                     if (!targetUrl.isNullOrBlank()) {
-                        channel.invokeMethod(
-                            "onWindowOpen",
-                            mapOf("webViewId" to webViewId, "url" to targetUrl),
-                        )
+                        mainHandler.post {
+                            runCatching {
+                                channel.invokeMethod(
+                                    "onWindowOpen",
+                                    mapOf("webViewId" to webViewId, "url" to targetUrl),
+                                )
+                            }
+                        }
                     }
-                    tempWebView.destroy()
+                    mainHandler.post { runCatching { tempWebView.destroy() } }
                     return true
                 }
             }

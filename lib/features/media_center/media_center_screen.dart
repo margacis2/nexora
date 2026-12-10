@@ -655,8 +655,20 @@ class _MediaCenterScreenState extends ConsumerState<MediaCenterScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final audioState = ref.watch(nexoraAudioProvider);
+    final hasInternalBack =
+        _selectedVideoFolderId != null || _searchQuery.isNotEmpty;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !hasInternalBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_selectedVideoFolderId != null) {
+          setState(() => _selectedVideoFolderId = null);
+        } else if (_searchQuery.isNotEmpty) {
+          setState(() => _searchQuery = '');
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text(
           'Media Center',
@@ -760,6 +772,7 @@ class _MediaCenterScreenState extends ConsumerState<MediaCenterScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

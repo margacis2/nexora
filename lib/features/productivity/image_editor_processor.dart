@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -770,4 +771,90 @@ class ImageEditorProcessor {
 
   static int _rgbaToArgb(int r, int g, int b, int a) =>
       ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
+
+  static Future<({Uint8List preview, ImageExifSummary exif})>
+      preparePreviewInIsolate(
+    Uint8List sourceBytes, {
+    int maxPreviewDim = 840,
+  }) {
+    final safeBytes = Uint8List.fromList(sourceBytes);
+    return Isolate.run(() => _workerPreparePreview(safeBytes, maxPreviewDim));
+  }
+
+  static Future<Uint8List> applyEditsInIsolate({
+    required Uint8List sourceBytes,
+    required ImageEditParams params,
+    required ImageExportFormat format,
+    int jpegQuality = 90,
+  }) {
+    final safeBytes = Uint8List.fromList(sourceBytes);
+    return Isolate.run(
+      () => _workerApplyEdits(safeBytes, params, format, jpegQuality),
+    );
+  }
+
+  static Future<Uint8List> exportToTargetSizeInIsolate({
+    required Uint8List sourceBytes,
+    required ImageEditParams params,
+    required ImageExportFormat format,
+    required int targetBytes,
+  }) {
+    final safeBytes = Uint8List.fromList(sourceBytes);
+    return Isolate.run(
+      () => _workerExportTargetSize(safeBytes, params, format, targetBytes),
+    );
+  }
+
+  static Future<int?> samplePixelInIsolate(
+    Uint8List sourceBytes,
+    double normX,
+    double normY,
+  ) {
+    final safeBytes = Uint8List.fromList(sourceBytes);
+    return Isolate.run(() => _workerSamplePixel(safeBytes, normX, normY));
+  }
+}
+
+({Uint8List preview, ImageExifSummary exif}) _workerPreparePreview(
+  Uint8List sourceBytes,
+  int maxPreviewDim,
+) {
+  final preview = ImageEditorProcessor.buildDownsampledPreview(
+    sourceBytes,
+    maxPreviewDim: maxPreviewDim,
+  );
+  final exif = ImageEditorProcessor.inspectImageInfo(sourceBytes);
+  return (preview: preview, exif: exif);
+}
+
+Uint8List _workerApplyEdits(
+  Uint8List sourceBytes,
+  ImageEditParams params,
+  ImageExportFormat format,
+  int jpegQuality,
+) {
+  return ImageEditorProcessor.applyEdits(
+    sourceBytes: sourceBytes,
+    params: params,
+    format: format,
+    jpegQuality: jpegQuality,
+  );
+}
+
+Uint8List _workerExportTargetSize(
+  Uint8List sourceBytes,
+  ImageEditParams params,
+  ImageExportFormat format,
+  int targetBytes,
+) {
+  return ImageEditorProcessor.exportToTargetSizeBytes(
+    sourceBytes: sourceBytes,
+    params: params,
+    format: format,
+    targetBytes: targetBytes,
+  );
+}
+
+int? _workerSamplePixel(Uint8List sourceBytes, double normX, double normY) {
+  return ImageEditorProcessor.sampleNormalizedPixel(sourceBytes, normX, normY);
 }

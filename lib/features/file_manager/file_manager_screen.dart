@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/providers/core_providers.dart';
 import '../../core/database/app_database.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../core/recents/app_recents_service.dart';
 import '../../core/storage/storage_permission_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 import 'file_manager_engine.dart';
@@ -224,6 +225,13 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       _entries = list;
       _loadingDir = false;
     });
+    if (mounted) {
+      AppRecentsService.maybeOf(context)?.updateTaskContext(
+        'file_manager',
+        subtitle: dirPath,
+        extraState: {'lastDir': dirPath},
+      );
+    }
   }
 
   Future<void> _openSafRoot(String treeUri) async {
@@ -837,7 +845,50 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
+    final hasInternalBack =
+        _selectedPaths.isNotEmpty || _section != _HomeSection.home;
+    return PopScope(
+      canPop: !hasInternalBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_selectedPaths.isNotEmpty) {
+          setState(() => _selectedPaths.clear());
+          return;
+        }
+        if (_section == _HomeSection.browser) {
+          if (_activeCategoryKey != null) {
+            setState(() {
+              _activeCategoryKey = null;
+              _section = _HomeSection.home;
+            });
+            return;
+          }
+          if (_safTreeUri != null && _safBreadcrumbs.length > 1) {
+            setState(() {
+              _safBreadcrumbs.removeLast();
+              _loadingDir = true;
+            });
+            final parent = _safBreadcrumbs.last.id;
+            _reloadSafLevel(_safTreeUri!, parent.isEmpty ? null : parent);
+            return;
+          }
+          final cur = _currentPath;
+          final rootPath = _docsRoot?.path;
+          if (cur != null &&
+              cur != rootPath &&
+              cur != '/storage/emulated/0' &&
+              p.dirname(cur) != cur) {
+            _openLocalDirectory(p.dirname(cur));
+            return;
+          }
+          setState(() => _section = _HomeSection.home);
+          return;
+        }
+        if (_section == _HomeSection.search) {
+          setState(() => _section = _HomeSection.home);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text(
           'File Manager',
@@ -965,6 +1016,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

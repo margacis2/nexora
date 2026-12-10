@@ -9,6 +9,7 @@ import '../../core/miniapp_runtime/miniapp_session_manager.dart';
 import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/permissions/permission_manager.dart';
+import '../../core/recents/app_recents_service.dart';
 import '../../core/search/universal_search_service.dart';
 import '../../core/security/security_service.dart';
 import '../../core/storage/storage_permission_service.dart';
@@ -69,6 +70,12 @@ final miniAppSessionManagerProvider = Provider<MiniAppSessionManager>((ref) {
   });
   ref.onDispose(mgr.dispose);
   return mgr;
+});
+
+final appRecentsServiceProvider = Provider<AppRecentsService>((ref) {
+  final svc = AppRecentsService(database: ref.watch(appDatabaseProvider));
+  ref.onDispose(svc.dispose);
+  return svc;
 });
 
 /// Initializes core database seed data and local notification subsystem once.

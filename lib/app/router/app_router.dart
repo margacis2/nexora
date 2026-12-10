@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers/core_providers.dart';
 import '../../features/ai_center/ai_center_screen.dart';
 import '../../features/communication/communication_screen.dart';
 import '../../features/documents/documents_center_screen.dart';
@@ -31,7 +32,8 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 /// Application router with 4 primary adaptive destinations (Home, Explore,
 /// Search, Settings) and deep-linkable module routes.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final recentsService = ref.read(appRecentsServiceProvider);
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
     routes: [
@@ -158,4 +160,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  String? lastRecordedUri;
+  void onRouteChanged() {
+    final loc = router.routeInformationProvider.value.uri.toString();
+    if (loc != lastRecordedUri) {
+      lastRecordedUri = loc;
+      recentsService.recordRouteOpened(loc);
+    }
+  }
+
+  router.routerDelegate.addListener(onRouteChanged);
+  ref.onDispose(() {
+    router.routerDelegate.removeListener(onRouteChanged);
+    router.dispose();
+  });
+  return router;
 });

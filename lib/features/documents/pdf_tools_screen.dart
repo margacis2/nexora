@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/providers/core_providers.dart';
 import '../../app/theme/nexora_theme.dart';
 import '../../core/database/app_database.dart';
+import '../../core/recents/app_recents_service.dart';
 import '../../core/storage/storage_permission_service.dart';
 import '../../platform/android/pdf_platform_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
@@ -640,8 +641,23 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen>
   Widget build(BuildContext context) {
     final db = ref.watch(appDatabaseProvider);
     final storage = ref.watch(storagePermissionServiceProvider);
+    final hasInternalBack =
+        _multiSelectPaths.isNotEmpty || _tabs.index != 0 || _selectedFolder != null;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !hasInternalBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_multiSelectPaths.isNotEmpty) {
+          setState(() => _multiSelectPaths.clear());
+        } else if (_tabs.index != 0) {
+          _tabs.animateTo(0);
+          setState(() {});
+        } else if (_selectedFolder != null) {
+          setState(() => _selectedFolder = null);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(
           _multiSelectPaths.isNotEmpty
@@ -773,6 +789,7 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen>
               ),
             )
           : null,
+      ),
     );
   }
 
@@ -1164,6 +1181,11 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen>
           });
           return;
         }
+        AppRecentsService.maybeOf(context)?.updateTaskContext(
+          'pdf_tools',
+          subtitle: '${item.name} • Page ${item.lastPage + 1}',
+          extraState: {'lastPath': item.path, 'lastPage': item.lastPage},
+        );
         _openPdfPath(item.path, resumePage: item.lastPage);
         _tabs.animateTo(1);
       },

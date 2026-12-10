@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -44,7 +43,14 @@ enum _CanvasGestureMode {
 /// NEXORA Image Editor with in-app MediaStore gallery, camera capture,
 /// background isolate proxy rendering, split before/after compare, and batch tools.
 class ImageEditorScreen extends ConsumerStatefulWidget {
-  const ImageEditorScreen({super.key});
+  const ImageEditorScreen({
+    super.key,
+    this.initialImageBytes,
+    this.initialImageName = 'Sample Photo',
+  });
+
+  final Uint8List? initialImageBytes;
+  final String initialImageName;
 
   @override
   ConsumerState<ImageEditorScreen> createState() => _ImageEditorScreenState();
@@ -133,6 +139,15 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
     _storage = ref.read(storagePermissionServiceProvider);
     _db = ref.read(appDatabaseProvider);
     scheduleMicrotask(_initializeGallery);
+    if (widget.initialImageBytes != null &&
+        widget.initialImageBytes!.isNotEmpty) {
+      scheduleMicrotask(
+        () => _loadImageBytes(
+          bytes: widget.initialImageBytes!,
+          name: widget.initialImageName,
+        ),
+      );
+    }
   }
 
   @override
@@ -310,14 +325,10 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
     required String name,
     String? uriOrPath,
   }) async {
-    final res = await Isolate.run(() {
-      final preview = ImageEditorProcessor.buildDownsampledPreview(
-        bytes,
-        maxPreviewDim: 840,
-      );
-      final exif = ImageEditorProcessor.inspectImageInfo(bytes);
-      return (preview: preview, exif: exif);
-    });
+    final res = await ImageEditorProcessor.preparePreviewInIsolate(
+      bytes,
+      maxPreviewDim: 840,
+    );
     final origUi = await _decodeUiImage(res.preview);
     final initRenderUi = await _decodeUiImage(res.preview);
     if (!mounted) {
@@ -429,12 +440,10 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
   ) async {
     if (mounted) setState(() => _rendering = true);
     try {
-      final png = await Isolate.run(
-        () => ImageEditorProcessor.applyEdits(
-          sourceBytes: previewBase,
-          params: snapshot,
-          format: ImageExportFormat.png,
-        ),
+      final png = await ImageEditorProcessor.applyEditsInIsolate(
+        sourceBytes: previewBase,
+        params: snapshot,
+        format: ImageExportFormat.png,
       );
       if (token != _renderToken || !mounted) return;
       final decoded = await _decodeUiImage(png);
@@ -464,22 +473,20 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
     final useTarget = _useTargetSize;
     final targetKb = int.tryParse(_targetKbCtrl.text.trim()) ?? 350;
 
-    return Isolate.run(() {
-      if (useTarget) {
-        return ImageEditorProcessor.exportToTargetSizeBytes(
-          sourceBytes: src,
-          params: params,
-          format: format,
-          targetBytes: targetKb * 1024,
-        );
-      }
-      return ImageEditorProcessor.applyEdits(
+    if (useTarget) {
+      return ImageEditorProcessor.exportToTargetSizeInIsolate(
         sourceBytes: src,
         params: params,
         format: format,
-        jpegQuality: quality,
+        targetBytes: targetKb * 1024,
       );
-    });
+    }
+    return ImageEditorProcessor.applyEditsInIsolate(
+      sourceBytes: src,
+      params: params,
+      format: format,
+      jpegQuality: quality,
+    );
   }
 
   Future<void> _saveToGallery() async {
@@ -578,13 +585,11 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
           raw = await File(item.path).readAsBytes();
         }
         if (raw != null && raw.isNotEmpty) {
-          final processed = await Isolate.run(
-            () => ImageEditorProcessor.applyEdits(
-              sourceBytes: raw!,
-              params: params,
-              format: format,
-              jpegQuality: quality,
-            ),
+          final processed = await ImageEditorProcessor.applyEditsInIsolate(
+            sourceBytes: raw,
+            params: params,
+            format: format,
+            jpegQuality: quality,
           );
           final outName =
               '${p.basenameWithoutExtension(item.name)}_batch_${DateTime.now().millisecondsSinceEpoch}.${format.extension}';
@@ -683,12 +688,10 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
 
     if (_gestureMode == _CanvasGestureMode.eyedropper &&
         _previewBaseBytes != null) {
-      final sampled = await Isolate.run(
-        () => ImageEditorProcessor.sampleNormalizedPixel(
-          _previewBaseBytes!,
-          nx,
-          ny,
-        ),
+      final sampled = await ImageEditorProcessor.samplePixelInIsolate(
+        _previewBaseBytes!,
+        nx,
+        ny,
       );
       if (sampled != null && mounted) {
         setState(() {
@@ -716,10 +719,37 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    if (_sourceBytes == null) {
-      return _buildGalleryHub(context, cs);
-    }
-    return _buildStudioEditor(context, cs);
+    final hasInternalBack = _batchSelectMode || _sourceBytes != null;
+    final view = _sourceBytes == null
+        ? _buildGalleryHub(context, cs)
+        : _buildStudioEditor(context, cs);
+    return PopScope(
+      canPop: !hasInternalBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_batchSelectMode) {
+          setState(() {
+            _batchSelectMode = false;
+            _batchSelectedUris.clear();
+          });
+          return;
+        }
+        if (_sourceBytes != null) {
+          final oldO = _originalUiImage;
+          final oldR = _renderedUiImage;
+          setState(() {
+            _sourceBytes = null;
+            _previewBaseBytes = null;
+            _originalUiImage = null;
+            _renderedUiImage = null;
+            _gestureMode = _CanvasGestureMode.none;
+          });
+          _scheduleDisposeUiImage(oldO);
+          _scheduleDisposeUiImage(oldR);
+        }
+      },
+      child: view,
+    );
   }
 
   Widget _buildGalleryHub(BuildContext context, ColorScheme cs) {

@@ -17,6 +17,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../app/providers/core_providers.dart';
 import '../../core/database/app_database.dart';
+import '../../core/recents/app_recents_service.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 import 'browser_adblock_service.dart';
@@ -117,11 +118,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     super.initState();
     _db = ref.read(appDatabaseProvider);
     _adBlock = BrowserAdBlockService(database: _db);
-    _createTab(
-      url: widget.initialUrl ?? 'https://duckduckgo.com/',
+    final initialTab = _BrowserTabState(
+      id: _nextTabId++,
       isPrivate: false,
+      url: widget.initialUrl ?? 'https://duckduckgo.com/',
+      title: 'New Tab',
     );
-    scheduleMicrotask(_loadBrowserPreferences);
+    _tabs.add(initialTab);
+    _activeIndex = 0;
+    _urlCtrl.text = initialTab.url;
+    scheduleMicrotask(() => _bootBrowser(initialTab));
   }
 
   @override
@@ -135,7 +141,66 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     super.dispose();
   }
 
-  _BrowserTabState get _activeTab => _tabs[_activeIndex];
+  _BrowserTabState get _activeTab =>
+      _tabs[_activeIndex.clamp(0, _tabs.length - 1)];
+
+  Future<void> _bootBrowser(_BrowserTabState initialTab) async {
+    await _loadBrowserPreferences();
+    if (!mounted) return;
+    if (widget.initialUrl == null) {
+      final saved =
+          AppRecentsService.maybeOf(context)?.getSavedState('browser');
+      final lastUrl = saved?['lastUrl'] as String?;
+      if (lastUrl != null &&
+          (lastUrl.startsWith('https://') || lastUrl.startsWith('http://'))) {
+        setState(() {
+          initialTab.url = lastUrl;
+          _urlCtrl.text = lastUrl;
+        });
+      }
+    }
+    await _attachAndLoadTabController(initialTab);
+  }
+
+  void _syncBrowserRecents() {
+    if (!mounted || _tabs.isEmpty) return;
+    final tab = _activeTab;
+    AppRecentsService.maybeOf(context)?.updateTaskContext(
+      'browser',
+      subtitle: tab.title.isNotEmpty && tab.title != 'New Tab'
+          ? '${tab.title} • ${tab.url}'
+          : tab.url,
+      extraState: {
+        'lastUrl': tab.url,
+        'title': tab.title,
+        'tabsCount': _tabs.length,
+      },
+    );
+  }
+
+  Future<void> _handleBackNavigation() async {
+    if (_readerText != null) {
+      setState(() => _readerText = null);
+      return;
+    }
+    final tab = _activeTab;
+    if (tab.controller != null) {
+      try {
+        if (await tab.controller!.canGoBack()) {
+          await tab.controller!.goBack();
+          return;
+        }
+      } catch (_) {}
+    }
+    if (_tabs.length > 1) {
+      await _closeTab(_activeIndex);
+      return;
+    }
+    _syncBrowserRecents();
+    if (mounted && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
 
   Future<void> _loadBrowserPreferences() async {
     try {
@@ -188,7 +253,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
 
     final url = next.resolvedDohUrl;
     if (url == null) {
-      await NexoraWebViewBridge.instance.stopDohProxy();
+      if (_dohActive) {
+        await NexoraWebViewBridge.instance.stopDohProxy();
+      }
       if (mounted) {
         setState(() {
           _dohActive = false;
@@ -222,72 +289,103 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       title: isPrivate ? 'Private Tab' : 'New Tab',
       groupId: groupId,
     );
-
+    setState(() {
+      _tabs.add(tab);
+      _activeIndex = _tabs.length - 1;
+      _urlCtrl.text = tab.url;
+      _readerText = null;
+    });
     if (!kIsWeb && Platform.isAndroid) {
-      final controller = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setNavigationDelegate(
-          NavigationDelegate(
-            onPageStarted: (newUrl) {
-              if (!mounted) return;
-              setState(() {
-                tab.url = newUrl;
-                tab.loading = true;
-                if (tab.id == _activeTab.id) {
-                  _urlCtrl.text = newUrl;
-                }
-              });
-            },
-            onPageFinished: (finishedUrl) async {
-              final title = await tab.controller?.getTitle();
-              final back = await tab.controller?.canGoBack() ?? false;
-              final fwd = await tab.controller?.canGoForward() ?? false;
+      unawaited(_attachAndLoadTabController(tab));
+    }
+  }
 
-              final finishedHost =
-                  Uri.tryParse(finishedUrl)?.host.toLowerCase() ?? '';
-              if (_adBlock.enabled && !_adBlock.isHostAllowlisted(finishedHost)) {
-                final js = BrowserAdBlockService.buildCosmeticCssJs(
-                  _adBlock.activeRules.cosmeticSelectors,
-                );
-                if (js.isNotEmpty) {
-                  unawaited(tab.controller?.runJavaScript(js));
-                }
+  Future<void> _attachAndLoadTabController(_BrowserTabState tab) async {
+    if (kIsWeb || !Platform.isAndroid || !mounted) return;
+    try {
+      final controller = WebViewController();
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (req) {
+            final uri = Uri.tryParse(req.url);
+            if (uri == null) return NavigationDecision.prevent;
+            final scheme = uri.scheme.toLowerCase();
+            if (scheme == 'http' ||
+                scheme == 'https' ||
+                scheme == 'about' ||
+                scheme == 'blob' ||
+                scheme == 'data') {
+              return NavigationDecision.navigate;
+            }
+            return NavigationDecision.prevent;
+          },
+          onPageStarted: (newUrl) {
+            if (!mounted) return;
+            setState(() {
+              tab.url = newUrl;
+              tab.loading = true;
+              if (_tabs.isNotEmpty && tab.id == _activeTab.id) {
+                _urlCtrl.text = newUrl;
               }
+            });
+          },
+          onPageFinished: (finishedUrl) async {
+            final title = await tab.controller?.getTitle();
+            final back = await tab.controller?.canGoBack() ?? false;
+            final fwd = await tab.controller?.canGoForward() ?? false;
 
-              if (!tab.isPrivate &&
-                  (finishedUrl.startsWith('https://') ||
-                      finishedUrl.startsWith('http://'))) {
-                await _db.into(_db.browserHistory).insert(
-                      BrowserHistoryCompanion.insert(
-                        title: (title == null || title.isEmpty)
-                            ? finishedUrl
-                            : title,
-                        url: finishedUrl,
-                        visitedAt: DateTime.now().toUtc(),
-                      ),
-                    );
+            final finishedHost =
+                Uri.tryParse(finishedUrl)?.host.toLowerCase() ?? '';
+            if (_adBlock.enabled && !_adBlock.isHostAllowlisted(finishedHost)) {
+              final js = BrowserAdBlockService.buildCosmeticCssJs(
+                _adBlock.activeRules.cosmeticSelectors,
+              );
+              if (js.isNotEmpty) {
+                unawaited(tab.controller?.runJavaScript(js));
               }
-              if (!mounted) return;
-              setState(() {
-                tab.loading = false;
-                tab.url = finishedUrl;
-                tab.title = (title == null || title.isEmpty)
-                    ? (finishedHost.isEmpty ? finishedUrl : finishedHost)
-                    : title;
-                tab.canBack = back;
-                tab.canForward = fwd;
-              });
-            },
-          ),
-        );
+            }
+
+            if (!tab.isPrivate &&
+                (finishedUrl.startsWith('https://') ||
+                    finishedUrl.startsWith('http://'))) {
+              await _db.into(_db.browserHistory).insert(
+                    BrowserHistoryCompanion.insert(
+                      title: (title == null || title.isEmpty)
+                          ? finishedUrl
+                          : title,
+                      url: finishedUrl,
+                      visitedAt: DateTime.now().toUtc(),
+                    ),
+                  );
+            }
+            if (!mounted) return;
+            setState(() {
+              tab.loading = false;
+              tab.url = finishedUrl;
+              tab.title = (title == null || title.isEmpty)
+                  ? (finishedHost.isEmpty ? finishedUrl : finishedHost)
+                  : title;
+              tab.canBack = back;
+              tab.canForward = fwd;
+            });
+            _syncBrowserRecents();
+          },
+          onWebResourceError: (err) {
+            if ((err.isForMainFrame ?? true) && mounted) {
+              setState(() => tab.loading = false);
+            }
+          },
+        ),
+      );
 
       final platformCtrl = controller.platform;
       if (platformCtrl is AndroidWebViewController) {
-        platformCtrl.setAllowFileAccess(false);
-        platformCtrl.setAllowContentAccess(false);
-        platformCtrl.setMixedContentMode(MixedContentMode.neverAllow);
+        await platformCtrl.setAllowFileAccess(false);
+        await platformCtrl.setAllowContentAccess(false);
+        await platformCtrl.setMixedContentMode(MixedContentMode.neverAllow);
         if (_desktopUa) {
-          platformCtrl.setUserAgent(_desktopUserAgent);
+          await platformCtrl.setUserAgent(_desktopUserAgent);
         }
         final webId = platformCtrl.webViewIdentifier;
         tab.nativeWebViewId = webId;
@@ -321,31 +419,29 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             });
           },
         );
-        unawaited(
-          NexoraWebViewBridge.instance.configureWebView(
-            webViewId: webId,
-            profileName:
-                tab.isPrivate ? 'nexora_incognito_${tab.id}' : 'nexora_browser',
-            acceptCookies: true,
-            acceptThirdPartyCookies: !tab.isPrivate,
-            darkMode: isDark,
-            interceptPopups: true,
-            interceptDownloads: true,
-            adBlockEnabled: _adBlock.enabled,
-            enableLongPress: true,
-          ),
+        await NexoraWebViewBridge.instance.configureWebView(
+          webViewId: webId,
+          profileName: tab.isPrivate ? 'nexora_incognito_${tab.id}' : null,
+          acceptCookies: true,
+          acceptThirdPartyCookies: !tab.isPrivate,
+          darkMode: isDark,
+          interceptPopups: true,
+          interceptDownloads: true,
+          adBlockEnabled: _adBlock.enabled,
+          enableLongPress: true,
         );
       }
-      controller.loadRequest(Uri.parse(url));
-      tab.controller = controller;
-    }
 
-    setState(() {
-      _tabs.add(tab);
-      _activeIndex = _tabs.length - 1;
-      _urlCtrl.text = tab.url;
-      _readerText = null;
-    });
+      if (!mounted || !_tabs.contains(tab)) return;
+      setState(() => tab.controller = controller);
+      await controller.loadRequest(Uri.parse(tab.url));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Browser tab fallback active: $e')),
+        );
+      }
+    }
   }
 
   String _resolveInputToUrl(String input) {
@@ -379,14 +475,14 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       await removed.controller?.clearCache();
     }
     if (!mounted) return;
+    _tabs.removeAt(index);
+    if (_tabs.isEmpty) {
+      _createTab(url: 'https://duckduckgo.com/', isPrivate: false);
+      return;
+    }
     setState(() {
-      _tabs.removeAt(index);
-      if (_tabs.isEmpty) {
-        _createTab(url: 'https://duckduckgo.com/', isPrivate: false);
-      } else {
-        _activeIndex = _activeIndex.clamp(0, _tabs.length - 1);
-        _urlCtrl.text = _activeTab.url;
-      }
+      _activeIndex = _activeIndex.clamp(0, _tabs.length - 1);
+      _urlCtrl.text = _activeTab.url;
     });
   }
 
@@ -1433,7 +1529,14 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   @override
   Widget build(BuildContext context) {
     final tab = _activeTab;
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBackNavigation();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         titleSpacing: 6,
         title: TextField(
@@ -1643,8 +1746,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                         ],
                       ),
                     )
-                  : (tab.controller != null && !kIsWeb && Platform.isAndroid)
-                      ? WebViewWidget(controller: tab.controller!)
+                  : (!kIsWeb && Platform.isAndroid)
+                      ? (tab.controller != null
+                          ? WebViewWidget(
+                              key: ValueKey('browser_wv_${tab.id}'),
+                              controller: tab.controller!,
+                            )
+                          : const Center(child: CircularProgressIndicator()))
                       : ResponsivePageContainer(
                           child: Center(
                             child: NexoraEmptyState(
@@ -1665,6 +1773,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

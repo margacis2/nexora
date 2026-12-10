@@ -1436,8 +1436,22 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
     final cs = Theme.of(context).colorScheme;
     final activeRoute = _routes.isNotEmpty ? _routes[_selectedRouteIdx] : null;
     final live = _liveLocation;
+    final hasInternalBack =
+        _suggestions.isNotEmpty || _navigating || _directionsOpen;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !hasInternalBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_suggestions.isNotEmpty) {
+          setState(() => _suggestions = const []);
+        } else if (_navigating) {
+          setState(() => _navigating = false);
+        } else if (_directionsOpen) {
+          setState(() => _directionsOpen = false);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text(
           'Maps & Explore',
@@ -1862,6 +1876,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
             _buildBottomInfoBar(cs, live),
           ],
         ),
+      ),
       ),
     );
   }

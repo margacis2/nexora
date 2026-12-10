@@ -998,10 +998,9 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
                     IconButton(
                       tooltip: 'Recents',
                       onPressed: () async {
+                        final router = GoRouter.of(context);
                         await _minimizeToRecents();
-                        if (context.mounted) {
-                          context.go('/recents');
-                        }
+                        router.go('/recents');
                       },
                       icon: const Icon(Icons.layers_outlined),
                     ),

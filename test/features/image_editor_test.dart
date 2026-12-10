@@ -143,4 +143,68 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 40));
   });
+
+  testWidgets(
+      'ImageEditorScreen opens and processes image in top-level isolates without State capture',
+      (tester) async {
+    final db = createTestDatabase();
+    final samplePng = _makeSamplePng(width: 200, height: 140);
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(() => db.close());
+    });
+
+    await tester.binding.setSurfaceSize(const Size(360, 720));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          theme: NexoraTheme.dark(),
+          home: ImageEditorScreen(
+            initialImageBytes: samplePng,
+            initialImageName: 'IsolateTest.png',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      if (find.text('IsolateTest.png').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.text('IsolateTest.png'), findsOneWidget);
+    expect(find.textContaining('Failed to open image'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('ImageEditorProcessor isolate helpers execute cleanly without UI capture',
+      () async {
+    final src = _makeSamplePng(width: 120, height: 80);
+    final prep = await ImageEditorProcessor.preparePreviewInIsolate(
+      src,
+      maxPreviewDim: 64,
+    );
+    expect(prep.preview.isNotEmpty, isTrue);
+    expect(prep.exif.width, 120);
+
+    final out = await ImageEditorProcessor.applyEditsInIsolate(
+      sourceBytes: prep.preview,
+      params: const ImageEditParams(filter: ImageFilterPreset.grayscale),
+      format: ImageExportFormat.png,
+    );
+    expect(out.isNotEmpty, isTrue);
+
+    final pixel = await ImageEditorProcessor.samplePixelInIsolate(
+      prep.preview,
+      0.1,
+      0.5,
+    );
+    expect(pixel, isNotNull);
+  });
 }

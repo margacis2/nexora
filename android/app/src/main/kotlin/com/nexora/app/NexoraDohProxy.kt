@@ -109,12 +109,12 @@ class NexoraDohProxy(private val context: Context) {
                         { r -> mainHandler.post(r) },
                         { onComplete(true, port, null) },
                     )
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     stopInternal(clearProxy = false)
                     onComplete(false, -1, e.message ?: "Failed to attach WebView ProxyController")
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             stopInternal(clearProxy = false)
             onComplete(false, -1, e.message ?: "Failed to bind loopback DoH proxy")
         }
@@ -135,7 +135,10 @@ class NexoraDohProxy(private val context: Context) {
         workers?.shutdownNow()
         workers = null
 
-        if (clearProxy && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+        val hasProxyFeature = runCatching {
+            WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+        }.getOrDefault(false)
+        if (clearProxy && hasProxyFeature) {
             val mainHandler = Handler(Looper.getMainLooper())
             mainHandler.post {
                 try {
@@ -143,7 +146,7 @@ class NexoraDohProxy(private val context: Context) {
                         { r -> mainHandler.post(r) },
                         { onComplete?.invoke() },
                     )
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     onComplete?.invoke()
                 }
             }

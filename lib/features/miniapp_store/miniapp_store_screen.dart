@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +12,7 @@ import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+import 'miniapp_import_helper.dart';
 
 /// Mini-App Store supporting browsing, search, category filtering, verified
 /// `.nexora` package installation, local `.nexora` import, updates, rollback,
@@ -125,37 +125,8 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
     }
   }
 
-  Future<void> _importLocalPackage() async {
-    final picked = await FilePicker.pickFile(
-      dialogTitle: 'Select .nexora package',
-      type: FileType.custom,
-      allowedExtensions: const ['nexora', 'zip'],
-    );
-    if (picked == null) return;
-
-    try {
-      final bytes = await picked.readAsBytes();
-      final installer = ref.read(miniAppInstallerProvider);
-      final installed = await installer.installFromBytes(
-        packageBytes: bytes,
-        sourceUrl: 'local:${picked.name}',
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Imported ${installed.name} v${installed.version} from local storage',
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Local import rejected: $e')),
-        );
-      }
-    }
+  Future<void> _importLocalPackage() {
+    return MiniAppImportHelper.showImportSheetAndInstall(context, ref);
   }
 
   void _showEntryDetails(
@@ -456,6 +427,14 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: NexoraChip(
+                            label: 'Import',
+                            icon: Icons.file_open_outlined,
+                            onSelected: _importLocalPackage,
+                          ),
+                        ),
                         for (final cat in _categories)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),

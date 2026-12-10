@@ -17,44 +17,82 @@ Future<void> main(List<String> args) async {
   final repoAppsDir = Directory(p.join(repoDir.path, 'apps'));
   final assetsMiniAppsDir = Directory(p.join(root, 'assets', 'miniapps'));
   final assetsRegistryDir = Directory(p.join(root, 'assets', 'registry'));
+  final buildMiniAppsDir = Directory(p.join(root, 'build', 'miniapps'));
 
   await repoAppsDir.create(recursive: true);
   await Directory(p.join(repoDir.path, 'registry')).create(recursive: true);
   await Directory(p.join(repoDir.path, 'categories')).create(recursive: true);
   await assetsMiniAppsDir.create(recursive: true);
   await assetsRegistryDir.create(recursive: true);
+  await buildMiniAppsDir.create(recursive: true);
 
   final categoriesByAppId = <String, String>{
     'com.nexora.example.focus': 'productivity',
     'com.nexora.example.scratchpad': 'utilities',
     'com.nexora.example.dicepass': 'utilities',
     'com.nexora.web.instagram': 'web-apps',
+    'com.nexora.miniapp.instagram': 'web-apps',
   };
 
   final featuredIds = <String>{
     'com.nexora.example.focus',
     'com.nexora.example.scratchpad',
     'com.nexora.web.instagram',
+    'com.nexora.miniapp.instagram',
   };
 
   final registryApps = <Map<String, Object?>>[];
   final seenSlugs = <String>{};
 
-  Future<void> packageAppDirectory({
+  void validateManifestMap(Map<String, dynamic> manifest, String slug) {
+    final id = manifest['id'];
+    final name = manifest['name'];
+    final version = manifest['version'];
+    final type = ((manifest['type'] as String?) ?? 'web').trim().toLowerCase();
+    if (id is! String || id.isEmpty || name is! String || version is! String) {
+      throw FormatException('Manifest in "$slug" missing id, name, or version.');
+    }
+    if (type == 'webapp') {
+      final startUrl = manifest['startUrl'];
+      if (startUrl is! String || !startUrl.toLowerCase().startsWith('https://')) {
+        throw FormatException('Webapp "$slug" startUrl must use https://.');
+      }
+      final allowedHosts = manifest['allowedHosts'];
+      if (allowedHosts is! List || allowedHosts.isEmpty) {
+        throw FormatException('Webapp "$slug" must define non-empty allowedHosts.');
+      }
+      for (final h in allowedHosts) {
+        final pat = h.toString().trim();
+        if (pat == '*' || pat == '*.*') {
+          throw FormatException('Webapp "$slug" wildcard "$pat" is forbidden.');
+        }
+      }
+      if (manifest['bridge'] == true) {
+        throw FormatException('Webapp "$slug" must set "bridge": false.');
+      }
+    }
+  }
+
+  Future<Map<String, Object?>?> packageAppDirectory({
     required Directory sourceDir,
     required bool bundleInApkAssets,
+    required bool writeToBuildMiniApps,
+    bool mirrorToRepoApps = true,
   }) async {
     final slug = p.basename(sourceDir.path);
     final manifestFile = File(p.join(sourceDir.path, 'manifest.json'));
-    if (!manifestFile.existsSync()) return;
-    if (!seenSlugs.add(slug)) return;
+    if (!manifestFile.existsSync()) return null;
+    if (!seenSlugs.add(slug)) return null;
 
     final manifest =
         jsonDecode(await manifestFile.readAsString()) as Map<String, dynamic>;
+    validateManifestMap(manifest, slug);
     final appId = manifest['id'] as String;
     final type = (manifest['type'] as String?) ?? 'web';
     final repoAppSlugDir = Directory(p.join(repoAppsDir.path, slug));
-    await repoAppSlugDir.create(recursive: true);
+    if (mirrorToRepoApps) {
+      await repoAppSlugDir.create(recursive: true);
+    }
 
     final archive = Archive();
     final files = sourceDir
@@ -69,7 +107,7 @@ Future<void> main(List<String> args) async {
       final bytes = await file.readAsBytes();
       archive.addFile(ArchiveFile(rel, bytes.length, bytes));
 
-      if (sourceDir.path != repoAppSlugDir.path) {
+      if (mirrorToRepoApps && sourceDir.path != repoAppSlugDir.path) {
         final destMirror = File(p.join(repoAppSlugDir.path, rel));
         await destMirror.parent.create(recursive: true);
         await destMirror.writeAsBytes(bytes);
@@ -80,18 +118,31 @@ Future<void> main(List<String> args) async {
     final sha = sha256.convert(zipBytes).toString();
     final packageFileName = '$slug.nexora';
 
-    await File(p.join(repoAppSlugDir.path, packageFileName))
-        .writeAsBytes(zipBytes);
+    if (mirrorToRepoApps) {
+      await File(p.join(repoAppSlugDir.path, packageFileName))
+          .writeAsBytes(zipBytes);
+    }
+    if (writeToBuildMiniApps) {
+      await File(p.join(buildMiniAppsDir.path, packageFileName))
+          .writeAsBytes(zipBytes);
+    }
     if (bundleInApkAssets && type != 'webapp') {
       await File(p.join(assetsMiniAppsDir.path, packageFileName))
           .writeAsBytes(zipBytes);
     }
 
-    final injectCssRel = (manifest['injectCss'] as String?)?.trim();
-    final cssVersion = (manifest['cssVersion'] as String?)?.trim();
+    final rawInjectCss = manifest['injectCss'];
+    String? injectCssRel;
+    if (rawInjectCss is String && rawInjectCss.trim().isNotEmpty) {
+      injectCssRel = rawInjectCss.trim();
+    } else if (rawInjectCss is List && rawInjectCss.isNotEmpty) {
+      injectCssRel = rawInjectCss.first.toString().trim();
+    }
+    final rawCssVer = manifest['cssVersion'];
+    final cssVersion = rawCssVer?.toString().trim();
     final category = categoriesByAppId[appId] ?? 'utilities';
 
-    registryApps.add({
+    final entryMap = <String, Object?>{
       'id': appId,
       'slug': slug,
       'name': manifest['name'],
@@ -103,7 +154,7 @@ Future<void> main(List<String> args) async {
       if (cssVersion != null && cssVersion.isNotEmpty) 'cssVersion': cssVersion,
       if (injectCssRel != null && injectCssRel.isNotEmpty)
         'cssUrl':
-            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$injectCssRel',
+            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/$slug/$injectCssRel',
       'minimumHostVersion': manifest['minimumHostVersion'] ?? '0.1.0',
       'packageUrl':
           'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$packageFileName',
@@ -116,11 +167,74 @@ Future<void> main(List<String> args) async {
       'offline': manifest['offline'] ?? (type != 'webapp'),
       'license': manifest['license'] ?? 'MIT',
       'sourceRepo':
-          'https://github.com/margacis2/nexora-miniapps/tree/main/apps/$slug',
+          'https://github.com/margacis2/nexora-miniapps/tree/main/$slug',
       'screenshots': const <String>[],
       'featured': featuredIds.contains(appId),
-      'addedAt': '2026-12-09T00:00:00Z',
-    });
+      'addedAt': '2026-12-10T00:00:00Z',
+    };
+    registryApps.add(entryMap);
+    return entryMap;
+  }
+
+  // Targeted single-package build: e.g. `dart run scripts/build_miniapps.dart instagram`
+  if (args.isNotEmpty) {
+    final targetSlug = args.first.trim();
+    final candidates = [
+      Directory(p.join(repoDir.path, targetSlug)),
+      Directory(p.join(repoAppsDir.path, targetSlug)),
+      Directory(p.join(examplesDir.path, targetSlug)),
+    ];
+    Directory? foundDir;
+    for (final c in candidates) {
+      if (File(p.join(c.path, 'manifest.json')).existsSync()) {
+        foundDir = c;
+        break;
+      }
+    }
+    if (foundDir == null) {
+      stderr.writeln('Mini-app package "$targetSlug" not found under nexora-miniapps/ or miniapp-sdk/examples/.');
+      exitCode = 1;
+      return;
+    }
+    final builtEntry = await packageAppDirectory(
+      sourceDir: foundDir,
+      bundleInApkAssets: false,
+      writeToBuildMiniApps: true,
+      mirrorToRepoApps: false,
+    );
+    if (builtEntry == null) {
+      stderr.writeln('Failed to package "$targetSlug".');
+      exitCode = 1;
+      return;
+    }
+    final entryJsonFile = File(p.join(buildMiniAppsDir.path, '$targetSlug.registry.json'));
+    await entryJsonFile.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(builtEntry),
+    );
+    stdout.writeln(
+      'Built build/miniapps/$targetSlug.nexora (${builtEntry['packageSizeBytes']} B, sha256: ${builtEntry['sha256']})',
+    );
+    stdout.writeln('Registry entry: build/miniapps/$targetSlug.registry.json');
+    return;
+  }
+
+  // 0. Package standalone top-level folders directly inside nexora-miniapps/<slug>
+  if (repoDir.existsSync()) {
+    final topDirs = repoDir.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    for (final dir in topDirs) {
+      final slug = p.basename(dir.path);
+      final mirrorExists =
+          File(p.join(repoAppsDir.path, slug, 'manifest.json')).existsSync();
+      if (File(p.join(dir.path, 'manifest.json')).existsSync() && !mirrorExists) {
+        await packageAppDirectory(
+          sourceDir: dir,
+          bundleInApkAssets: false,
+          writeToBuildMiniApps: true,
+          mirrorToRepoApps: false,
+        );
+      }
+    }
   }
 
   // 1. Package offline seed examples (mirrored to repo AND bundled inside APK assets).
@@ -128,17 +242,24 @@ Future<void> main(List<String> args) async {
     final dirs = examplesDir.listSync().whereType<Directory>().toList()
       ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
     for (final dir in dirs) {
-      await packageAppDirectory(sourceDir: dir, bundleInApkAssets: true);
+      await packageAppDirectory(
+        sourceDir: dir,
+        bundleInApkAssets: true,
+        writeToBuildMiniApps: true,
+      );
     }
   }
 
-  // 2. Package standalone repository apps (e.g. "webapp" packages like Instagram),
-  // kept ONLY in nexora-miniapps/apps/ and NEVER bundled into the NEXORA APK.
+  // 2. Package standalone repository apps (kept ONLY in nexora-miniapps/apps/ and NEVER bundled).
   if (repoAppsDir.existsSync()) {
     final dirs = repoAppsDir.listSync().whereType<Directory>().toList()
       ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
     for (final dir in dirs) {
-      await packageAppDirectory(sourceDir: dir, bundleInApkAssets: false);
+      await packageAppDirectory(
+        sourceDir: dir,
+        bundleInApkAssets: false,
+        writeToBuildMiniApps: true,
+      );
     }
   }
 

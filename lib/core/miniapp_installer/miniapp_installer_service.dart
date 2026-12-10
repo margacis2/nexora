@@ -20,6 +20,23 @@ class MiniAppInstallException implements Exception {
   String toString() => 'MiniAppInstallException: $message';
 }
 
+/// Summary returned by pre-install package inspection before writing files.
+class MiniAppPackageInspection {
+  const MiniAppPackageInspection({
+    required this.manifest,
+    required this.sha256Hex,
+    required this.packageBytesCount,
+    required this.totalUncompressedBytes,
+    required this.isSignedAndTrusted,
+  });
+
+  final MiniAppManifest manifest;
+  final String sha256Hex;
+  final int packageBytesCount;
+  final int totalUncompressedBytes;
+  final bool isSignedAndTrusted;
+}
+
 /// Manages `.nexora` package verification, path-traversal-safe ZIP extraction,
 /// atomic installation, updates, rollback, enable/disable, uninstall, and logs.
 class MiniAppInstallerService {
@@ -173,8 +190,12 @@ class MiniAppInstallerService {
         );
       }
     }
-    for (final optionalAsset in [manifest.injectCss, manifest.injectJs]) {
-      if (optionalAsset != null && optionalAsset.isNotEmpty) {
+    final optionalAssets = <String>[
+      ...manifest.injectCssFiles,
+      ...manifest.injectJsFiles,
+    ];
+    for (final optionalAsset in optionalAssets) {
+      if (optionalAsset.isNotEmpty) {
         final normalizedAsset = _normalizeAndValidateEntryPath(optionalAsset);
         final found = safeEntries.where((e) => e.$1 == normalizedAsset).toList();
         if (found.isEmpty) {
@@ -510,6 +531,184 @@ class MiniAppInstallerService {
       query.where((t) => t.appId.equals(appId));
     }
     return (query..limit(50)).get();
+  }
+
+  /// Validates a `.nexora` archive in memory (Zip-Slip, sizes, manifest schema,
+  /// declared assets, and signature status) without extracting or mutating state.
+  Future<MiniAppPackageInspection> inspectPackageBytes(
+    Uint8List packageBytes,
+  ) async {
+    final actualSha = _security.sha256Hex(packageBytes);
+    final decoded = _decodeAndValidateArchive(packageBytes);
+    final manifest = decoded.manifest;
+
+    var signedAndTrusted = false;
+    if (manifest.signature != null &&
+        manifest.signature!.isNotEmpty &&
+        trustedPublicKeysBase64.isNotEmpty) {
+      final signedMessage =
+          utf8.encode('${manifest.id}@${manifest.version}:$actualSha');
+      for (final pubKey in trustedPublicKeysBase64) {
+        if (await _security.verifyEd25519Signature(
+          messageBytes: signedMessage,
+          signatureBase64: manifest.signature!,
+          publicKeyBase64: pubKey,
+        )) {
+          signedAndTrusted = true;
+          break;
+        }
+      }
+    }
+
+    return MiniAppPackageInspection(
+      manifest: manifest,
+      sha256Hex: actualSha,
+      packageBytesCount: packageBytes.length,
+      totalUncompressedBytes: decoded.totalUncompressedBytes,
+      isSignedAndTrusted: signedAndTrusted,
+    );
+  }
+
+  ({
+    MiniAppManifest manifest,
+    List<(String, List<int>)> safeEntries,
+    int totalUncompressedBytes,
+  }) _decodeAndValidateArchive(Uint8List packageBytes) {
+    Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(packageBytes);
+    } catch (e) {
+      throw MiniAppInstallException('Invalid .nexora ZIP archive: $e');
+    }
+
+    if (archive.files.length > maxArchiveEntries) {
+      throw const MiniAppInstallException(
+        'Archive exceeds maximum entry limit ($maxArchiveEntries).',
+      );
+    }
+
+    ArchiveFile? manifestArchiveFile;
+    final safeEntries = <(String normalizedPath, List<int> data)>[];
+    var totalUncompressed = 0;
+
+    for (final entry in archive.files) {
+      if (entry.isSymbolicLink) {
+        throw MiniAppInstallException(
+          'Symbolic links are forbidden in .nexora packages (${entry.name}).',
+        );
+      }
+      if (!entry.isFile) continue;
+
+      final normalized = _normalizeAndValidateEntryPath(entry.name);
+      final data = entry.content as List<int>;
+      if (data.length > maxSingleFileBytes) {
+        throw MiniAppInstallException(
+          'Entry "$normalized" exceeds maximum single file size limit.',
+        );
+      }
+      totalUncompressed += data.length;
+      if (totalUncompressed > maxTotalExtractedBytes) {
+        throw const MiniAppInstallException(
+          'Extracted package size exceeds 30 MB safety limit.',
+        );
+      }
+      if (normalized == 'manifest.json') {
+        manifestArchiveFile = entry;
+      }
+      safeEntries.add((normalized, data));
+    }
+
+    if (manifestArchiveFile == null) {
+      throw const MiniAppInstallException(
+        'Package is missing required manifest.json at archive root.',
+      );
+    }
+
+    final MiniAppManifest manifest;
+    try {
+      manifest = MiniAppManifest.parseJson(
+        utf8.decode(manifestArchiveFile.content as List<int>),
+      );
+    } catch (e) {
+      throw MiniAppInstallException('Manifest validation failed: $e');
+    }
+
+    if (manifest.type.isStaticLocal) {
+      final normalizedEntry =
+          _normalizeAndValidateEntryPath(manifest.entry);
+      final hasEntry = safeEntries.any((e) => e.$1 == normalizedEntry);
+      if (!hasEntry) {
+        throw MiniAppInstallException(
+          'Manifest entry "${manifest.entry}" not found inside package.',
+        );
+      }
+    }
+    final optionalAssets = <String>[
+      ...manifest.injectCssFiles,
+      ...manifest.injectJsFiles,
+    ];
+    for (final optionalAsset in optionalAssets) {
+      if (optionalAsset.isNotEmpty) {
+        final normalizedAsset = _normalizeAndValidateEntryPath(optionalAsset);
+        final found = safeEntries.where((e) => e.$1 == normalizedAsset).toList();
+        if (found.isEmpty) {
+          throw MiniAppInstallException(
+            'Manifest injected asset "$optionalAsset" not found inside package.',
+          );
+        }
+        if (found.first.$2.length > MiniAppManifest.maxInjectAssetBytes) {
+          throw MiniAppInstallException(
+            'Injected asset "$optionalAsset" exceeds ${MiniAppManifest.maxInjectAssetBytes} bytes limit.',
+          );
+        }
+      }
+    }
+
+    return (
+      manifest: manifest,
+      safeEntries: safeEntries,
+      totalUncompressedBytes: totalUncompressed,
+    );
+  }
+
+  /// Packs an unpacked mini-app directory into `.nexora` bytes for dev-mode import.
+  Future<Uint8List> packDirectoryBytes(Directory sourceDir) async {
+    if (!await sourceDir.exists()) {
+      throw MiniAppInstallException(
+        'Selected folder does not exist: ${sourceDir.path}',
+      );
+    }
+    final manifestFile = File(p.join(sourceDir.path, 'manifest.json'));
+    if (!await manifestFile.exists()) {
+      throw const MiniAppInstallException(
+        'Selected folder does not contain manifest.json',
+      );
+    }
+    final archive = Archive();
+    final files = sourceDir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => !f.path.endsWith('.nexora'))
+        .toList();
+    for (final f in files) {
+      final rel =
+          p.relative(f.path, from: sourceDir.path).replaceAll('\\', '/');
+      final bytes = await f.readAsBytes();
+      archive.addFile(ArchiveFile(rel, bytes.length, bytes));
+    }
+    return Uint8List.fromList(ZipEncoder().encode(archive));
+  }
+
+  /// Packages an unpacked folder (dev mode) and installs it through the
+  /// standard manifest, size, and staging pipeline.
+  Future<InstalledMiniApp> installFromDirectory({
+    required Directory sourceDir,
+  }) async {
+    final zipBytes = await packDirectoryBytes(sourceDir);
+    return installFromBytes(
+      packageBytes: zipBytes,
+      sourceUrl: 'dev-folder:${sourceDir.path}',
+    );
   }
 
   Future<void> _logInstall({

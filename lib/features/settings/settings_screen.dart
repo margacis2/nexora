@@ -13,6 +13,7 @@ import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/security/security_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+import '../miniapp_store/miniapp_import_helper.dart';
 import 'open_source_notice_screen.dart';
 
 /// Application settings covering theming, privacy & Keystore security,
@@ -392,6 +393,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           subtitle: Text('$miniAppsCount mini-apps registered'),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => context.push('/store'),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.file_open_outlined),
+                          title: const Text('Import Mini-App (.nexora)'),
+                          subtitle: const Text(
+                            'Install a local .nexora package or dev folder',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => MiniAppImportHelper
+                              .showImportSheetAndInstall(context, ref),
                         ),
                         const Divider(),
                         ListTile(

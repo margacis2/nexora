@@ -1,0 +1,316 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nexora/app/providers/core_providers.dart';
+import 'package:nexora/app/theme/nexora_theme.dart';
+import 'package:nexora/core/database/app_database.dart';
+import 'package:nexora/core/miniapp_installer/miniapp_installer_service.dart';
+import 'package:nexora/core/miniapp_installer/miniapp_manifest.dart';
+import 'package:nexora/core/miniapp_runtime/miniapp_navigation_policy.dart';
+import 'package:nexora/core/security/security_service.dart';
+import 'package:nexora/features/miniapp_store/miniapp_import_helper.dart';
+import 'package:nexora/features/miniapp_store/miniapp_store_screen.dart';
+import 'package:nexora/features/settings/settings_screen.dart';
+
+import '../helpers/test_db.dart';
+
+void main() {
+  late AppDatabase db;
+  late Directory sandboxDir;
+  late MiniAppInstallerService installer;
+
+  setUp(() async {
+    db = createTestDatabase();
+    sandboxDir = await Directory.systemTemp.createTemp('nexora_ig_import_');
+    installer = MiniAppInstallerService(
+      database: db,
+      securityService: SecurityService(),
+      storageRootProvider: () async => sandboxDir,
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+    if (await sandboxDir.exists()) {
+      await sandboxDir.delete(recursive: true);
+    }
+  });
+
+  test('nexora-miniapps/instagram manifest validates cleanly and is not bundled in APK',
+      () {
+    expect(File('assets/miniapps/instagram.nexora').existsSync(), isFalse);
+    final raw =
+        File('nexora-miniapps/instagram/manifest.json').readAsStringSync();
+    final m = MiniAppManifest.parseJson(raw);
+
+    expect(m.id, 'com.nexora.miniapp.instagram');
+    expect(m.name, 'Instagram');
+    expect(m.type, MiniAppType.webapp);
+    expect(m.startUrl, 'https://www.instagram.com/');
+    expect(m.userAgent, MiniAppUserAgentMode.mobile);
+    expect(m.cssVersion, '1');
+    expect(m.injectCssFiles, ['inject/instagram.css']);
+    expect(m.injectJsFiles, ['inject/instagram.js']);
+    expect(m.exposeBridge, isFalse);
+    expect(m.permissions, containsAll([
+      'camera',
+      'microphone',
+      'notifications',
+      'downloads',
+      'media picker',
+    ]));
+    expect(File('nexora-miniapps/instagram/icon.png').existsSync(), isTrue);
+    expect(
+      File('nexora-miniapps/instagram/inject/instagram.css').existsSync(),
+      isTrue,
+    );
+    expect(
+      File('nexora-miniapps/instagram/inject/instagram.js').existsSync(),
+      isTrue,
+    );
+    expect(File('nexora-miniapps/instagram/README.md').existsSync(), isTrue);
+    expect(File('nexora-miniapps/instagram/LICENSE').existsSync(), isTrue);
+    expect(File('nexora-miniapps/instagram/CHANGELOG.md').existsSync(), isTrue);
+  });
+
+  test('webapp manifest validation rejects http, empty allowedHosts, "*", and bridge:true',
+      () {
+    Map<String, dynamic> baseMap() => {
+          'id': 'com.nexora.miniapp.instagram',
+          'name': 'Instagram',
+          'version': '1.0.0',
+          'developer': 'Test',
+          'description': 'Test webapp',
+          'type': 'webapp',
+          'startUrl': 'https://www.instagram.com/',
+          'allowedHosts': ['instagram.com', '*.instagram.com'],
+          'bridge': false,
+          'license': 'MIT',
+        };
+
+    // 1. Rejects plaintext http:// startUrl
+    final httpMap = baseMap()..['startUrl'] = 'http://www.instagram.com/';
+    expect(
+      () => MiniAppManifest.parseJson(jsonEncode(httpMap)),
+      throwsFormatException,
+    );
+
+    // 2. Rejects empty allowedHosts
+    final emptyHosts = baseMap()..['allowedHosts'] = <String>[];
+    expect(
+      () => MiniAppManifest.parseJson(jsonEncode(emptyHosts)),
+      throwsFormatException,
+    );
+
+    // 3. Rejects "*" wildcard
+    final starWildcard = baseMap()..['allowedHosts'] = ['*'];
+    expect(
+      () => MiniAppManifest.parseJson(jsonEncode(starWildcard)),
+      throwsFormatException,
+    );
+
+    // 4. Rejects bridge: true on remote origin
+    final withBridge = baseMap()..['bridge'] = true;
+    expect(
+      () => MiniAppManifest.parseJson(jsonEncode(withBridge)),
+      throwsFormatException,
+    );
+  });
+
+  test('navigation policy & back stack enforce custom-scheme blocking and history priority',
+      () {
+    final m = MiniAppManifest.parseJson(
+      File('nexora-miniapps/instagram/manifest.json').readAsStringSync(),
+    );
+
+    // Custom schemes blocked cleanly
+    for (final raw in [
+      'intent://instagram.com/#Intent;scheme=https;end',
+      'market://details?id=com.instagram.android',
+      'instagram://user?username=nexora',
+      'fb://profile',
+    ]) {
+      expect(
+        MiniAppNavigationPolicy.evaluateNavigation(
+          manifest: m,
+          uri: Uri.parse(raw),
+        ),
+        MiniAppNavDecision.blockCustomScheme,
+      );
+    }
+
+    // Allowed hosts stay in WebView
+    for (final raw in [
+      'https://www.instagram.com/reels/123/',
+      'https://scontent.cdninstagram.com/v/t51.2885-15/img.jpg',
+      'https://m.facebook.com/login.php',
+      'https://edge-chat.fbcdn.net/data',
+    ]) {
+      expect(
+        MiniAppNavigationPolicy.evaluateNavigation(
+          manifest: m,
+          uri: Uri.parse(raw),
+        ),
+        MiniAppNavDecision.allowInWebView,
+      );
+    }
+
+    // Off-allowlist hosts go to confirm sheet / in-app browser
+    expect(
+      MiniAppNavigationPolicy.evaluateNavigation(
+        manifest: m,
+        uri: Uri.parse('https://example.org/link'),
+      ),
+      MiniAppNavDecision.openInBrowserOrConfirm,
+    );
+
+    // Bridge never exposed for webapp with bridge: false
+    expect(
+      MiniAppNavigationPolicy.isBridgeOriginAllowed(
+        manifest: m,
+        currentPageUrl: 'https://www.instagram.com/',
+      ),
+      isFalse,
+    );
+
+    // 3-tier back action priority: dismissOverlay -> webViewGoBack -> minimizeToRecents
+    expect(
+      MiniAppNavigationPolicy.resolveBackAction(
+        hasOpenOverlay: true,
+        canGoBack: true,
+      ),
+      MiniAppBackAction.dismissOverlay,
+    );
+    expect(
+      MiniAppNavigationPolicy.resolveBackAction(
+        hasOpenOverlay: false,
+        canGoBack: true,
+      ),
+      MiniAppBackAction.webViewGoBack,
+    );
+    expect(
+      MiniAppNavigationPolicy.resolveBackAction(
+        hasOpenOverlay: false,
+        canGoBack: false,
+      ),
+      MiniAppBackAction.minimizeToRecents,
+    );
+  });
+
+  test('packDirectoryBytes, inspectPackageBytes, zip-slip defense & installFromDirectory work end-to-end',
+      () async {
+    final igDir = Directory('nexora-miniapps/instagram');
+    final bytes = await installer.packDirectoryBytes(igDir);
+    final inspection = await installer.inspectPackageBytes(bytes);
+
+    expect(inspection.manifest.id, 'com.nexora.miniapp.instagram');
+    expect(inspection.isSignedAndTrusted, isFalse);
+
+    final installed = await installer.installFromDirectory(sourceDir: igDir);
+    expect(installed.id, 'com.nexora.miniapp.instagram');
+    expect(installed.type, 'webapp');
+    expect(File('${installed.installPath}/inject/instagram.css').existsSync(), isTrue);
+
+    // Zip-Slip path traversal must still reject cleanly on inspect
+    final badArchive = Archive()
+      ..addFile(ArchiveFile('../escape.txt', 3, utf8.encode('bad')));
+    final badBytes = Uint8List.fromList(ZipEncoder().encode(badArchive));
+    await expectLater(
+      () => installer.inspectPackageBytes(badBytes),
+      throwsA(isA<MiniAppInstallException>()),
+    );
+  });
+
+  testWidgets('Review dialog shows unsigned warning + permissions, and Store & Settings expose Import at 320px/1.3x',
+      (tester) async {
+    final inspection = await tester.runAsync(() async {
+      final bytes = await installer
+          .packDirectoryBytes(Directory('nexora-miniapps/instagram'));
+      return installer.inspectPackageBytes(bytes);
+    });
+    expect(inspection, isNotNull);
+
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    // 1. Pre-install review confirmation dialog displays unsigned warning & permissions
+    bool? dialogChoice;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+        child: MaterialApp(
+          theme: NexoraTheme.dark(reduceMotion: true),
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    dialogChoice = await MiniAppImportHelper
+                        .showReviewAndConfirmDialog(
+                      context: ctx,
+                      inspection: inspection!,
+                      sourceLabel: 'local:instagram.nexora',
+                    );
+                  },
+                  child: const Text('Review'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Review'));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Install Instagram?'), findsOneWidget);
+    expect(find.textContaining('Unsigned / unverified source'), findsOneWidget);
+    expect(find.textContaining('Camera Access'), findsOneWidget);
+    expect(find.textContaining('Media Picker'), findsOneWidget);
+    expect(find.textContaining('NexoraBridge JS APIs are disabled'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(dialogChoice, isFalse);
+    expect(tester.takeException(), isNull);
+
+    // 2. Store & Settings expose Import button cleanly without overflow
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          theme: NexoraTheme.dark(reduceMotion: true),
+          home: const MiniAppStoreScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Import'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          theme: NexoraTheme.light(reduceMotion: true),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Import Mini-App (.nexora)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+}

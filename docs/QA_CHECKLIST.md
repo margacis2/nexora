@@ -25,13 +25,14 @@ Allowed Result values: `Pass` | `Fail` | `Not tested`
 
 ---
 
-## 2. Instagram Mini-App (`nexora-miniapps/apps/instagram`)
+## 2. Instagram Mini-App (`nexora-miniapps/instagram` -> `build/miniapps/instagram.nexora`)
 
 | ID | Feature / Scenario | Expected Behavior | Result | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| IG-01 | Package build & Store install | Not bundled in APK; built via `scripts/build_miniapps.dart` (`sha256` in registry) & installable from Store | Not tested | Build script & seed entry verified; live GitHub raw fetch pending |
-| IG-02 | Smooth feed / reel / profile back scroll | Opening reel/story/comments/post and pressing Back preserves feed/profile scroll position without forced feed reload | Not tested | Requires real device WebView QA |
-| IG-03 | CSS banner/overlay hiding & dark mode | Hides "Open in app" / login-nag overlays via `css/instagram-tweaks.css`; updates cleanly via `cssVersion`; follows system dark theme | Not tested | Selector durability subject to Meta DOM updates |
+| IG-01 | Package build & manual `.nexora` import | Not bundled in APK; built via `dart run scripts/build_miniapps.dart instagram` into `build/miniapps/instagram.nexora`, then imported manually via Store `Import` or Settings `Import Mini-App (.nexora)` (or `Import folder (dev mode)` in debug builds) with unsigned warning & permission summary | Not tested | Automated build script, Zip-Slip, manifest, and review dialog tests pass (`instagram_package_and_import_test.dart`); real-phone picker QA pending |
+| IG-02 | Persistent login & allowlist isolation | Login on `instagram.com` survives app restart via per-app cookie/DOM isolation; off-allowlist links prompt before NEXORA Browser; `instagram://` / `intent://` redirects blocked cleanly unless user taps "Open anyway?" | Not tested | Navigation policy & `bridge: false` unit-tested; live WebView login/cookies not tested on device |
+| IG-03 | Reels, comments & scroll restoration on Back | Scrolling Feed -> opening a Reel/Story/Comments/Profile Post -> pressing Back steps cleanly through overlay -> `WebView.goBack` -> Recents minimize without reloading feed or losing scroll offset | Not tested | `PopScope` priority & `instagram.js` (`scrollRestoration`) verified; real WebView `popstate` / scroll restoration **Not tested** on device |
+| IG-04 | CSS tweaks, uploads, WebRTC & dark mode | Safe-area padding, `SELECTORS THAT MAY BREAK` hides app-install banners, follows NEXORA dark/light `color-scheme`, photo/video picker upload & WebRTC mic/cam permission prompts work cleanly | Not tested | Requires Android WebView runtime QA |
 
 ---
 

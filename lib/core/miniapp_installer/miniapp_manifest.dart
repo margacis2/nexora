@@ -125,6 +125,8 @@ class MiniAppPermissionCatalog {
     'microphone',
     'location',
     'downloads',
+    'media picker',
+    'media_picker',
   };
 
   static String labelFor(String permission) {
@@ -140,6 +142,7 @@ class MiniAppPermissionCatalog {
       'microphone' => 'Microphone Access (Explicit Permission)',
       'location' => 'Device Location (Explicit Permission)',
       'downloads' => 'Save Downloads to Device',
+      'media picker' || 'media_picker' => 'Media Picker (Photos & Videos)',
       _ => permission,
     };
   }
@@ -159,6 +162,8 @@ class MiniAppPermissionCatalog {
       'microphone' => 'Request WebView microphone access when permitted.',
       'location' => 'Request coarse or fine location inside this mini-app.',
       'downloads' => 'Download files initiated by this mini-app into local storage.',
+      'media picker' || 'media_picker' =>
+        'Pick photos or videos via the Android media chooser.',
       _ => 'Requested native bridge capability.',
     };
   }
@@ -182,14 +187,27 @@ class MiniAppManifest {
     this.startUrl,
     this.allowedHosts = const [],
     this.userAgent = MiniAppUserAgentMode.default_,
-    this.injectCss,
-    this.injectJs,
+    this.injectCssFiles = const [],
+    this.injectJsFiles = const [],
+    String? injectCss,
+    String? injectJs,
     this.cssVersion,
     this.exposeBridge = false,
     this.icon,
     this.externalPackage,
     this.signature,
-  });
+  })  : _legacyInjectCss = injectCss,
+        _legacyInjectJs = injectJs;
+
+  final String? _legacyInjectCss;
+  final String? _legacyInjectJs;
+  final List<String> injectCssFiles;
+  final List<String> injectJsFiles;
+
+  String? get injectCss =>
+      _legacyInjectCss ?? (injectCssFiles.isNotEmpty ? injectCssFiles.first : null);
+  String? get injectJs =>
+      _legacyInjectJs ?? (injectJsFiles.isNotEmpty ? injectJsFiles.first : null);
 
   static const String currentHostVersion = '0.1.0';
   static const int maxInjectAssetBytes = 256 * 1024;
@@ -213,8 +231,6 @@ class MiniAppManifest {
   final String? startUrl;
   final List<String> allowedHosts;
   final MiniAppUserAgentMode userAgent;
-  final String? injectCss;
-  final String? injectJs;
   final String? cssVersion;
   final bool exposeBridge;
   final String? icon;
@@ -426,15 +442,22 @@ class MiniAppManifest {
       type: type,
     );
 
-    final injectCss = (decoded['injectCss'] as String?)?.trim();
-    if (injectCss != null && injectCss.isNotEmpty) {
-      _validateRelativeEntryPath(injectCss);
+    final injectCssList = _parseAssetPathList(decoded['injectCss'], 'injectCss');
+    for (final path in injectCssList) {
+      _validateRelativeEntryPath(path);
     }
-    final injectJs = (decoded['injectJs'] as String?)?.trim();
-    if (injectJs != null && injectJs.isNotEmpty) {
-      _validateRelativeEntryPath(injectJs);
+    final injectJsList = _parseAssetPathList(decoded['injectJs'], 'injectJs');
+    for (final path in injectJsList) {
+      _validateRelativeEntryPath(path);
     }
-    final cssVersion = (decoded['cssVersion'] as String?)?.trim();
+    final rawCssVer = decoded['cssVersion'];
+    final cssVersion = rawCssVer?.toString().trim();
+
+    if (type == MiniAppType.webapp && decoded['bridge'] == true) {
+      throw const FormatException(
+        'Webapp manifest must not set "bridge": true for remote origins without explicit consent',
+      );
+    }
     final exposeBridge = decoded['exposeBridge'] is bool
         ? decoded['exposeBridge'] as bool
         : false;
@@ -472,8 +495,8 @@ class MiniAppManifest {
       startUrl: startUrl,
       allowedHosts: List.unmodifiable(allowedHosts),
       userAgent: userAgent,
-      injectCss: (injectCss == null || injectCss.isEmpty) ? null : injectCss,
-      injectJs: (injectJs == null || injectJs.isEmpty) ? null : injectJs,
+      injectCssFiles: List.unmodifiable(injectCssList),
+      injectJsFiles: List.unmodifiable(injectJsList),
       cssVersion:
           (cssVersion == null || cssVersion.isEmpty) ? null : cssVersion,
       exposeBridge: exposeBridge,
@@ -481,6 +504,26 @@ class MiniAppManifest {
       externalPackage: (decoded['externalPackage'] as String?)?.trim(),
       signature: (decoded['signature'] as String?)?.trim(),
     );
+  }
+
+  static List<String> _parseAssetPathList(Object? raw, String field) {
+    if (raw == null) return const [];
+    if (raw is String) {
+      final t = raw.trim();
+      return t.isEmpty ? const [] : [t];
+    }
+    if (raw is List) {
+      return raw
+          .map((e) {
+            if (e is! String) {
+              throw FormatException('$field entries must be strings');
+            }
+            return e.trim();
+          })
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false);
+    }
+    throw FormatException('$field must be a string or list of strings');
   }
 
   static String _requireString(Map<String, dynamic> map, String key) {

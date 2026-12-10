@@ -1,0 +1,37 @@
+/*
+ * NEXORA Instagram Webapp Cosmetic & Ergonomic Tweaks (cssVersion: 1)
+ *
+ * Keeps Instagram's own mobile web UI and bottom navigation intact.
+ * Only adds safe-area insets, smooth scrolling, tap-highlight cleanup,
+ * and hides "Open app / Get the app" nag banners.
+ */
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* ============================================================================
+ * SELECTORS THAT MAY BREAK
+ * Meta updates Instagram Web DOM/class names frequently. Each rule below is
+ * one-per-line with a comment naming what it hides so it can be edited easily.
+ * ========================================================================== */
+
+/* Bottom/top "Open in Instagram app" / "Get the app" smart banner */
+a[href*="intent://"], a[href*="play.google.com/store/apps/details?id=com.instagram"] { display: none !important; }
+
+/* Fixed bottom "Use the app" / "Open app" floating pill */
+div[role="dialog"] a[href*="onelink.me"], div[data-testid="open-in-app-banner"] { display: none !important; }
+
+/* Fullscreen "Switch to the app" interstitial prompt */
+div[role="presentation"] a[href^="instagram://"] { display: none !important; }

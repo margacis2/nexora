@@ -1,0 +1,38 @@
+{
+  "id": "com.nexora.miniapp.instagram",
+  "name": "Instagram",
+  "version": "1.0.0",
+  "cssVersion": 1,
+  "developer": "NEXORA Community",
+  "description": "Official Instagram mobile web experience inside NEXORA's isolated webapp runtime.",
+  "type": "webapp",
+  "startUrl": "https://www.instagram.com/",
+  "userAgent": "mobile",
+  "allowedHosts": [
+    "instagram.com",
+    "*.instagram.com",
+    "*.cdninstagram.com",
+    "*.fbcdn.net",
+    "facebook.com",
+    "*.facebook.com"
+  ],
+  "permissions": [
+    "camera",
+    "microphone",
+    "notifications",
+    "downloads",
+    "media picker"
+  ],
+  "injectCss": [
+    "inject/instagram.css"
+  ],
+  "injectJs": [
+    "inject/instagram.js"
+  ],
+  "bridge": false,
+  "network": true,
+  "offline": false,
+  "icon": "icon.png",
+  "license": "MIT",
+  "minimumHostVersion": "0.1.0"
+}

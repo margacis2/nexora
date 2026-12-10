@@ -476,17 +476,27 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
     final override = await db.getMiniAppCssOverride(app.id);
     if (override != null && override.cssContent.isNotEmpty) {
       _injectCssText = override.cssContent;
-    } else if (manifest.injectCss != null) {
-      final f = File(p.join(app.installPath, manifest.injectCss!));
-      if (await f.exists()) {
-        _injectCssText = await f.readAsString();
+    } else if (manifest.injectCssFiles.isNotEmpty) {
+      final buf = StringBuffer();
+      for (final rel in manifest.injectCssFiles) {
+        final f = File(p.join(app.installPath, rel));
+        if (await f.exists()) {
+          buf.writeln(await f.readAsString());
+        }
       }
+      final combined = buf.toString().trim();
+      if (combined.isNotEmpty) _injectCssText = combined;
     }
-    if (manifest.injectJs != null) {
-      final f = File(p.join(app.installPath, manifest.injectJs!));
-      if (await f.exists()) {
-        _injectJsText = await f.readAsString();
+    if (manifest.injectJsFiles.isNotEmpty) {
+      final buf = StringBuffer();
+      for (final rel in manifest.injectJsFiles) {
+        final f = File(p.join(app.installPath, rel));
+        if (await f.exists()) {
+          buf.writeln(await f.readAsString());
+        }
       }
+      final combined = buf.toString().trim();
+      if (combined.isNotEmpty) _injectJsText = combined;
     }
     // Check background CSS registry update without blocking launch.
     ref

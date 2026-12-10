@@ -52,7 +52,28 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+        resourceConfigurations += listOf("en")
         buildConfigField("boolean", "IS_PLAY_FLAVOR", isPlayFlavor.toString())
+    }
+
+    packaging {
+        resources {
+            excludes += listOf(
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "META-INF/DEPENDENCIES",
+                "META-INF/*.kotlin_module",
+                "META-INF/versions/**",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+                "**/*.proto",
+            )
+        }
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 
     signingConfigs {
@@ -98,10 +119,22 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
+            if (project.findProperty("split-per-abi")?.toString() != "true") {
+                ndk {
+                    abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                }
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        debug {
+            if (project.findProperty("split-per-abi")?.toString() != "true") {
+                ndk {
+                    abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+                }
+            }
         }
     }
 }

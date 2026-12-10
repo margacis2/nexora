@@ -3,30 +3,90 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers/core_providers.dart';
-import '../../features/ai_center/ai_center_screen.dart';
+import '../../features/ai_center/ai_center_screen.dart' deferred as ai_mod;
 import '../../features/communication/communication_screen.dart';
-import '../../features/documents/documents_center_screen.dart';
-import '../../features/documents/pdf_tools_screen.dart';
+import '../../features/documents/documents_center_screen.dart' deferred as docs_mod;
+import '../../features/documents/pdf_tools_screen.dart' deferred as pdf_mod;
 import '../../features/explore/explore_screen.dart';
-import '../../features/file_manager/file_manager_screen.dart';
+import '../../features/file_manager/file_manager_screen.dart' deferred as files_mod;
 import '../../features/finance/expenses_screen.dart';
 import '../../features/home/home_screen.dart';
-import '../../features/maps/maps_screen.dart';
-import '../../features/media_center/media_center_screen.dart';
+import '../../features/maps/maps_screen.dart' deferred as maps_mod;
+import '../../features/media_center/media_center_screen.dart' deferred as media_mod;
 import '../../features/miniapp_runtime/miniapp_recents_screen.dart';
-import '../../features/miniapp_runtime/miniapp_runtime_screen.dart';
-import '../../features/miniapp_store/miniapp_store_screen.dart';
-import '../../features/productivity/browser_screen.dart';
+import '../../features/miniapp_runtime/miniapp_runtime_screen.dart' deferred as runtime_mod;
+import '../../features/miniapp_store/miniapp_store_screen.dart' deferred as store_mod;
+import '../../features/productivity/browser_screen.dart' deferred as browser_mod;
 import '../../features/productivity/calculator_screen.dart';
-import '../../features/productivity/calendar_screen.dart';
+import '../../features/productivity/calendar_screen.dart' deferred as cal_mod;
 import '../../features/productivity/converter_screen.dart';
-import '../../features/productivity/image_editor_screen.dart';
+import '../../features/productivity/image_editor_screen.dart' deferred as img_mod;
 import '../../features/productivity/notes_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../shared/widgets/adaptive_shell.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+
+class _DeferredFeatureRoute extends StatefulWidget {
+  const _DeferredFeatureRoute({
+    required this.libraryKey,
+    required this.loader,
+    required this.builder,
+  });
+
+  final String libraryKey;
+  final Future<void> Function() loader;
+  final Widget Function() builder;
+
+  static final Set<String> _loadedKeys = <String>{};
+
+  @override
+  State<_DeferredFeatureRoute> createState() => _DeferredFeatureRouteState();
+}
+
+class _DeferredFeatureRouteState extends State<_DeferredFeatureRoute> {
+  Future<void>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_DeferredFeatureRoute._loadedKeys.contains(widget.libraryKey)) {
+      _future = widget.loader().then((_) {
+        _DeferredFeatureRoute._loadedKeys.add(widget.libraryKey);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_DeferredFeatureRoute._loadedKeys.contains(widget.libraryKey)) {
+      return widget.builder();
+    }
+    return FutureBuilder<void>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.done) {
+          return widget.builder();
+        }
+        return const Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  NexoraSkeletonBox(height: 64),
+                  SizedBox(height: 16),
+                  NexoraSkeletonBox(height: 180),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -91,15 +151,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/store',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'miniapp_store',
-          child: MiniAppStoreScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'store',
+            loader: store_mod.loadLibrary,
+            builder: () => store_mod.MiniAppStoreScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: '/miniapp/:appId',
-        builder: (context, state) => MiniAppRuntimeScreen(
-          appId: Uri.decodeComponent(state.pathParameters['appId'] ?? ''),
+        builder: (context, state) => _DeferredFeatureRoute(
+          libraryKey: 'runtime',
+          loader: runtime_mod.loadLibrary,
+          builder: () => runtime_mod.MiniAppRuntimeScreen(
+            appId: Uri.decodeComponent(state.pathParameters['appId'] ?? ''),
+          ),
         ),
       ),
       GoRoute(
@@ -113,16 +181,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/tools/pdf',
         builder: (context, state) => NexoraModuleScope(
           moduleId: 'pdf_tools',
-          child: PdfToolsScreen(
-            initialFilePath: state.uri.queryParameters['path'],
+          child: _DeferredFeatureRoute(
+            libraryKey: 'pdf',
+            loader: pdf_mod.loadLibrary,
+            builder: () => pdf_mod.PdfToolsScreen(
+              initialFilePath: state.uri.queryParameters['path'],
+            ),
           ),
         ),
       ),
       GoRoute(
         path: '/tools/image-editor',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'image_editor',
-          child: ImageEditorScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'image_editor',
+            loader: img_mod.loadLibrary,
+            builder: () => img_mod.ImageEditorScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -134,17 +210,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/calendar',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'calendar',
-          child: CalendarScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'calendar',
+            loader: cal_mod.loadLibrary,
+            builder: () => cal_mod.CalendarScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: '/tools/browser',
         builder: (context, state) => NexoraModuleScope(
           moduleId: 'browser',
-          child: BrowserScreen(
-            initialUrl: state.uri.queryParameters['url'],
+          child: _DeferredFeatureRoute(
+            libraryKey: 'browser',
+            loader: browser_mod.loadLibrary,
+            builder: () => browser_mod.BrowserScreen(
+              initialUrl: state.uri.queryParameters['url'],
+            ),
           ),
         ),
       ),
@@ -164,23 +248,35 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/media',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'media_center',
-          child: MediaCenterScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'media',
+            loader: media_mod.loadLibrary,
+            builder: () => media_mod.MediaCenterScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: '/documents',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'documents',
-          child: DocumentsCenterScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'documents',
+            loader: docs_mod.loadLibrary,
+            builder: () => docs_mod.DocumentsCenterScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: '/files',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'file_manager',
-          child: FileManagerScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'files',
+            loader: files_mod.loadLibrary,
+            builder: () => files_mod.FileManagerScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -192,16 +288,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/ai',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'ai_center',
-          child: AiCenterScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'ai',
+            loader: ai_mod.loadLibrary,
+            builder: () => ai_mod.AiCenterScreen(),
+          ),
         ),
       ),
       GoRoute(
         path: '/maps',
-        builder: (context, state) => const NexoraModuleScope(
+        builder: (context, state) => NexoraModuleScope(
           moduleId: 'maps',
-          child: MapsScreen(),
+          child: _DeferredFeatureRoute(
+            libraryKey: 'maps',
+            loader: maps_mod.loadLibrary,
+            builder: () => maps_mod.MapsScreen(),
+          ),
         ),
       ),
     ],

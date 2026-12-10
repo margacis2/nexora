@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:nexora/features/ai_center/ai_center_screen.dart';
 import 'package:nexora/features/ai_center/ai_chat_engine.dart';
 import 'package:nexora/features/ai_center/ai_presets.dart';
 import 'package:nexora/features/ai_center/gguf_parser.dart';
+import 'package:nexora/features/ai_center/native_module_installer.dart';
 
 import '../helpers/test_db.dart';
 
@@ -183,9 +185,43 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Qwen2.5 0.5B Instruct (Q4_K_M)'),
       150,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Qwen2.5 0.5B Instruct (Q4_K_M)'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('NativeModuleInstaller verifies SHA-256 and handles install/uninstall',
+      () async {
+    final tmpRoot = Directory.systemTemp.createTempSync('nexora_mod_pack_');
+    addTearDown(() => tmpRoot.deleteSync(recursive: true));
+
+    final sampleBin = File('${tmpRoot.path}/libnexora_llama.so')
+      ..writeAsBytesSync(List<int>.generate(64, (i) => i));
+    final expectedSha = await NativeModuleInstaller.computeFileSha256(sampleBin);
+
+    final installer = NativeModuleInstaller(
+      supportDirProvider: () async => tmpRoot,
+    );
+
+    // Mismatched SHA-256 must be rejected without writing to native_modules
+    await expectLater(
+      () => installer.installLocalFile(
+        sampleBin.path,
+        expectedSha256: '0' * 64,
+      ),
+      throwsFormatException,
+    );
+    expect(await installer.getInstalledPath(), isNull);
+
+    // Valid SHA-256 installs atomically & can be removed cleanly
+    final installed = await installer.installLocalFile(
+      sampleBin.path,
+      expectedSha256: expectedSha,
+    );
+    expect(installed.existsSync(), isTrue);
+    expect(await installer.getInstalledPath(), installed.path);
+    await installer.uninstall();
+    expect(await installer.getInstalledPath(), isNull);
   });
 }

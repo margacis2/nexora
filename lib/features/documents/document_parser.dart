@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:xml/xml.dart';
 
 enum DocumentKind {
   pdf('PDF'),
@@ -175,12 +174,10 @@ class DocumentParser {
     if (docEntry == null) {
       throw const FormatException('Missing word/document.xml in DOCX');
     }
-    final xmlDoc = XmlDocument.parse(
-      utf8.decode(docEntry.content as List<int>, allowMalformed: true),
-    );
+    final xml = utf8.decode(docEntry.content as List<int>, allowMalformed: true);
     final buffer = StringBuffer();
-    for (final para in xmlDoc.findAllElements('w:p')) {
-      final line = para.findAllElements('w:t').map((e) => e.innerText).join();
+    for (final paraXml in _matchTagBlocks(xml, 'w:p')) {
+      final line = _joinTagTexts(paraXml, 'w:t');
       if (line.trim().isNotEmpty) {
         buffer.writeln(line);
         buffer.writeln();
@@ -196,11 +193,10 @@ class DocumentParser {
         .where((f) => f.isFile && f.name == 'xl/sharedStrings.xml')
         .firstOrNull;
     if (sharedEntry != null) {
-      final ssDoc = XmlDocument.parse(
-        utf8.decode(sharedEntry.content as List<int>, allowMalformed: true),
-      );
-      for (final si in ssDoc.findAllElements('si')) {
-        shared.add(si.findAllElements('t').map((e) => e.innerText).join());
+      final ssXml =
+          utf8.decode(sharedEntry.content as List<int>, allowMalformed: true);
+      for (final siXml in _matchTagBlocks(ssXml, 'si')) {
+        shared.add(_joinTagTexts(siXml, 't'));
       }
     }
 
@@ -215,22 +211,26 @@ class DocumentParser {
     if (sheetEntry == null) {
       throw const FormatException('No worksheet XML found in XLSX');
     }
-    final sheetDoc = XmlDocument.parse(
-      utf8.decode(sheetEntry.content as List<int>, allowMalformed: true),
-    );
+    final sheetXml =
+        utf8.decode(sheetEntry.content as List<int>, allowMalformed: true);
     final rows = <List<String>>[];
-    for (final rowEl in sheetDoc.findAllElements('row')) {
+    for (final rowXml in _matchTagBlocks(sheetXml, 'row')) {
       final rowValues = <String>[];
-      for (final c in rowEl.findAllElements('c')) {
-        final type = c.getAttribute('t');
-        final valText = c.findElements('v').firstOrNull?.innerText ?? '';
+      final cellMatches = RegExp(
+        r'<c\b([^>]*?)(?:/>|>([\s\S]*?)</c>)',
+      ).allMatches(rowXml);
+      for (final m in cellMatches) {
+        final attrs = m.group(1) ?? '';
+        final body = m.group(2) ?? '';
+        final type = RegExp(r'\bt\s*=\s*"([^"]*)"').firstMatch(attrs)?.group(1);
+        final valText = _joinTagTexts(body, 'v');
         if (type == 's') {
           final idx = int.tryParse(valText);
           rowValues.add(
             (idx != null && idx >= 0 && idx < shared.length) ? shared[idx] : '',
           );
         } else if (type == 'inlineStr') {
-          rowValues.add(c.findAllElements('t').map((e) => e.innerText).join());
+          rowValues.add(_joinTagTexts(body, 't'));
         } else {
           rowValues.add(valText);
         }
@@ -258,12 +258,13 @@ class DocumentParser {
 
     final buf = StringBuffer();
     for (var i = 0; i < slideFiles.length; i++) {
-      final xmlDoc = XmlDocument.parse(
-        utf8.decode(slideFiles[i].content as List<int>, allowMalformed: true),
+      final xml = utf8.decode(
+        slideFiles[i].content as List<int>,
+        allowMalformed: true,
       );
       buf.writeln('--- Slide ${i + 1} ---');
-      for (final pEl in xmlDoc.findAllElements('a:p')) {
-        final line = pEl.findAllElements('a:t').map((e) => e.innerText).join();
+      for (final pXml in _matchTagBlocks(xml, 'a:p')) {
+        final line = _joinTagTexts(pXml, 'a:t');
         if (line.trim().isNotEmpty) {
           buf.writeln(line);
         }
@@ -271,6 +272,40 @@ class DocumentParser {
       buf.writeln();
     }
     return buf.toString().trim();
+  }
+
+  static Iterable<String> _matchTagBlocks(String xml, String tag) sync* {
+    final esc = RegExp.escape(tag);
+    final rx = RegExp('<$esc(?:\\s[^>]*)?>([\\s\\S]*?)</$esc>');
+    for (final m in rx.allMatches(xml)) {
+      yield m.group(1) ?? '';
+    }
+  }
+
+  static String _joinTagTexts(String xml, String tag) {
+    final esc = RegExp.escape(tag);
+    final rx = RegExp('<$esc(?:\\s[^>]*)?>([\\s\\S]*?)</$esc>');
+    final buf = StringBuffer();
+    for (final m in rx.allMatches(xml)) {
+      buf.write(_unescapeXml(m.group(1) ?? ''));
+    }
+    return buf.toString();
+  }
+
+  static String _unescapeXml(String input) {
+    return input
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&apos;', "'")
+        .replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
+      final cp = int.tryParse(m.group(1)!, radix: 16);
+      return cp == null ? m.group(0)! : String.fromCharCode(cp);
+    }).replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+      final cp = int.tryParse(m.group(1)!);
+      return cp == null ? m.group(0)! : String.fromCharCode(cp);
+    });
   }
 
   /// Helper used for testing or exporting read-only previews to plain text.

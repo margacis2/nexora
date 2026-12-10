@@ -19,6 +19,7 @@ import '../../shared/widgets/nexora_ui_components.dart';
 import 'ai_chat_engine.dart';
 import 'ai_presets.dart';
 import 'gguf_parser.dart';
+import 'native_module_installer.dart';
 import 'nexora_llama_ffi.dart';
 
 /// Offline-first AI Center with 3-step Cloud/Server/GGUF Setup Wizard,
@@ -66,6 +67,10 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
   int _nCtx = 2048;
   int _nThreads = 4;
   String? _optionalLlamaPath;
+  OptionalModulePack? _llamaPackMeta;
+  bool _moduleBusy = false;
+  double _moduleProgress = 0.0;
+  String? _moduleStatus;
   bool _pocketPalInstalled = false;
   bool _laylaInstalled = false;
 
@@ -123,6 +128,7 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
       final convs = await AiChatEngine.loadConversations();
       final mem = await _bridge.getDeviceMemoryInfo();
       final optSo = await NexoraLlamaFfiEngine.findOptionalModulePath();
+      final packMeta = await NativeModuleInstaller.loadBundledLlamaPack();
       final savedCtx = int.tryParse((await _db.getSetting(_ctxKey)) ?? '');
       final savedThr = int.tryParse((await _db.getSetting(_threadsKey)) ?? '');
       final pocket = await _bridge.isPackageInstalled('com.pocketpalai');
@@ -141,6 +147,7 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
         _deviceTotalRamBytes = mem?.totalMemBytes ?? 0;
         _deviceAvailRamBytes = mem?.availMemBytes ?? 0;
         _optionalLlamaPath = optSo;
+        _llamaPackMeta = packMeta;
         if (savedCtx != null) _nCtx = savedCtx;
         if (savedThr != null) _nThreads = savedThr;
         _pocketPalInstalled = pocket;
@@ -1359,6 +1366,77 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
     );
   }
 
+  Future<void> _downloadOptionalLlamaModule() async {
+    final pack = _llamaPackMeta;
+    if (pack == null) return;
+    setState(() {
+      _moduleBusy = true;
+      _moduleProgress = 0;
+      _moduleStatus = 'Downloading ${pack.name}...';
+    });
+    try {
+      final installer = NativeModuleInstaller();
+      final installed = await installer.downloadAndInstall(
+        pack,
+        onProgress: (r, t) {
+          if (mounted && t > 0) setState(() => _moduleProgress = r / t);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _optionalLlamaPath = installed.path;
+        _moduleBusy = false;
+        _moduleStatus = 'Verified SHA-256 & installed ${pack.id}.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _moduleBusy = false;
+        _moduleStatus = 'Module download failed: $e';
+      });
+    }
+  }
+
+  Future<void> _importLocalLlamaSo() async {
+    final picked = await FilePicker.pickFile(
+      dialogTitle: 'Select libnexora_llama.so module',
+    );
+    final pickedPath = picked?.path;
+    if (pickedPath == null) return;
+    setState(() {
+      _moduleBusy = true;
+      _moduleStatus = 'Verifying native module...';
+    });
+    try {
+      final installed = await NativeModuleInstaller().installLocalFile(
+        pickedPath,
+        expectedSha256: _llamaPackMeta?.sha256,
+      );
+      if (!mounted) return;
+      setState(() {
+        _optionalLlamaPath = installed.path;
+        _moduleBusy = false;
+        _moduleStatus =
+            'Verified SHA-256 & loaded ${p.basename(pickedPath)}.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _moduleBusy = false;
+        _moduleStatus = 'Module import rejected: $e';
+      });
+    }
+  }
+
+  Future<void> _removeOptionalLlamaModule() async {
+    await NativeModuleInstaller().uninstall();
+    if (!mounted) return;
+    setState(() {
+      _optionalLlamaPath = null;
+      _moduleStatus = 'Removed optional GGUF engine to free 6.6 MiB.';
+    });
+  }
+
   Widget _buildModelsTab(
     List<AiProvider> providers,
     List<LocalAiModel> localModels,
@@ -1378,16 +1456,50 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'llama.cpp C-ABI (`libnexora_llama.so` arm64 stripped: 6.61 MiB, CPU-only).\n'
+                  'Offline GGUF runtime (`libnexora_llama.so` ~6.61 MiB) is delivered as a separate SHA-256 verified module pack so the core APK stays lean.\n'
+                  'Status: ${_optionalLlamaPath != null ? "Installed at native_modules/arm64-v8a" : "Not installed (cloud/server AI works without download)"}.\n'
                   'PocketPal AI: ${_pocketPalInstalled ? "Detected" : "Not detected"} • '
                   'Layla AI: ${_laylaInstalled ? "Detected" : "Not detected"}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 8),
-                FilledButton.tonalIcon(
-                  onPressed: () => _pickGgufInApp(addImmediately: true),
-                  icon: const Icon(Icons.add_box_outlined, size: 18),
-                  label: const Text('Import Local .gguf File'),
+                if (_moduleBusy) ...[
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(value: _moduleProgress > 0 ? _moduleProgress : null),
+                ],
+                if (_moduleStatus != null) ...[
+                  const SizedBox(height: 6),
+                  Text(_moduleStatus!, style: Theme.of(context).textTheme.bodySmall),
+                ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () => _pickGgufInApp(addImmediately: true),
+                      icon: const Icon(Icons.add_box_outlined, size: 18),
+                      label: const Text('Import Local .gguf File'),
+                    ),
+                    if (_optionalLlamaPath == null) ...[
+                      FilledButton.icon(
+                        onPressed: _moduleBusy || _llamaPackMeta == null
+                            ? null
+                            : _downloadOptionalLlamaModule,
+                        icon: const Icon(Icons.download_rounded, size: 18),
+                        label: const Text('Download GGUF Pack (6.6 MiB)'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _moduleBusy ? null : _importLocalLlamaSo,
+                        icon: const Icon(Icons.extension_outlined, size: 18),
+                        label: const Text('Import .so Pack'),
+                      ),
+                    ] else
+                      OutlinedButton.icon(
+                        onPressed: _moduleBusy ? null : _removeOptionalLlamaModule,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        label: const Text('Remove GGUF Engine'),
+                      ),
+                  ],
                 ),
               ],
             ),

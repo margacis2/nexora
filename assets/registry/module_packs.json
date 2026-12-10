@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "packs": [
+    {
+      "id": "llama-cpp-arm64-v8a",
+      "name": "Local GGUF Runtime (llama.cpp CPU arm64-v8a)",
+      "abi": "arm64-v8a",
+      "version": "1.0.0",
+      "fileName": "libnexora_llama.so",
+      "downloadUrl": "https://github.com/margacis2/nexora-miniapps/releases/download/native-modules-v1/nexora-llama-arm64-v8a.so",
+      "sha256": "0f7cb7e3a2c631600283735fb6844d03f17516c7b80eac506d8e109f88c45c16",
+      "sizeBytes": 6931472,
+      "license": "MIT"
+    }
+  ]
+}

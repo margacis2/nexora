@@ -100,7 +100,7 @@ Computed via subtree symbol/asset summation on non-obfuscated `arm64-v8a` `--ana
 | :--- | ---: | :--- | :--- |
 | `material_ui` | `1,479,734` B | Used in 43 files | **Kept** — required by Flutter 3.50 (`flutter/material.dart` is deprecated in favor of `material_ui`) |
 | `image` | `1,396,817` B | `image_editor_processor.dart` | **Kept** — only image codec/filter engine in APK (no native duplicate bundled; pure-Dart tests rely on it) |
-| `archive` | `589,222` B | Mini-app `.nexora` ZIP, `document_parser.dart`, `file_manager_engine.dart` | **Kept** (will shrink further once File Manager migrates to native `java.util.zip`) |
+| `archive` | `589,222` B | Mini-app `.nexora` ZIP, `document_parser.dart` | **Kept** (File Manager migrated to native `java.util.zip` cleanly) |
 | `flutter_map` | `247,558` B | `maps_screen.dart` (lazy `deferred as`) | **Kept** (zero native `.so` vs ~20 MB MapLibre GL) |
 | `webview_flutter_android` | `146,829` B | `nexora_webview_bridge.dart`, Browser, Mini-App Runtime | **Kept** — system WebView bridge |
 | `riverpod` / `flutter_riverpod` | `108` KB | App-wide state (`29` imports) | **Kept** |
@@ -130,3 +130,4 @@ Computed via subtree symbol/asset summation on non-obfuscated `arm64-v8a` `--ana
 | :--- | ---: | ---: | ---: | :--- |
 | **Milestone 10A Part B Baseline** | `25,271,373` B (`24.10 MiB`) | `23,939,915` B (`22.83 MiB`) | — | Post-diet release APKs |
 | **PDF Module Rebuild** (Pigeon `PdfHostApi`, `SurfaceProducer`, progressive/tile reader, Drive/WPS Library & Tools UI, `ACTION_VIEW` intent filter) | `25,353,885` B (`24.18 MiB`) | `24,087,963` B (`22.97 MiB`) | **`+82,512` B (`+80.6 KiB`, `+0.33%`)** | Zero heavy native libs (uses OS `PdfRenderer`); stays well under 25 MB |
+| **File Manager Rebuild from Scratch** (Deleted legacy Dart engine; Pigeon `FileServiceHostApi`, `NexoraFileJobService` DataSync foreground service, `.nexora_trash`, ES Home/Browser/Analyzer/APK Inspector) | `25,306,649` B (`24.13 MiB`) | `23,827,731` B (`22.72 MiB`) | **`-47,236` B (`-46.1 KiB`, `-0.19%` vs PDF)** | **`arm64-v8a` shrank by 46.1 KiB** despite full native FileService (`java.util.zip`, `StorageManager`, `StatFs`, `MediaStore`); cumulative delta from 10A Part B baseline: `+35,276` B (`+0.14%`) |

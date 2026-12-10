@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var pdfToolboxPlugin: PdfToolboxPlugin
     private lateinit var storagePlugin: NexoraStoragePlugin
+    private lateinit var fileServicePlugin: NexoraFileServicePlugin
     private lateinit var webViewPlugin: NexoraWebViewPlugin
     private lateinit var mediaPlugin: NexoraMediaPlugin
     private lateinit var locationPlugin: NexoraLocationPlugin
@@ -45,6 +46,9 @@ class MainActivity : FlutterActivity() {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
         storagePlugin = NexoraStoragePlugin(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
+        fileServicePlugin = NexoraFileServicePlugin(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
         webViewPlugin = NexoraWebViewPlugin(flutterEngine, applicationContext).also {
@@ -262,6 +266,9 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         if (::pdfToolboxPlugin.isInitialized) {
             pdfToolboxPlugin.dispose()
+        }
+        if (::fileServicePlugin.isInitialized) {
+            fileServicePlugin.dispose()
         }
         if (::locationPlugin.isInitialized) {
             locationPlugin.dispose()

@@ -194,15 +194,42 @@ class AndroidPlatformBridge {
     }
   }
 
-  /// Registers a callback triggered by Android `MainActivity.onTrimMemory`.
-  void setTrimMemoryListener(void Function(int level)? onTrimMemory) {
+  /// Returns any initial `ACTION_VIEW application/pdf` URI passed on cold start.
+  Future<String?> consumePendingPdfIntent() async {
+    if (!isAndroid) return null;
+    try {
+      return await _platformChannel.invokeMethod<String>(
+        'consumePendingPdfIntent',
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Registers listeners for Android `onTrimMemory` and incoming `ACTION_VIEW` PDF URIs.
+  void setPlatformEventListeners({
+    void Function(int level)? onTrimMemory,
+    void Function(String uri)? onOpenPdfUri,
+  }) {
     if (!isAndroid) return;
     _platformChannel.setMethodCallHandler((call) async {
+      final args = call.arguments as Map<dynamic, dynamic>?;
       if (call.method == 'onTrimMemory' && onTrimMemory != null) {
-        final args = call.arguments as Map<dynamic, dynamic>?;
         final level = (args?['level'] as num?)?.toInt() ?? 0;
         onTrimMemory(level);
+      } else if (call.method == 'onOpenPdfUri' && onOpenPdfUri != null) {
+        final uri = args?['uri'] as String?;
+        if (uri != null && uri.isNotEmpty) {
+          onOpenPdfUri(uri);
+        }
       }
     });
+  }
+
+  /// Registers a callback triggered by Android `MainActivity.onTrimMemory`.
+  void setTrimMemoryListener(void Function(int level)? onTrimMemory) {
+    setPlatformEventListeners(onTrimMemory: onTrimMemory);
   }
 }

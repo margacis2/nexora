@@ -36,10 +36,12 @@ class MainActivity : FlutterActivity() {
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingRequestedPermissions: List<String> = emptyList()
     private val permissionRequestCode = 9001
+    private var initialViewPdfUri: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        pdfToolboxPlugin = PdfToolboxPlugin(applicationContext).also {
+        initialViewPdfUri = extractPdfViewUri(intent)
+        pdfToolboxPlugin = PdfToolboxPlugin(applicationContext, flutterEngine.renderer).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
         storagePlugin = NexoraStoragePlugin(this).also {
@@ -193,6 +195,11 @@ class MainActivity : FlutterActivity() {
                             ),
                         )
                     }
+                    "consumePendingPdfIntent" -> {
+                        val uri = initialViewPdfUri
+                        initialViewPdfUri = null
+                        result.success(uri)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -232,7 +239,30 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val uri = extractPdfViewUri(intent)
+        if (uri != null && ::platformChannel.isInitialized) {
+            platformChannel.invokeMethod("onOpenPdfUri", mapOf("uri" to uri))
+        }
+    }
+
+    private fun extractPdfViewUri(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        val data = intent.data ?: return null
+        val mime = intent.type?.lowercase() ?: ""
+        val uriStr = data.toString()
+        if (mime == "application/pdf" || uriStr.lowercase().endsWith(".pdf") || uriStr.startsWith("content://")) {
+            return uriStr
+        }
+        return null
+    }
+
     override fun onDestroy() {
+        if (::pdfToolboxPlugin.isInitialized) {
+            pdfToolboxPlugin.dispose()
+        }
         if (::locationPlugin.isInitialized) {
             locationPlugin.dispose()
         }

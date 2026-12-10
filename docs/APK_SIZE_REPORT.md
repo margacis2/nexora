@@ -112,7 +112,7 @@ Computed via subtree symbol/asset summation on non-obfuscated `arm64-v8a` `--ana
 | `video_player` | `23,675` B | Video player via Media3 ExoPlayer | **Kept** |
 | `xml` (+ `petitparser`) | `0` B | Replaced by pure-Dart XML tag scanner in `document_parser.dart` | **Removed** (`-145,303` B combined AOT savings) |
 | `dio`, `crypto`, `cryptography`, `flutter_secure_storage`, `flutter_local_notifications`, `path_provider`, `path`, `intl`, `file_picker`, `share_plus`, `url_launcher`, `webview_flutter`, `latlong2` | `< 75` KB each | Core networking, SHA-256, AES-GCM, Keystore, notifications, intents, location | **Kept** |
-| `flutter_launcher_icons`, `flutter_native_splash` | `0` B runtime | Android launcher/splash dev-time asset generators (`dev_dependencies` only) | **Dev-only** (zero runtime APK footprint) |
+| `flutter_launcher_icons`, `flutter_native_splash`, `pigeon` | `0` B runtime | Dev-time icon/splash generators and Pigeon codegen (`dev_dependencies` only) | **Dev-only** (zero runtime package footprint) |
 
 ---
 
@@ -121,3 +121,12 @@ Computed via subtree symbol/asset summation on non-obfuscated `arm64-v8a` `--ana
 1. **Optional AI Pack (`llama.cpp`):** `libnexora_llama.so` (`6,931,472` B, SHA-256 `0f7cb7e3a2c631600283735fb6844d03f17516c7b80eac506d8e109f88c45c16`) lives in `native/llama_bridge/prebuilt/arm64-v8a/libnexora_llama.so` + [`scripts/build_module_packs.dart`](../scripts/build_module_packs.dart) and is downloaded/imported on demand by `NativeModuleInstaller` into `<appSupport>/native_modules/arm64-v8a/`.
 2. **Deferred Module Loading:** Heavy route modules (`miniapp_store`, `miniapp_runtime`, `pdf_tools`, `image_editor`, `calendar`, `browser`, `media_center`, `documents`, `file_manager`, `ai_center`, `maps`) use Dart `deferred as` in `lib/app/router/app_router.dart` so cold startup avoids initializing unused feature libraries.
 3. **Android Gradle / Packaging Hardening:** `android.enableR8.fullMode=true`, `android.nonTransitiveRClass=true`, `resourceConfigurations += listOf("en")`, `isMinifyEnabled = true`, `isShrinkResources = true`, `useLegacyPackaging = false`, `META-INF/*.kotlin_module` / `LICENSE*` / `DebugProbesKt.bin` / `**/*.proto` excludes, and release ABI restriction (`armeabi-v7a`, `arm64-v8a`).
+
+---
+
+## 7. Incremental Feature Size Tracking (Post-10A Baseline `25,271,373` B `arm64-v8a`)
+
+| Feature Section | `arm64-v8a` Size | `armeabi-v7a` Size | `arm64-v8a` Delta | Notes |
+| :--- | ---: | ---: | ---: | :--- |
+| **Milestone 10A Part B Baseline** | `25,271,373` B (`24.10 MiB`) | `23,939,915` B (`22.83 MiB`) | — | Post-diet release APKs |
+| **PDF Module Rebuild** (Pigeon `PdfHostApi`, `SurfaceProducer`, progressive/tile reader, Drive/WPS Library & Tools UI, `ACTION_VIEW` intent filter) | `25,353,885` B (`24.18 MiB`) | `24,087,963` B (`22.97 MiB`) | **`+82,512` B (`+80.6 KiB`, `+0.33%`)** | Zero heavy native libs (uses OS `PdfRenderer`); stays well under 25 MB |

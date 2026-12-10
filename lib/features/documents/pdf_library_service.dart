@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' as ui;
 
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
@@ -79,9 +80,10 @@ class PdfLibraryService {
   PdfLibraryService({
     required AppDatabase database,
     required StoragePermissionService storageService,
-    this.pdfBridge = const PdfPlatformBridge(),
+    PdfPlatformBridge? pdfBridge,
   })  : _db = database,
-        _storage = storageService;
+        _storage = storageService,
+        pdfBridge = pdfBridge ?? const PdfPlatformBridge();
 
   final AppDatabase _db;
   final StoragePermissionService _storage;
@@ -219,10 +221,11 @@ class PdfLibraryService {
 
     await thumbnailCacheDir.create(recursive: true);
     final keyHash = item.path.hashCode.toUnsigned(32).toRadixString(16);
-    final targetPath = p.join(thumbnailCacheDir.path, 'pdf_$keyHash.png');
+    final targetPath = p.join(thumbnailCacheDir.path, 'pdf_$keyHash.webp');
     final res = await pdfBridge.renderThumbnail(
       path: item.path,
       outputPath: targetPath,
+      maxWidth: 160,
     );
     if (res == null) {
       return (pageCount: item.pageCount ?? 0, thumbnailPath: null);
@@ -233,5 +236,73 @@ class PdfLibraryService {
       thumbnailPath: res.thumbnailPath,
     );
     return (pageCount: res.pageCount, thumbnailPath: res.thumbnailPath);
+  }
+
+  static String _zoomSettingKey(String path) =>
+      'pdf_last_zoom_${path.hashCode.toUnsigned(32).toRadixString(16)}';
+
+  Future<double> loadLastZoom(String path) async {
+    final raw = await _db.getSetting(_zoomSettingKey(path));
+    return (double.tryParse(raw ?? '') ?? 1.0).clamp(1.0, 5.0);
+  }
+
+  Future<void> saveLastZoom(String path, double zoom) {
+    return _db.setSetting(_zoomSettingKey(path), zoom.toStringAsFixed(2));
+  }
+}
+
+/// GPU-backed `ui.Image` LRU cache used for raw RGBA page rendering paths
+/// and thumbnail previews, disposing evicted GPU handles cleanly.
+class PdfUiImageLruCache {
+  PdfUiImageLruCache({
+    this.maxEntries = 10,
+    this.maxBytes = 48 * 1024 * 1024,
+  });
+
+  final int maxEntries;
+  final int maxBytes;
+
+  final LinkedHashMap<String, ({ui.Image image, int byteSize})> _entries =
+      LinkedHashMap();
+  int _totalBytes = 0;
+
+  int get length => _entries.length;
+  int get totalBytes => _totalBytes;
+
+  ui.Image? get(String key) {
+    final hit = _entries.remove(key);
+    if (hit != null) {
+      _entries[key] = hit;
+      return hit.image;
+    }
+    return null;
+  }
+
+  void put(String key, ui.Image image) {
+    final byteSize = image.width * image.height * 4;
+    final prev = _entries.remove(key);
+    if (prev != null) {
+      _totalBytes -= prev.byteSize;
+      prev.image.dispose();
+    }
+    _entries[key] = (image: image, byteSize: byteSize);
+    _totalBytes += byteSize;
+    while ((_entries.length > maxEntries || _totalBytes > maxBytes) &&
+        _entries.isNotEmpty) {
+      final oldestKey = _entries.keys.first;
+      final removed = _entries.remove(oldestKey);
+      if (removed != null) {
+        _totalBytes -= removed.byteSize;
+        removed.image.dispose();
+      }
+    }
+  }
+
+  void clear() {
+    for (final v in _entries.values) {
+      v.image.dispose();
+    }
+    _entries.clear();
+    _totalBytes = 0;
   }
 }

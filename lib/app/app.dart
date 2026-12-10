@@ -18,12 +18,39 @@ class NexoraApp extends ConsumerStatefulWidget {
 class _NexoraAppState extends ConsumerState<NexoraApp>
     with WidgetsBindingObserver {
   late final MiniAppSessionManager _sessionManager;
+  bool _intentHandled = false;
 
   @override
   void initState() {
     super.initState();
     _sessionManager = ref.read(miniAppSessionManagerProvider);
     WidgetsBinding.instance.addObserver(this);
+    final bridge = ref.read(androidPlatformBridgeProvider);
+    bridge.setPlatformEventListeners(
+      onTrimMemory: _sessionManager.handleTrimMemory,
+      onOpenPdfUri: _openIncomingPdfUri,
+    );
+  }
+
+  void _openIncomingPdfUri(String uri) {
+    if (!mounted) return;
+    final router = ref.read(appRouterProvider);
+    router.push('/tools/pdf?path=${Uri.encodeComponent(uri)}');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_intentHandled) return;
+    _intentHandled = true;
+    final bridge = ref.read(androidPlatformBridgeProvider);
+    bridge.consumePendingPdfIntent().then((uri) {
+      if (uri != null && uri.isNotEmpty && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _openIncomingPdfUri(uri);
+        });
+      }
+    });
   }
 
   @override

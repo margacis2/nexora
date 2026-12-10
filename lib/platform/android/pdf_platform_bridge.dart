@@ -2,36 +2,128 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
-/// Bridges Flutter to [PdfToolboxPlugin] (`android.graphics.pdf.PdfRenderer` +
-/// `PdfDocument`) with pure-Dart fallback search for basic uncompressed streams.
+import 'pdf_api.g.dart';
+
+export 'pdf_api.g.dart'
+    show
+        PdfOpenResult,
+        PdfPageSize,
+        PdfRenderResult,
+        PdfSearchResult,
+        PdfThumbnailResult,
+        PdfTileRequest;
+
+/// Typed Flutter-to-Android PDF bridge powered by Pigeon (`PdfHostApi`),
+/// supporting persistent open `PdfRenderer` sessions, progressive + tile renders
+/// over `TextureRegistry.SurfaceProducer` or raw RGBA pixels, and document ops.
 class PdfPlatformBridge {
-  const PdfPlatformBridge();
+  const PdfPlatformBridge({this.api});
 
-  static const MethodChannel _channel = MethodChannel('com.nexora.app/pdf');
+  final PdfHostApi? api;
+  PdfHostApi get _resolvedApi => api ?? PdfHostApi();
 
   bool get isAndroid => !kIsWeb && Platform.isAndroid;
+  bool get isBridgeAvailable => api != null || isAndroid;
 
-  Future<int> getPageCount(String path) async {
-    if (!isAndroid) return 0;
-    final res = await _channel.invokeMethod<int>('getPageCount', {'path': path});
-    return res ?? 0;
+  Future<PdfOpenResult> openDocument(
+    String path, {
+    String? password,
+  }) async {
+    if (!isBridgeAvailable) {
+      return PdfOpenResult(
+        sessionId: '',
+        pageCount: 0,
+        isEncrypted: false,
+        requiresPassword: false,
+        errorMessage: 'Native PdfRenderer is only active on Android.',
+      );
+    }
+    return _resolvedApi.openDocument(path, password);
   }
 
-  Future<Uint8List?> renderPage({
-    required String path,
+  Future<void> closeDocument(String sessionId) async {
+    if (!isBridgeAvailable || sessionId.isEmpty) return;
+    try {
+      await _resolvedApi.closeDocument(sessionId);
+    } catch (_) {}
+  }
+
+  Future<PdfPageSize?> getPageSize(String sessionId, int pageIndex) async {
+    if (!isBridgeAvailable || sessionId.isEmpty) return null;
+    try {
+      return await _resolvedApi.getPageSize(sessionId, pageIndex);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<PdfRenderResult?> renderPageTile({
+    required String sessionId,
+    required int slotId,
     required int pageIndex,
-    int targetWidth = 1080,
-    int rotation = 0,
+    required int targetWidthPx,
+    required int targetHeightPx,
+    int rotationDeg = 0,
+    double cropLeft = 0.0,
+    double cropTop = 0.0,
+    double cropRight = 1.0,
+    double cropBottom = 1.0,
+    int generation = 0,
+    bool useTexture = true,
   }) async {
-    if (!isAndroid) return null;
-    return _channel.invokeMethod<Uint8List>('renderPage', {
-      'path': path,
-      'pageIndex': pageIndex,
-      'targetWidth': targetWidth,
-      'rotation': rotation,
-    });
+    if (!isBridgeAvailable || sessionId.isEmpty) return null;
+    return _resolvedApi.renderPage(
+      PdfTileRequest(
+        sessionId: sessionId,
+        slotId: slotId,
+        pageIndex: pageIndex,
+        targetWidthPx: targetWidthPx,
+        targetHeightPx: targetHeightPx,
+        rotationDeg: rotationDeg,
+        cropLeft: cropLeft,
+        cropTop: cropTop,
+        cropRight: cropRight,
+        cropBottom: cropBottom,
+        generation: generation,
+        useTexture: useTexture,
+      ),
+    );
+  }
+
+  Future<void> cancelSlotRenders({
+    required String sessionId,
+    required int slotId,
+    required int minGeneration,
+  }) async {
+    if (!isBridgeAvailable || sessionId.isEmpty) return;
+    try {
+      await _resolvedApi.cancelSlotRenders(sessionId, slotId, minGeneration);
+    } catch (_) {}
+  }
+
+  Future<void> releaseTextureSlot(int slotId) async {
+    if (!isBridgeAvailable) return;
+    try {
+      await _resolvedApi.releaseTextureSlot(slotId);
+    } catch (_) {}
+  }
+
+  Future<void> clearMemoryCache() async {
+    if (!isBridgeAvailable) return;
+    try {
+      await _resolvedApi.clearMemoryCache();
+    } catch (_) {}
+  }
+
+  /// Legacy helper opening briefly if only count is needed cleanly.
+  Future<int> getPageCount(String path) async {
+    if (!isBridgeAvailable) return 0;
+    final opened = await openDocument(path);
+    if (opened.sessionId.isNotEmpty) {
+      await closeDocument(opened.sessionId);
+    }
+    return opened.pageCount;
   }
 
   /// Searches PDF text via Android 15+ `PdfRenderer.Page.getTextContents()` when
@@ -39,32 +131,32 @@ class PdfPlatformBridge {
   Future<({bool exactPageMatch, List<int> pages})> searchText({
     required String path,
     required String query,
+    String? password,
   }) async {
     if (query.trim().isEmpty) return (exactPageMatch: true, pages: <int>[]);
-    if (isAndroid) {
+    if (isBridgeAvailable) {
       try {
-        final raw = await _channel.invokeMapMethod<String, Object?>(
-          'searchText',
-          {'path': path, 'query': query},
-        );
-        if (raw != null && raw['supported'] == true) {
-          final matches = (raw['matches'] as List<dynamic>? ?? const [])
-              .whereType<int>()
-              .toList();
-          return (exactPageMatch: true, pages: matches);
+        final res = await _resolvedApi.searchText(path, query, password);
+        if (res.supported) {
+          return (exactPageMatch: true, pages: res.matchingPages);
         }
       } catch (_) {}
     }
 
-    // Fallback scan for uncompressed PDF literal text strings `(text)`
-    try {
-      final bytes = await File(path).readAsBytes();
-      final rawText = latin1.decode(bytes, allowInvalid: true).toLowerCase();
-      final found = rawText.contains(query.trim().toLowerCase());
-      return (exactPageMatch: false, pages: found ? [0] : <int>[]);
-    } catch (_) {
-      return (exactPageMatch: false, pages: <int>[]);
+    // Fallback scan for uncompressed PDF literal text strings
+    if (!path.startsWith('content://')) {
+      try {
+        final f = File(path);
+        if (await f.exists() && await f.length() <= 32 * 1024 * 1024) {
+          final bytes = await f.readAsBytes();
+          final rawText =
+              latin1.decode(bytes, allowInvalid: true).toLowerCase();
+          final found = rawText.contains(query.trim().toLowerCase());
+          return (exactPageMatch: false, pages: found ? [0] : <int>[]);
+        }
+      } catch (_) {}
     }
+    return (exactPageMatch: false, pages: <int>[]);
   }
 
   Future<String> exportTransformedPdf({
@@ -73,24 +165,19 @@ class PdfPlatformBridge {
     required List<int> rotations,
     required String outputPath,
   }) async {
-    final res = await _channel.invokeMethod<String>('exportTransformedPdf', {
-      'sourcePath': sourcePath,
-      'pageIndices': pageIndices,
-      'rotations': rotations,
-      'outputPath': outputPath,
-    });
-    return res ?? outputPath;
+    return _resolvedApi.exportTransformedPdf(
+      sourcePath,
+      pageIndices,
+      rotations,
+      outputPath,
+    );
   }
 
   Future<String> mergePdfs({
     required List<String> sourcePaths,
     required String outputPath,
   }) async {
-    final res = await _channel.invokeMethod<String>('mergePdfs', {
-      'sourcePaths': sourcePaths,
-      'outputPath': outputPath,
-    });
-    return res ?? outputPath;
+    return _resolvedApi.mergePdfs(sourcePaths, outputPath);
   }
 
   Future<List<String>> splitPdf({
@@ -98,34 +185,18 @@ class PdfPlatformBridge {
     required String outputDir,
     required String baseName,
   }) async {
-    final res = await _channel.invokeListMethod<String>('splitPdf', {
-      'sourcePath': sourcePath,
-      'outputDir': outputDir,
-      'baseName': baseName,
-    });
-    return res ?? const [];
+    return _resolvedApi.splitPdf(sourcePath, outputDir, baseName);
   }
 
   Future<({int pageCount, String thumbnailPath})?> renderThumbnail({
     required String path,
     required String outputPath,
-    int maxWidth = 260,
+    int maxWidth = 160,
   }) async {
-    if (!isAndroid) return null;
+    if (!isBridgeAvailable) return null;
     try {
-      final raw = await _channel.invokeMapMethod<String, Object?>(
-        'renderThumbnail',
-        {
-          'path': path,
-          'outputPath': outputPath,
-          'maxWidth': maxWidth,
-        },
-      );
-      if (raw == null) return null;
-      return (
-        pageCount: (raw['pageCount'] as num?)?.toInt() ?? 0,
-        thumbnailPath: (raw['thumbnailPath'] as String?) ?? outputPath,
-      );
+      final res = await _resolvedApi.renderThumbnail(path, outputPath, maxWidth);
+      return (pageCount: res.pageCount, thumbnailPath: res.thumbnailPath);
     } catch (_) {
       return null;
     }
@@ -137,23 +208,13 @@ class PdfPlatformBridge {
     int quality = 65,
     double scale = 1.2,
   }) async {
-    final res = await _channel.invokeMethod<String>('compressPdf', {
-      'sourcePath': sourcePath,
-      'outputPath': outputPath,
-      'quality': quality,
-      'scale': scale,
-    });
-    return res ?? outputPath;
+    return _resolvedApi.compressPdf(sourcePath, outputPath, quality, scale);
   }
 
   Future<String> imagesToPdf({
     required List<String> imagePaths,
     required String outputPath,
   }) async {
-    final res = await _channel.invokeMethod<String>('imagesToPdf', {
-      'imagePaths': imagePaths,
-      'outputPath': outputPath,
-    });
-    return res ?? outputPath;
+    return _resolvedApi.imagesToPdf(imagePaths, outputPath);
   }
 }

@@ -150,6 +150,9 @@ void main() {
       'https://scontent.cdninstagram.com/v/t51.2885-15/img.jpg',
       'https://m.facebook.com/login.php',
       'https://edge-chat.fbcdn.net/data',
+      'https://www.google.com/recaptcha/enterprise/anchor',
+      'https://www.gstatic.com/recaptcha/releases/v1/recaptcha.js',
+      'https://www.recaptcha.net/recaptcha/api.js',
     ]) {
       expect(
         MiniAppNavigationPolicy.evaluateNavigation(
@@ -227,7 +230,7 @@ void main() {
         expectedSha256: pkgInspect.sha256Hex,
         sourceUrl: 'local:instagram.nexora',
       );
-      expect(pkgInstalled.version, '1.0.0');
+      expect(pkgInstalled.version, pkgInspect.manifest.version);
     }
 
     // Zip-Slip path traversal must still reject cleanly on inspect

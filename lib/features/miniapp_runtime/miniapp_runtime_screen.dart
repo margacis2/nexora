@@ -260,6 +260,16 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
             uri: uri,
             localOrigin: server?.origin,
           );
+          if (!req.isMainFrame) {
+            // Allow HTTPS embedded iframes (e.g. Google reCAPTCHA, OAuth widgets)
+            // without popping external-browser dialogs, while blocking custom
+            // schemes and insecure http:// subframes.
+            if (decision == MiniAppNavDecision.blockCustomScheme ||
+                decision == MiniAppNavDecision.blockDisallowed) {
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          }
           switch (decision) {
             case MiniAppNavDecision.allowInWebView:
               return NavigationDecision.navigate;

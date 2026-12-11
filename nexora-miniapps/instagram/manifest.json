@@ -1,7 +1,7 @@
 {
   "id": "com.nexora.miniapp.instagram",
   "name": "Instagram",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "cssVersion": 1,
   "developer": "NEXORA Community",
   "description": "Official Instagram mobile web experience inside NEXORA's isolated webapp runtime.",
@@ -14,7 +14,14 @@
     "*.cdninstagram.com",
     "*.fbcdn.net",
     "facebook.com",
-    "*.facebook.com"
+    "*.facebook.com",
+    "*.fbsbx.com",
+    "*.meta.com",
+    "google.com",
+    "*.google.com",
+    "recaptcha.net",
+    "*.recaptcha.net",
+    "*.gstatic.com"
   ],
   "permissions": [
     "camera",

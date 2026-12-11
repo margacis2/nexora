@@ -286,9 +286,18 @@ class NexoraWebViewPlugin(
         }
 
         try {
-            val cookies = CookieManager.getInstance()
+            val cookies = if (!profileName.isNullOrBlank() &&
+                profileName != "nexora_browser" &&
+                runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
+            ) {
+                runCatching { WebViewCompat.getProfile(webView).cookieManager }.getOrNull()
+                    ?: CookieManager.getInstance()
+            } else {
+                CookieManager.getInstance()
+            }
             cookies.setAcceptCookie(acceptCookies)
             cookies.setAcceptThirdPartyCookies(webView, acceptCookies && acceptThirdPartyCookies)
+            cookies.flush()
         } catch (_: Throwable) {
         }
 

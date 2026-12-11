@@ -13,9 +13,11 @@ import 'package:nexora/core/miniapp_installer/miniapp_installer_service.dart';
 import 'package:nexora/core/miniapp_installer/miniapp_manifest.dart';
 import 'package:nexora/core/miniapp_runtime/miniapp_navigation_policy.dart';
 import 'package:nexora/core/security/security_service.dart';
+import 'package:nexora/features/miniapp_runtime/miniapp_runtime_screen.dart';
 import 'package:nexora/features/miniapp_store/miniapp_import_helper.dart';
 import 'package:nexora/features/miniapp_store/miniapp_store_screen.dart';
 import 'package:nexora/features/settings/settings_screen.dart';
+import 'package:nexora/platform/android/nexora_webview_bridge.dart';
 
 import '../helpers/test_db.dart';
 
@@ -330,5 +332,89 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  test('NexoraUserAgents.buildMobileChromeUserAgent strips wv and Version/4.0 tokens',
+      () {
+    const rawWebViewUa =
+        'Mozilla/5.0 (Linux; Android 14; SM-S918B Build/UP1A.231005.007; wv) '
+        'AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/134.0.6998.135 Mobile Safari/537.36';
+    final cleaned = NexoraUserAgents.buildMobileChromeUserAgent(rawWebViewUa);
+
+    expect(cleaned, isNot(contains('; wv')));
+    expect(cleaned, isNot(contains('wv)')));
+    expect(cleaned, isNot(contains('Version/4.0')));
+    expect(cleaned, contains('Chrome/134.0.6998.135 Mobile Safari/537.36'));
+
+    final fallback = NexoraUserAgents.buildMobileChromeUserAgent(null);
+    expect(fallback, NexoraUserAgents.mobileChromeAndroid);
+    expect(fallback, isNot(contains('wv')));
+    expect(fallback, isNot(contains('Version/4.0')));
+  });
+
+  testWidgets(
+      'Cookie flush is invoked on AppLifecycleState.paused and MiniAppWebViewDebugScreen',
+      (tester) async {
+    final flushCalls = <int?>[];
+    NexoraWebViewBridge.instance.testFlushOverride = (id) async {
+      flushCalls.add(id);
+      return true;
+    };
+    addTearDown(() {
+      NexoraWebViewBridge.instance.testFlushOverride = null;
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: MiniAppRuntimeScreen(appId: 'com.nexora.miniapp.missing'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Simulate Android onPause lifecycle event, then resume frame scheduling.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(flushCalls.length, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    // Verify debug screen renders cookie count, 3P cookie state, UA, and flush button.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MiniAppWebViewDebugScreen(
+          webViewId: 42,
+          appName: 'Instagram',
+          initialInfoOverride: WebViewDebugInfo(
+            cookieCount: 7,
+            acceptCookies: true,
+            acceptThirdPartyCookies: true,
+            userAgent: NexoraUserAgents.mobileChromeAndroid,
+            profileName: 'nexora_app_com.nexora.miniapp.instagram',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('Enabled'), findsNWidgets(2));
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is SelectableText &&
+            w.data == NexoraUserAgents.mobileChromeAndroid,
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Flush Cookies Now'));
+    await tester.pump();
+    expect(flushCalls, contains(42));
   });
 }

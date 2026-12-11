@@ -16,6 +16,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../../app/providers/core_providers.dart';
 import '../../app/theme/nexora_theme.dart';
 import '../../core/database/app_database.dart';
+import '../../core/logging/nexora_logger.dart';
 import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_runtime/miniapp_bridge_handler.dart';
 import '../../core/miniapp_runtime/miniapp_local_server.dart';
@@ -37,7 +38,8 @@ class MiniAppRuntimeScreen extends ConsumerStatefulWidget {
       _MiniAppRuntimeScreenState();
 }
 
-class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
+class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
+    with WidgetsBindingObserver {
   InstalledMiniApp? _app;
   MiniAppManifest? _manifest;
   MiniAppLocalOriginServer? _server;
@@ -63,12 +65,22 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sessionManager = ref.read(miniAppSessionManagerProvider);
     _bootMiniApp();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      NexoraWebViewBridge.instance.flushCookies(_webViewId);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (_webViewId != null) {
       NexoraWebViewBridge.instance.detachCallbacks(_webViewId!);
     }
@@ -267,6 +279,10 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
             // schemes and insecure http:// subframes.
             if (decision == MiniAppNavDecision.blockCustomScheme ||
                 decision == MiniAppNavDecision.blockDisallowed) {
+              NexoraLogger.info(
+                'MiniAppNav',
+                'Blocked subframe host: ${uri.host.isEmpty ? uri.scheme : uri.host}',
+              );
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;
@@ -275,12 +291,24 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
             case MiniAppNavDecision.allowInWebView:
               return NavigationDecision.navigate;
             case MiniAppNavDecision.blockCustomScheme:
+              NexoraLogger.info(
+                'MiniAppNav',
+                'Blocked custom-scheme host: ${uri.host.isEmpty ? uri.scheme : uri.host}',
+              );
               _handleBlockedCustomScheme(uri);
               return NavigationDecision.prevent;
             case MiniAppNavDecision.openInBrowserOrConfirm:
+              NexoraLogger.info(
+                'MiniAppNav',
+                'Blocked external-host navigation: ${uri.host.isEmpty ? uri.scheme : uri.host}',
+              );
               _confirmOpenInBrowser(uri, manifest);
               return NavigationDecision.prevent;
             case MiniAppNavDecision.blockDisallowed:
+              NexoraLogger.info(
+                'MiniAppNav',
+                'Blocked disallowed host: ${uri.host.isEmpty ? uri.scheme : uri.host}',
+              );
               _showNotice(
                 'Blocked request to ${uri.host.isEmpty ? uri.scheme : uri.host}.',
               );
@@ -782,6 +810,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
   }
 
   Future<void> _minimizeToRecents() async {
+    await NexoraWebViewBridge.instance.flushCookies(_webViewId);
     Uint8List? snap;
     if (_webViewId != null) {
       snap = await NexoraWebViewBridge.instance.captureSnapshot(_webViewId!);
@@ -994,6 +1023,23 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
                   _showPermissionsSheet();
                 },
               ),
+              if (_webViewId != null)
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: const Text('WebView Debug Info'),
+                  onTap: () {
+                    final id = _webViewId!;
+                    Navigator.pop(ctx);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MiniAppWebViewDebugScreen(
+                          webViewId: id,
+                          appName: app.name,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               if (_currentUrl != null && _currentUrl!.startsWith('https://'))
                 ListTile(
                   leading: const Icon(Icons.open_in_browser_rounded),
@@ -1090,6 +1136,26 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
                       },
                     ),
                 const SizedBox(height: 8),
+                if (_webViewId != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.bug_report_outlined, size: 18),
+                      label: const Text('WebView Debug Info'),
+                      onPressed: () {
+                        final id = _webViewId!;
+                        Navigator.pop(ctx);
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => MiniAppWebViewDebugScreen(
+                              webViewId: id,
+                              appName: app.name,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           );
@@ -1460,6 +1526,163 @@ class _ExternalMiniAppView extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Diagnostic screen showing live cookie count for `instagram.com`,
+/// third-party cookie state, active User-Agent, and storage flags.
+class MiniAppWebViewDebugScreen extends StatefulWidget {
+  const MiniAppWebViewDebugScreen({
+    super.key,
+    required this.webViewId,
+    required this.appName,
+    this.domain = 'https://www.instagram.com',
+    this.initialInfoOverride,
+  });
+
+  final int webViewId;
+  final String appName;
+  final String domain;
+  final WebViewDebugInfo? initialInfoOverride;
+
+  @override
+  State<MiniAppWebViewDebugScreen> createState() =>
+      _MiniAppWebViewDebugScreenState();
+}
+
+class _MiniAppWebViewDebugScreenState extends State<MiniAppWebViewDebugScreen> {
+  WebViewDebugInfo? _info;
+  bool _loading = true;
+  bool _flushing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialInfoOverride != null) {
+      _info = widget.initialInfoOverride;
+      _loading = false;
+    } else {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final info = await NexoraWebViewBridge.instance.getWebViewDebugInfo(
+      widget.webViewId,
+      domain: widget.domain,
+    );
+    if (mounted) {
+      setState(() {
+        _info = info;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _flushNow() async {
+    setState(() => _flushing = true);
+    await NexoraWebViewBridge.instance.flushCookies(widget.webViewId);
+    if (mounted) {
+      setState(() => _flushing = false);
+      await _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _info;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${widget.appName} Debug'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(NexoraTokens.spaceMd),
+              children: [
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        title: const Text('Cookies for instagram.com'),
+                        subtitle: Text(widget.domain),
+                        trailing: Text(
+                          '${info?.cookieCount ?? 0}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        title: const Text('Third-Party Cookies'),
+                        trailing: Text(
+                          (info?.acceptThirdPartyCookies ?? false)
+                              ? 'Enabled'
+                              : 'Disabled',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: (info?.acceptThirdPartyCookies ?? false)
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        title: const Text('First-Party Cookies'),
+                        trailing: Text(
+                          (info?.acceptCookies ?? false)
+                              ? 'Enabled'
+                              : 'Disabled',
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        title: const Text('Profile Jar'),
+                        subtitle: Text(info?.profileName ?? 'unavailable'),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        title: const Text('Active User-Agent'),
+                        subtitle: SelectableText(
+                          info?.userAgent.isNotEmpty == true
+                              ? info!.userAgent
+                              : 'Not attached',
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        title: const Text('Storage & Mixed Content'),
+                        subtitle: Text(
+                          'DOM/IndexedDB: ${info?.domStorageEnabled ?? false} • '
+                          'DB: ${info?.databaseEnabled ?? false} • '
+                          'MixedContentMode: ${info?.mixedContentMode ?? -1}',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _flushing ? null : _flushNow,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(
+                    _flushing ? 'Flushing...' : 'Flush Cookies Now',
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

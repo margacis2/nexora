@@ -250,6 +250,28 @@ class NexoraWebViewPlugin(
                     }
                 }
 
+                "flushCookies" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    if (webViewId >= 0) {
+                        val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                        flushCookiesForView(webView, webViewId)
+                    } else {
+                        flushAllCookies()
+                    }
+                    result.success(true)
+                }
+
+                "getWebViewDebugInfo" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    val domain = call.argument<String>("domain") ?: "https://www.instagram.com"
+                    val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                    if (webView == null) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    result.success(readWebViewDebugInfo(webView, webViewId, domain))
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -289,31 +311,25 @@ class NexoraWebViewPlugin(
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.mediaPlaybackRequiresUserGesture = false
         settings.setSupportMultipleWindows(interceptPopups)
         settings.javaScriptCanOpenWindowsAutomatically = interceptPopups
         if (userAgent == MOBILE_CHROME_MATCHED_SENTINEL) {
             val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
-            settings.userAgentString = defaultUa
-                .replace("; wv", "")
-                .replace(Regex("Version/\\d+\\.\\d+\\s*"), "")
-                .trim()
+            settings.userAgentString = buildCleanMobileChromeUserAgent(defaultUa)
         } else if (!userAgent.isNullOrBlank()) {
-            settings.userAgentString = userAgent
+            settings.userAgentString = buildCleanMobileChromeUserAgent(userAgent)
         }
 
+        val isIncognito = profileName?.startsWith("nexora_incognito_") == true
         try {
-            val cookies = if (!profileName.isNullOrBlank() &&
-                profileName != "nexora_browser" &&
-                runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
-            ) {
-                runCatching { WebViewCompat.getProfile(webView).cookieManager }.getOrNull()
-                    ?: CookieManager.getInstance()
-            } else {
-                CookieManager.getInstance()
-            }
+            val cookies = cookieManagerForView(webView, profileName)
             cookies.setAcceptCookie(acceptCookies)
-            cookies.setAcceptThirdPartyCookies(webView, acceptCookies && acceptThirdPartyCookies)
+            cookies.setAcceptThirdPartyCookies(
+                webView,
+                acceptCookies && acceptThirdPartyCookies && !isIncognito,
+            )
             cookies.flush()
         } catch (_: Throwable) {
         }
@@ -397,19 +413,77 @@ class NexoraWebViewPlugin(
         }
     }
 
+    private fun buildCleanMobileChromeUserAgent(rawUa: String): String {
+        return rawUa
+            .replace(Regex(";\\s*wv\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\bwv\\s*;", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("Version/\\d+(?:\\.\\d+)*\\s*", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+    }
+
+    private fun cookieManagerForView(webView: WebView, profileName: String?): CookieManager {
+        return if (!profileName.isNullOrBlank() &&
+            profileName != "nexora_browser" &&
+            runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
+        ) {
+            runCatching { WebViewCompat.getProfile(webView).cookieManager }.getOrNull()
+                ?: CookieManager.getInstance()
+        } else {
+            CookieManager.getInstance()
+        }
+    }
+
+    fun flushAllCookies() {
+        try {
+            CookieManager.getInstance().flush()
+        } catch (_: Throwable) {
+        }
+        for ((webViewId, profile) in profileNameByView) {
+            if (profile.startsWith("nexora_incognito_")) continue
+            try {
+                val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                if (webView != null) {
+                    cookieManagerForView(webView, profile).flush()
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun readWebViewDebugInfo(
+        webView: WebView,
+        webViewId: Long,
+        domain: String,
+    ): Map<String, Any?> {
+        val profile = profileNameByView[webViewId]
+        val cookies = cookieManagerForView(webView, profile)
+        val rawCookie = runCatching { cookies.getCookie(domain) }.getOrNull().orEmpty()
+        val count = if (rawCookie.isBlank()) {
+            0
+        } else {
+            rawCookie.split(';').count { it.trim().isNotEmpty() }
+        }
+        val acceptThirdParty = runCatching {
+            cookies.acceptThirdPartyCookies(webView)
+        }.getOrDefault(false)
+        return mapOf(
+            "cookieCount" to count,
+            "acceptCookies" to runCatching { cookies.acceptCookie() }.getOrDefault(false),
+            "acceptThirdPartyCookies" to acceptThirdParty,
+            "userAgent" to (webView.settings.userAgentString ?: ""),
+            "profileName" to (profile ?: "default"),
+            "domStorageEnabled" to webView.settings.domStorageEnabled,
+            "databaseEnabled" to webView.settings.databaseEnabled,
+            "mixedContentMode" to webView.settings.mixedContentMode,
+        )
+    }
+
     private fun flushCookiesForView(webView: WebView?, webViewId: Long) {
         if (webView == null) return
         try {
             val profile = profileNameByView[webViewId]
-            val cookies = if (!profile.isNullOrBlank() &&
-                runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
-            ) {
-                runCatching { WebViewCompat.getProfile(webView).cookieManager }.getOrNull()
-                    ?: CookieManager.getInstance()
-            } else {
-                CookieManager.getInstance()
-            }
-            cookies.flush()
+            cookieManagerForView(webView, profile).flush()
         } catch (_: Throwable) {
         }
     }

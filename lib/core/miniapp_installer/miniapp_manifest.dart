@@ -15,6 +15,25 @@ class NexoraUserAgents {
   /// Chromium `Sec-CH-UA` Client Hints & `navigator.userAgentData`.
   static const String mobileChromeMatchedSentinel =
       '__NEXORA_MOBILE_CHROME_MATCHED__';
+
+  /// Builds a clean Chrome mobile User-Agent string from [systemDefaultUa] by
+  /// stripping `; wv` and `Version/x.y` tokens, falling back to
+  /// [mobileChromeAndroid] when [systemDefaultUa] is null or blank.
+  static String buildMobileChromeUserAgent([String? systemDefaultUa]) {
+    if (systemDefaultUa == null || systemDefaultUa.trim().isEmpty) {
+      return mobileChromeAndroid;
+    }
+    final cleaned = systemDefaultUa
+        .replaceAll(RegExp(r';\s*wv\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\bwv\s*;', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'Version/\d+(?:\.\d+)*\s*', caseSensitive: false),
+          '',
+        )
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    return cleaned.isEmpty ? mobileChromeAndroid : cleaned;
+  }
 }
 
 /// Supported mini-app runtime categories.

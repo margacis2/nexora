@@ -337,6 +337,13 @@ class MainActivity : FlutterActivity() {
         return Base64.encodeToString(combined, Base64.NO_WRAP)
     }
 
+    override fun onPause() {
+        if (::webViewPlugin.isInitialized) {
+            webViewPlugin.flushAllCookies()
+        }
+        super.onPause()
+    }
+
     private fun decryptString(payload: String): String {
         val combined = Base64.decode(payload, Base64.NO_WRAP)
         require(combined.size > 12) { "Invalid encrypted payload" }

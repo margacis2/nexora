@@ -32,6 +32,28 @@ class WebViewLongPressPayload {
   final String imageAlt;
 }
 
+class WebViewDebugInfo {
+  const WebViewDebugInfo({
+    required this.cookieCount,
+    required this.acceptCookies,
+    required this.acceptThirdPartyCookies,
+    required this.userAgent,
+    required this.profileName,
+    this.domStorageEnabled = true,
+    this.databaseEnabled = true,
+    this.mixedContentMode = 0,
+  });
+
+  final int cookieCount;
+  final bool acceptCookies;
+  final bool acceptThirdPartyCookies;
+  final String userAgent;
+  final String profileName;
+  final bool domStorageEnabled;
+  final bool databaseEnabled;
+  final int mixedContentMode;
+}
+
 class DohTestResult {
   const DohTestResult({
     required this.success,
@@ -65,6 +87,9 @@ class NexoraWebViewBridge {
   final Map<int, WebViewDownloadCallback> _downloadListeners = {};
   final Map<int, WebViewLongPressCallback> _longPressListeners = {};
   final Map<int, WebViewAdBlockedCallback> _adBlockedListeners = {};
+
+  @visibleForTesting
+  Future<bool> Function(int? webViewId)? testFlushOverride;
 
   bool get _isAndroid => !kIsWeb && Platform.isAndroid;
 
@@ -202,6 +227,56 @@ class NexoraWebViewBridge {
       return false;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  /// Flushes pending WebView cookies to persistent storage for [webViewId]
+  /// (or all active profiles when [webViewId] is null).
+  Future<bool> flushCookies([int? webViewId]) async {
+    final override = testFlushOverride;
+    if (override != null) {
+      return override(webViewId);
+    }
+    if (!_isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('flushCookies', {
+        'webViewId': ?webViewId,
+      });
+      return res ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Reads live cookie count, third-party cookie state, and active User-Agent.
+  Future<WebViewDebugInfo?> getWebViewDebugInfo(
+    int webViewId, {
+    String domain = 'https://www.instagram.com',
+  }) async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'getWebViewDebugInfo',
+        {'webViewId': webViewId, 'domain': domain},
+      );
+      if (raw == null) return null;
+      return WebViewDebugInfo(
+        cookieCount: (raw['cookieCount'] as num?)?.toInt() ?? 0,
+        acceptCookies: raw['acceptCookies'] as bool? ?? false,
+        acceptThirdPartyCookies:
+            raw['acceptThirdPartyCookies'] as bool? ?? false,
+        userAgent: raw['userAgent'] as String? ?? '',
+        profileName: raw['profileName'] as String? ?? 'default',
+        domStorageEnabled: raw['domStorageEnabled'] as bool? ?? true,
+        databaseEnabled: raw['databaseEnabled'] as bool? ?? true,
+        mixedContentMode: (raw['mixedContentMode'] as num?)?.toInt() ?? 0,
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
     }
   }
 

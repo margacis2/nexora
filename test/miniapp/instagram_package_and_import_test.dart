@@ -216,6 +216,20 @@ void main() {
     expect(installed.type, 'webapp');
     expect(File('${installed.installPath}/inject/instagram.css').existsSync(), isTrue);
 
+    // Also verify the built build/miniapps/instagram.nexora archive if present
+    final builtPkg = File('build/miniapps/instagram.nexora');
+    if (builtPkg.existsSync()) {
+      final pkgBytes = builtPkg.readAsBytesSync();
+      final pkgInspect = await installer.inspectPackageBytes(pkgBytes);
+      expect(pkgInspect.manifest.id, 'com.nexora.miniapp.instagram');
+      final pkgInstalled = await installer.installFromBytes(
+        packageBytes: pkgBytes,
+        expectedSha256: pkgInspect.sha256Hex,
+        sourceUrl: 'local:instagram.nexora',
+      );
+      expect(pkgInstalled.version, '1.0.0');
+    }
+
     // Zip-Slip path traversal must still reject cleanly on inspect
     final badArchive = Archive()
       ..addFile(ArchiveFile('../escape.txt', 3, utf8.encode('bad')));

@@ -172,16 +172,70 @@ class MiniAppImportHelper {
     if (!context.mounted) return null;
     if (found.isEmpty) {
       final status = await storage.getAccessStatus();
-      if (!status.hasBroadOrSafAccess && context.mounted) {
-        await storage.requestAllFilesAccess();
-      } else if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No .nexora or .zip files found in Downloads. Use System Picker or grant storage access.',
-            ),
+      if (!context.mounted) return null;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('No .nexora Found in Downloads'),
+          content: Text(
+            status.hasBroadOrSafAccess
+                ? 'No .nexora or .zip files were found in Downloads/Documents. Use the System Picker to select a file from another folder.'
+                : 'Android scoped storage hides non-media files like .nexora from direct folder scans until All-Files Access is granted, or you can pick it directly using the System Picker.',
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'cancel'),
+              child: const Text('Cancel'),
+            ),
+            if (!status.hasBroadOrSafAccess)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'grant'),
+                child: const Text('Allow Access'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'picker'),
+              child: const Text('System Picker'),
+            ),
+          ],
+        ),
+      );
+      if (action == 'grant') {
+        await storage.requestAllFilesAccess();
+      } else if (action == 'picker') {
+        final picked = await FilePicker.pickFile(
+          dialogTitle: 'Select .nexora package',
+          type: FileType.any,
         );
+        if (picked != null && picked.path != null) {
+          return File(picked.path!);
+        }
+        if (picked != null && context.mounted) {
+          final bytes = await picked.readAsBytes();
+          final installer = ref.read(miniAppInstallerProvider);
+          final inspection = await installer.inspectPackageBytes(bytes);
+          if (!context.mounted) return null;
+          final ok = await showReviewAndConfirmDialog(
+            context: context,
+            inspection: inspection,
+            sourceLabel: 'local:${picked.name}',
+          );
+          if (ok == true) {
+            final installed = await installer.installFromBytes(
+              packageBytes: bytes,
+              expectedSha256: inspection.sha256Hex,
+              sourceUrl: 'local:${picked.name}',
+            );
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Imported ${installed.name} v${installed.version} (${installed.type})',
+                  ),
+                ),
+              );
+            }
+          }
+        }
       }
       return null;
     }

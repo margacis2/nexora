@@ -10,12 +10,14 @@ import '../../features/documents/pdf_tools_screen.dart' deferred as pdf_mod;
 import '../../features/explore/explore_screen.dart';
 import '../../features/file_manager/file_manager_screen.dart' deferred as files_mod;
 import '../../features/finance/expenses_screen.dart';
+import '../../features/games/games_screen.dart' deferred as games_mod;
 import '../../features/home/home_screen.dart';
 import '../../features/maps/maps_screen.dart' deferred as maps_mod;
 import '../../features/media_center/media_center_screen.dart' deferred as media_mod;
 import '../../features/miniapp_runtime/miniapp_recents_screen.dart';
 import '../../features/miniapp_runtime/miniapp_runtime_screen.dart' deferred as runtime_mod;
 import '../../features/miniapp_store/miniapp_store_screen.dart' deferred as store_mod;
+import '../../features/miniapp_studio/miniapp_studio_screen.dart' deferred as studio_mod;
 import '../../features/productivity/browser_screen.dart' deferred as browser_mod;
 import '../../features/productivity/calculator_screen.dart';
 import '../../features/productivity/calendar_screen.dart' deferred as cal_mod;
@@ -25,6 +27,7 @@ import '../../features/productivity/notes_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../features/share/nexora_share_screen.dart' deferred as share_mod;
 import '../../shared/widgets/adaptive_shell.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
@@ -305,6 +308,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             libraryKey: 'maps',
             loader: maps_mod.loadLibrary,
             builder: () => maps_mod.MapsScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/studio',
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'store',
+          child: _DeferredFeatureRoute(
+            libraryKey: 'studio',
+            loader: studio_mod.loadLibrary,
+            builder: () => studio_mod.MiniAppStudioScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/games',
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'media',
+          child: _DeferredFeatureRoute(
+            libraryKey: 'games',
+            loader: games_mod.loadLibrary,
+            builder: () => games_mod.GamesScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/share',
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'files',
+          child: _DeferredFeatureRoute(
+            libraryKey: 'share',
+            loader: share_mod.loadLibrary,
+            builder: () => share_mod.NexoraShareScreen(),
           ),
         ),
       ),

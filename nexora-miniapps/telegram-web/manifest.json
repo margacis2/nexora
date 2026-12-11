@@ -1,0 +1,29 @@
+{
+  "id": "com.nexora.miniapp.telegram",
+  "name": "Telegram Web",
+  "version": "1.0.0",
+  "developer": "NEXORA Community",
+  "description": "Official Telegram Web (web.telegram.org) inside NEXORA's isolated webapp runtime.",
+  "type": "webapp",
+  "startUrl": "https://web.telegram.org/k/",
+  "userAgent": "mobile",
+  "allowedHosts": [
+    "web.telegram.org",
+    "*.telegram.org",
+    "*.t.me",
+    "*.tdesktop.com"
+  ],
+  "permissions": [
+    "camera",
+    "microphone",
+    "notifications",
+    "downloads",
+    "media picker"
+  ],
+  "bridge": false,
+  "network": true,
+  "offline": false,
+  "category": "communication",
+  "license": "MIT",
+  "minimumHostVersion": "0.1.0"
+}

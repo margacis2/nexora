@@ -42,6 +42,7 @@ enum MiniAppType {
   staticApp,
   native,
   webapp,
+  game,
   external;
 
   /// Canonical manifest string name (`static` for [staticApp], `name` otherwise).
@@ -54,10 +55,14 @@ enum MiniAppType {
   bool get isStaticLocal =>
       this == MiniAppType.web ||
       this == MiniAppType.staticApp ||
-      this == MiniAppType.native;
+      this == MiniAppType.native ||
+      this == MiniAppType.game;
 
   /// Whether this mini-app loads an origin-allowlisted remote HTTPS web app.
   bool get isWebApp => this == MiniAppType.webapp;
+
+  /// Whether this mini-app is an HTML5/Canvas/WebGL game package.
+  bool get isGame => this == MiniAppType.game;
 
   static MiniAppType parse(String value) {
     return switch (value.trim().toLowerCase()) {
@@ -65,6 +70,7 @@ enum MiniAppType {
       'static' => MiniAppType.staticApp,
       'native' => MiniAppType.native,
       'webapp' => MiniAppType.webapp,
+      'game' => MiniAppType.game,
       'external' => MiniAppType.external,
       _ => throw FormatException('Unsupported mini-app type: $value'),
     };
@@ -222,6 +228,9 @@ class MiniAppManifest {
     this.icon,
     this.externalPackage,
     this.signature,
+    this.category,
+    this.themeColor,
+    this.storageLimitMb,
   })  : _legacyInjectCss = injectCss,
         _legacyInjectJs = injectJs;
 
@@ -262,6 +271,9 @@ class MiniAppManifest {
   final String? icon;
   final String? externalPackage;
   final String? signature;
+  final String? category;
+  final String? themeColor;
+  final int? storageLimitMb;
 
   bool get isWebApp => type.isWebApp;
   bool get isStaticLocal => type.isStaticLocal;
@@ -505,6 +517,13 @@ class MiniAppManifest {
       _validateRelativeEntryPath(icon);
     }
 
+    final category = (decoded['category'] as String?)?.trim();
+    final themeColor = (decoded['themeColor'] as String?)?.trim();
+    final rawStorageLimit = decoded['storageLimitMb'];
+    final storageLimitMb = rawStorageLimit is int && rawStorageLimit > 0
+        ? rawStorageLimit
+        : null;
+
     return MiniAppManifest(
       id: id,
       name: name,
@@ -529,6 +548,9 @@ class MiniAppManifest {
       icon: (icon == null || icon.isEmpty) ? null : icon,
       externalPackage: (decoded['externalPackage'] as String?)?.trim(),
       signature: (decoded['signature'] as String?)?.trim(),
+      category: (category == null || category.isEmpty) ? null : category,
+      themeColor: (themeColor == null || themeColor.isEmpty) ? null : themeColor,
+      storageLimitMb: storageLimitMb,
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers/core_providers.dart';
+import '../../app/providers/personalization_provider.dart';
 import '../../core/database/app_database.dart';
 import '../../core/design/design_system.dart';
 import '../../core/recents/app_recents_service.dart';
@@ -45,9 +46,21 @@ class HomeScreen extends ConsumerWidget {
     final activitiesAsync = ref.watch(recentActivitiesProvider);
     final appRecents = ref.watch(appRecentsServiceProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
+    final pState = ref.watch(personalizationProvider);
+    final tintColors = pState.wallpaperTint.gradientColors(theme.brightness);
 
     return Scaffold(
-      body: SafeArea(
+      body: Container(
+        decoration: pState.wallpaperTint == WallpaperTintPreset.none
+            ? null
+            : BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: tintColors,
+                ),
+              ),
+        child: SafeArea(
         bottom: false,
         child: CustomScrollView(
           slivers: [
@@ -96,6 +109,8 @@ class HomeScreen extends ConsumerWidget {
                     modulesAsync.when(
                       data: (modules) => _ModulesDashboardSection(
                         modules: modules,
+                        layoutMode: pState.homeLayout,
+                        iconScale: pState.iconSize.scale,
                         onOpenModule: (m) => _openModule(context, ref, m),
                         onCustomize: () => _showCustomizeSheet(context, ref),
                       ),
@@ -197,6 +212,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -455,11 +471,15 @@ class _ModulesDashboardSection extends StatelessWidget {
     required this.modules,
     required this.onOpenModule,
     required this.onCustomize,
+    this.layoutMode = HomeLayoutMode.grid,
+    this.iconScale = 1.0,
   });
 
   final List<DashboardModule> modules;
   final void Function(DashboardModule) onOpenModule;
   final VoidCallback onCustomize;
+  final HomeLayoutMode layoutMode;
+  final double iconScale;
 
   @override
   Widget build(BuildContext context) {
@@ -496,8 +516,9 @@ class _ModulesDashboardSection extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: pinned.length,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 250,
-              mainAxisExtent: pinnedExtent,
+              maxCrossAxisExtent: layoutMode == HomeLayoutMode.list ? 900 : 250,
+              mainAxisExtent:
+                  layoutMode == HomeLayoutMode.list ? 76 * iconScale : pinnedExtent,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
             ),
@@ -525,8 +546,9 @@ class _ModulesDashboardSection extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: quickTools.length,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 210,
-              mainAxisExtent: toolExtent,
+              maxCrossAxisExtent: layoutMode == HomeLayoutMode.list ? 900 : 210,
+              mainAxisExtent:
+                  layoutMode == HomeLayoutMode.list ? 76 * iconScale : toolExtent,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
             ),

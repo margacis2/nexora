@@ -1,0 +1,28 @@
+{
+  "id": "com.nexora.miniapp.whatsapp",
+  "name": "WhatsApp Web",
+  "version": "1.0.0",
+  "developer": "NEXORA Community",
+  "description": "Official WhatsApp Web (web.whatsapp.com) inside NEXORA's isolated webapp runtime.",
+  "type": "webapp",
+  "startUrl": "https://web.whatsapp.com/",
+  "userAgent": "default",
+  "allowedHosts": [
+    "web.whatsapp.com",
+    "*.whatsapp.com",
+    "*.whatsapp.net"
+  ],
+  "permissions": [
+    "camera",
+    "microphone",
+    "notifications",
+    "downloads",
+    "media picker"
+  ],
+  "bridge": false,
+  "network": true,
+  "offline": false,
+  "category": "communication",
+  "license": "MIT",
+  "minimumHostVersion": "0.1.0"
+}

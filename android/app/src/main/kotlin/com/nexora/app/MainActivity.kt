@@ -33,6 +33,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var webViewPlugin: NexoraWebViewPlugin
     private lateinit var mediaPlugin: NexoraMediaPlugin
     private lateinit var locationPlugin: NexoraLocationPlugin
+    private lateinit var sharePlugin: NexoraSharePlugin
     private lateinit var platformChannel: MethodChannel
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingRequestedPermissions: List<String> = emptyList()
@@ -58,6 +59,9 @@ class MainActivity : FlutterActivity() {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
         locationPlugin = NexoraLocationPlugin(applicationContext).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
+        sharePlugin = NexoraSharePlugin(applicationContext).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
 

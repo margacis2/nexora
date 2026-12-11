@@ -9,6 +9,78 @@ import '../database/app_database.dart';
 import '../logging/nexora_logger.dart';
 import '../miniapp_installer/miniapp_manifest.dart';
 
+/// Trust classification for mini-app distribution repositories.
+enum RepositoryTrustTier {
+  official,
+  community,
+  unverified;
+
+  String get label => switch (this) {
+        RepositoryTrustTier.official => 'Official',
+        RepositoryTrustTier.community => 'Community',
+        RepositoryTrustTier.unverified => 'Unverified',
+      };
+}
+
+/// Configurable GitHub/HTTPS mini-app repository source.
+class MiniAppRepositorySource {
+  const MiniAppRepositorySource({
+    required this.id,
+    required this.name,
+    required this.registryUrl,
+    this.fallbackUrl,
+    this.trustTier = RepositoryTrustTier.unverified,
+    this.enabled = true,
+  });
+
+  final String id;
+  final String name;
+  final String registryUrl;
+  final String? fallbackUrl;
+  final RepositoryTrustTier trustTier;
+  final bool enabled;
+
+  MiniAppRepositorySource copyWith({
+    String? name,
+    String? registryUrl,
+    String? fallbackUrl,
+    RepositoryTrustTier? trustTier,
+    bool? enabled,
+  }) {
+    return MiniAppRepositorySource(
+      id: id,
+      name: name ?? this.name,
+      registryUrl: registryUrl ?? this.registryUrl,
+      fallbackUrl: fallbackUrl ?? this.fallbackUrl,
+      trustTier: trustTier ?? this.trustTier,
+      enabled: enabled ?? this.enabled,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'registryUrl': registryUrl,
+        'fallbackUrl': fallbackUrl,
+        'trustTier': trustTier.name,
+        'enabled': enabled,
+      };
+
+  factory MiniAppRepositorySource.fromJson(Map<String, dynamic> json) {
+    return MiniAppRepositorySource(
+      id: (json['id'] as String?) ?? 'custom',
+      name: (json['name'] as String?) ?? 'Custom Repository',
+      registryUrl: (json['registryUrl'] as String?) ?? '',
+      fallbackUrl: json['fallbackUrl'] as String?,
+      trustTier: RepositoryTrustTier.values.firstWhere(
+        (t) => t.name == json['trustTier'],
+        orElse: () => RepositoryTrustTier.unverified,
+      ),
+      enabled: (json['enabled'] as bool?) ?? true,
+    );
+  }
+}
+
 /// Machine-readable entry from `registry/apps.json` and `RegistryCacheEntries`.
 class RegistryAppEntry {
   const RegistryAppEntry({
@@ -136,6 +208,119 @@ class MiniAppRegistryService {
       'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/registry/apps.json';
   static const String defaultFallbackUrl =
       'https://cdn.jsdelivr.net/gh/margacis2/nexora-miniapps@main/registry/apps.json';
+  static const String _reposSettingKey = 'miniapp_repositories_v1';
+
+  static const MiniAppRepositorySource officialRepository =
+      MiniAppRepositorySource(
+    id: 'nexora_official',
+    name: 'NEXORA Official (GitHub)',
+    registryUrl: defaultRegistryUrl,
+    fallbackUrl: defaultFallbackUrl,
+    trustTier: RepositoryTrustTier.official,
+    enabled: true,
+  );
+
+  Future<List<MiniAppRepositorySource>> getRepositories() async {
+    final raw = await _db.getSetting(_reposSettingKey);
+    if (raw == null || raw.trim().isEmpty) {
+      final customUrl = await _db.getSetting('miniapp_registry_url');
+      if (customUrl != null &&
+          customUrl.trim().isNotEmpty &&
+          customUrl.trim() != defaultRegistryUrl) {
+        return [
+          officialRepository,
+          MiniAppRepositorySource(
+            id: 'custom_primary',
+            name: 'Custom Registry',
+            registryUrl: customUrl.trim(),
+            trustTier: RepositoryTrustTier.unverified,
+          ),
+        ];
+      }
+      return const [officialRepository];
+    }
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final parsed = list
+          .whereType<Map<String, dynamic>>()
+          .map(MiniAppRepositorySource.fromJson)
+          .where((r) => r.registryUrl.isNotEmpty)
+          .toList();
+      if (!parsed.any((r) => r.id == officialRepository.id)) {
+        parsed.insert(0, officialRepository);
+      }
+      return parsed;
+    } catch (_) {
+      return const [officialRepository];
+    }
+  }
+
+  Future<void> saveRepositories(List<MiniAppRepositorySource> repos) async {
+    await _db.setSetting(
+      _reposSettingKey,
+      jsonEncode(repos.map((r) => r.toJson()).toList()),
+    );
+  }
+
+  Future<void> addRepository({
+    required String name,
+    required String registryUrl,
+    RepositoryTrustTier trustTier = RepositoryTrustTier.unverified,
+  }) async {
+    final uri = Uri.tryParse(registryUrl.trim());
+    if (uri == null || uri.scheme.toLowerCase() != 'https') {
+      throw const FormatException('Repository URL must use HTTPS');
+    }
+    final current = await getRepositories();
+    final id = 'repo_${DateTime.now().millisecondsSinceEpoch}';
+    final next = [
+      ...current,
+      MiniAppRepositorySource(
+        id: id,
+        name: name.trim().isEmpty ? uri.host : name.trim(),
+        registryUrl: registryUrl.trim(),
+        trustTier: trustTier == RepositoryTrustTier.official
+            ? RepositoryTrustTier.community
+            : trustTier,
+      ),
+    ];
+    await saveRepositories(next);
+  }
+
+  Future<void> toggleRepository(String id, bool enabled) async {
+    final current = await getRepositories();
+    final next = current
+        .map((r) => r.id == id ? r.copyWith(enabled: enabled) : r)
+        .toList();
+    await saveRepositories(next);
+  }
+
+  Future<void> removeRepository(String id) async {
+    if (id == officialRepository.id) return;
+    final current = await getRepositories();
+    await saveRepositories(current.where((r) => r.id != id).toList());
+  }
+
+  /// Compares [installed] apps with [catalog] entries and returns those with
+  /// a strictly newer semantic version available.
+  Map<String, RegistryAppEntry> findAvailableUpdates(
+    List<InstalledMiniApp> installed,
+    List<RegistryAppEntry> catalog,
+  ) {
+    final byId = {for (final e in catalog) e.id: e};
+    final updates = <String, RegistryAppEntry>{};
+    for (final app in installed) {
+      final remote = byId[app.id];
+      if (remote == null) continue;
+      try {
+        if (SemVer.parse(remote.version).compareTo(SemVer.parse(app.version)) >
+            0) {
+          updates[app.id] = remote;
+        }
+      } catch (_) {}
+    }
+    return updates;
+  }
 
   Future<String> getRegistryUrl() async {
     return (await _db.getSetting('miniapp_registry_url')) ?? defaultRegistryUrl;
@@ -160,40 +345,56 @@ class MiniAppRegistryService {
     return _readEntriesFromDb();
   }
 
-  /// Synchronizes catalog from primary raw URL -> fallback URL -> offline cache.
+  /// Synchronizes catalog from all enabled repositories -> offline cache.
   Future<RegistrySyncResult> syncCatalog() async {
-    final primaryUrl = await getRegistryUrl();
-    final urls = <String>[
-      primaryUrl,
-      if (primaryUrl == defaultRegistryUrl) defaultFallbackUrl,
-    ];
-
+    final repos = (await getRepositories()).where((r) => r.enabled).toList();
+    final combined = <String, RegistryAppEntry>{};
     String? lastError;
-    for (final url in urls) {
-      try {
-        final response = await _fetchWithRetry(url);
-        final rawText = response.data is String
-            ? response.data as String
-            : jsonEncode(response.data);
-        final entries = parseAndValidateRegistry(rawText);
-        await _persistEntries(entries);
-        return RegistrySyncResult(
-          entries: entries,
-          fromCache: false,
-          statusNotice: 'Synced ${entries.length} entries from remote registry',
-        );
-      } on DioException catch (e) {
-        final status = e.response?.statusCode;
-        if (status == 429 || status == 403) {
-          lastError = 'Remote registry rate-limited (HTTP $status); using cache.';
-        } else {
-          lastError = 'Remote registry unreachable; showing offline cache.';
+    var anyRemoteSuccess = false;
+
+    for (final repo in repos) {
+      final urls = <String>[
+        repo.registryUrl,
+        if (repo.fallbackUrl != null && repo.fallbackUrl!.isNotEmpty)
+          repo.fallbackUrl!,
+      ];
+      for (final url in urls) {
+        try {
+          final response = await _fetchWithRetry(url);
+          final rawText = response.data is String
+              ? response.data as String
+              : jsonEncode(response.data);
+          final entries = parseAndValidateRegistry(rawText);
+          for (final e in entries) {
+            combined.putIfAbsent(e.id, () => e);
+          }
+          anyRemoteSuccess = true;
+          break;
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          if (status == 429 || status == 403) {
+            lastError =
+                'Remote registry rate-limited (HTTP $status); using cache.';
+          } else {
+            lastError = 'Remote registry unreachable; showing offline cache.';
+          }
+          NexoraLogger.warn('MiniAppRegistry', 'Sync failed for $url', e);
+        } catch (e) {
+          lastError = 'Registry validation failed; showing offline cache.';
+          NexoraLogger.warn('MiniAppRegistry', 'Invalid registry at $url', e);
         }
-        NexoraLogger.warn('MiniAppRegistry', 'Sync failed for $url', e);
-      } catch (e) {
-        lastError = 'Registry validation failed; showing offline cache.';
-        NexoraLogger.warn('MiniAppRegistry', 'Invalid registry at $url', e);
       }
+    }
+
+    if (anyRemoteSuccess && combined.isNotEmpty) {
+      final merged = combined.values.toList();
+      await _persistEntries(merged);
+      return RegistrySyncResult(
+        entries: merged,
+        fromCache: false,
+        statusNotice:
+            'Synced ${merged.length} entries from ${repos.length} repo(s)',
+      );
     }
 
     final cached = await loadCachedOrBundled();

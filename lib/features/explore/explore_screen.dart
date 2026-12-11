@@ -86,6 +86,28 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: NexoraShapes.spaceSm),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ActionChip(
+                            avatar: const Icon(Icons.construction_rounded, size: 18),
+                            label: const Text('Mini-App Studio'),
+                            onPressed: () => context.push('/studio'),
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.sports_esports_rounded, size: 18),
+                            label: const Text('Games Hub'),
+                            onPressed: () => context.push('/games'),
+                          ),
+                          ActionChip(
+                            avatar: const Icon(Icons.devices_rounded, size: 18),
+                            label: const Text('NEXORA Share'),
+                            onPressed: () => context.push('/share'),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: NexoraShapes.spaceMd),
                       Wrap(
                         spacing: 8,

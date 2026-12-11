@@ -300,6 +300,151 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
     }
   }
 
+  Future<void> _showRepositoriesSheet() async {
+    final reg = ref.read(miniAppRegistryProvider);
+    var repos = await reg.getRepositories();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Mini-App Repositories',
+                        style: Theme.of(ctx).textTheme.titleLarge,
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final nameCtrl = TextEditingController();
+                        final urlCtrl = TextEditingController();
+                        var tier = RepositoryTrustTier.community;
+                        final ok = await showDialog<bool>(
+                          context: ctx,
+                          builder: (dCtx) => StatefulBuilder(
+                            builder: (dCtx, setDlg) => AlertDialog(
+                              title: const Text('Add Repository'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextField(
+                                    controller: nameCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Repository Name',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: urlCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'HTTPS Registry JSON URL',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<RepositoryTrustTier>(
+                                    initialValue: tier,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Trust Tier',
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                        value: RepositoryTrustTier.community,
+                                        child: Text('Community'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: RepositoryTrustTier.unverified,
+                                        child: Text('Unverified'),
+                                      ),
+                                    ],
+                                    onChanged: (v) =>
+                                        setDlg(() => tier = v ?? tier),
+                                  ),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(dCtx, true),
+                                  child: const Text('Add'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                        if (ok == true && urlCtrl.text.trim().isNotEmpty) {
+                          try {
+                            await reg.addRepository(
+                              name: nameCtrl.text,
+                              registryUrl: urlCtrl.text,
+                              trustTier: tier,
+                            );
+                            repos = await reg.getRepositories();
+                            setSheet(() {});
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(content: Text('$e')),
+                              );
+                            }
+                          }
+                        }
+                        nameCtrl.dispose();
+                        urlCtrl.dispose();
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (final r in repos)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${r.name} (${r.trustTier.label})'),
+                    subtitle: Text(
+                      r.registryUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    value: r.enabled,
+                    secondary: r.id == MiniAppRegistryService.officialRepository.id
+                        ? const Icon(Icons.verified_rounded)
+                        : IconButton(
+                            tooltip: 'Remove',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              await reg.removeRepository(r.id);
+                              repos = await reg.getRepositories();
+                              setSheet(() {});
+                            },
+                          ),
+                    onChanged: (val) async {
+                      await reg.toggleRepository(r.id, val);
+                      repos = await reg.getRepositories();
+                      setSheet(() {});
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    _loadAndSync();
+  }
+
   Future<void> _showLogsDialog() async {
     final logs = await ref.read(miniAppInstallerProvider).getInstallLogs();
     if (!mounted) return;
@@ -368,6 +513,16 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
       title: 'Mini-App Store',
       subtitle: 'Discover & manage sandboxed .nexora apps',
       actions: [
+        IconButton(
+          tooltip: 'Mini-App Studio',
+          onPressed: () => context.push('/studio'),
+          icon: const Icon(Icons.construction_rounded),
+        ),
+        IconButton(
+          tooltip: 'Repositories',
+          onPressed: _showRepositoriesSheet,
+          icon: const Icon(Icons.dns_outlined),
+        ),
         IconButton(
           tooltip: 'Import local .nexora',
           onPressed: _importLocalPackage,

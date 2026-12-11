@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../app/providers/core_providers.dart';
+import '../../app/providers/personalization_provider.dart';
 import '../../core/design/design_system.dart';
 import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
@@ -265,33 +266,111 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: NexoraShapes.spaceSm),
                   NexoraCard(
                     padding: const EdgeInsets.all(NexoraShapes.spaceMd),
-                    child: SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<ThemeMode>(
-                          segments: const [
-                            ButtonSegment(
-                              value: ThemeMode.system,
-                              label: Text('System'),
-                              icon: Icon(Icons.brightness_auto_outlined),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.light,
-                              label: Text('Light'),
-                              icon: Icon(Icons.light_mode_outlined),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.dark,
-                              label: Text('Dark'),
-                              icon: Icon(Icons.dark_mode_outlined),
-                            ),
-                          ],
-                          selected: {themeMode},
-                          onSelectionChanged: (selection) {
-                            ref
-                                .read(themeModeProvider.notifier)
-                                .setThemeMode(selection.first);
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<ThemeMode>(
+                            segments: const [
+                              ButtonSegment(
+                                value: ThemeMode.system,
+                                label: Text('System'),
+                                icon: Icon(Icons.brightness_auto_outlined),
+                              ),
+                              ButtonSegment(
+                                value: ThemeMode.light,
+                                label: Text('Light'),
+                                icon: Icon(Icons.light_mode_outlined),
+                              ),
+                              ButtonSegment(
+                                value: ThemeMode.dark,
+                                label: Text('Dark'),
+                                icon: Icon(Icons.dark_mode_outlined),
+                              ),
+                            ],
+                            selected: {themeMode},
+                            onSelectionChanged: (selection) {
+                              ref
+                                  .read(themeModeProvider.notifier)
+                                  .setThemeMode(selection.first);
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Builder(
+                          builder: (context) {
+                            final pState = ref.watch(personalizationProvider);
+                            final pCtrl =
+                                ref.read(personalizationProvider.notifier);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Home Layout',
+                                  style: theme.textTheme.labelLarge,
+                                ),
+                                const SizedBox(height: 6),
+                                SegmentedButton<HomeLayoutMode>(
+                                  segments: const [
+                                    ButtonSegment(
+                                      value: HomeLayoutMode.grid,
+                                      label: Text('Grid'),
+                                      icon: Icon(Icons.grid_view_rounded),
+                                    ),
+                                    ButtonSegment(
+                                      value: HomeLayoutMode.list,
+                                      label: Text('List'),
+                                      icon: Icon(Icons.view_agenda_outlined),
+                                    ),
+                                  ],
+                                  selected: {pState.homeLayout},
+                                  onSelectionChanged: (s) =>
+                                      pCtrl.setHomeLayout(s.first),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Icon Size',
+                                  style: theme.textTheme.labelLarge,
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    for (final preset in IconSizePreset.values)
+                                      ChoiceChip(
+                                        label: Text(preset.label),
+                                        selected: pState.iconSize == preset,
+                                        onSelected: (_) =>
+                                            pCtrl.setIconSize(preset),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Wallpaper Tint',
+                                  style: theme.textTheme.labelLarge,
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final tint
+                                        in WallpaperTintPreset.values)
+                                      ChoiceChip(
+                                        label: Text(tint.label),
+                                        selected: pState.wallpaperTint == tint,
+                                        onSelected: (_) =>
+                                            pCtrl.setWallpaperTint(tint),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            );
                           },
                         ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: NexoraShapes.spaceLg),

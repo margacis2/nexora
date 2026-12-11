@@ -8,6 +8,13 @@ class NexoraUserAgents {
   static const String mobileChromeAndroid =
       'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36';
+
+  /// Sentinel passed to Android `NexoraWebViewPlugin.configureWebView` so it
+  /// derives the mobile Chrome UA directly from `WebSettings.getDefaultUserAgent`
+  /// (stripping `; wv` and `Version/x.y` only), ensuring 100% alignment with
+  /// Chromium `Sec-CH-UA` Client Hints & `navigator.userAgentData`.
+  static const String mobileChromeMatchedSentinel =
+      '__NEXORA_MOBILE_CHROME_MATCHED__';
 }
 
 /// Supported mini-app runtime categories.

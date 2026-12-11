@@ -52,6 +52,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
   bool _canGoBack = false;
   bool _canGoForward = false;
   bool _hasOpenDialog = false;
+  bool _immersiveAppMode = false;
   Widget? _fullscreenWidget;
   void Function()? _hideCustomWidget;
 
@@ -124,6 +125,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
       sessionMgr.setForegroundApp(app.id);
       _app = app;
       _manifest = manifest;
+      _immersiveAppMode = manifest.isWebApp;
       _server = liveSession.server;
       _controller = liveSession.controller;
       _webViewId = liveSession.webViewIdentifier;
@@ -206,9 +208,8 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
       );
     }
 
-    if (manifest.isWebApp &&
-        manifest.userAgent == MiniAppUserAgentMode.mobile) {
-      await controller.setUserAgent(NexoraUserAgents.mobileChromeAndroid);
+    if (manifest.isWebApp) {
+      _immersiveAppMode = true;
     }
 
     await controller.setNavigationDelegate(
@@ -389,7 +390,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
         interceptDownloads: manifest.isWebApp,
         userAgent: manifest.isWebApp &&
                 manifest.userAgent == MiniAppUserAgentMode.mobile
-            ? NexoraUserAgents.mobileChromeAndroid
+            ? NexoraUserAgents.mobileChromeMatchedSentinel
             : null,
       );
     }
@@ -896,6 +897,140 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Future<void> _showImmersiveMenuSheet() async {
+    final app = _app;
+    if (app == null || !mounted) return;
+    setState(() => _hasOpenDialog = true);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      app.name,
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Back',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _handleBackNavigation();
+                    },
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Forward',
+                    onPressed: _canGoForward
+                        ? () async {
+                            Navigator.pop(ctx);
+                            if (await _controller?.canGoForward() == true) {
+                              await _controller?.goForward();
+                              await _refreshNavState();
+                            }
+                          }
+                        : null,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Reload',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _controller?.reload();
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Home',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _goHome();
+                    },
+                    icon: const Icon(Icons.home_outlined),
+                  ),
+                ],
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.layers_outlined),
+                title: const Text('Minimize to Recents'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _minimizeToRecents();
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  _immersiveAppMode
+                      ? Icons.web_asset_rounded
+                      : Icons.fullscreen_rounded,
+                ),
+                title: Text(
+                  _immersiveAppMode
+                      ? 'Show Browser Toolbar'
+                      : 'Switch to Fullscreen App Mode',
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _immersiveAppMode = !_immersiveAppMode);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.shield_outlined),
+                title: const Text('Permissions & Sandbox'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showPermissionsSheet();
+                },
+              ),
+              if (_currentUrl != null && _currentUrl!.startsWith('https://'))
+                ListTile(
+                  leading: const Icon(Icons.open_in_browser_rounded),
+                  title: const Text('Open Current Page in Browser'),
+                  onTap: () async {
+                    final uri = Uri.tryParse(_currentUrl!);
+                    Navigator.pop(ctx);
+                    if (uri != null) {
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                    }
+                  },
+                ),
+              ListTile(
+                leading: Icon(
+                  Icons.close_rounded,
+                  color: Theme.of(ctx).colorScheme.error,
+                ),
+                title: Text(
+                  'Close ${app.name}',
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _explicitCloseMiniApp();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() => _hasOpenDialog = false);
+  }
+
   Future<void> _showPermissionsSheet() async {
     final app = _app;
     final manifest = _manifest;
@@ -1003,7 +1138,13 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
               ),
             )
           : Scaffold(
-              appBar: AppBar(
+              appBar: (manifest?.isWebApp == true &&
+                      _immersiveAppMode &&
+                      !_loading &&
+                      _errorMessage == null &&
+                      _webLoadError == null)
+                  ? null
+                  : AppBar(
                 leading: IconButton(
                   tooltip: 'Minimize to Recents',
                   onPressed: _minimizeToRecents,
@@ -1014,6 +1155,13 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: [
+                  if (manifest?.isWebApp == true && app != null)
+                    IconButton(
+                      tooltip: 'Fullscreen App Mode',
+                      onPressed: () =>
+                          setState(() => _immersiveAppMode = true),
+                      icon: const Icon(Icons.fullscreen_rounded),
+                    ),
                   if (app != null)
                     IconButton(
                       tooltip: 'Recents',
@@ -1083,31 +1231,83 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen> {
                                   )
                                 : (_controller != null &&
                                         (!kIsWeb && Platform.isAndroid))
-                                    ? Column(
-                                        children: [
-                                          Expanded(
-                                            child: WebViewWidget(
-                                              controller: _controller!,
-                                            ),
-                                          ),
-                                          _MiniAppNavToolbar(
-                                            canGoBack: _canGoBack,
-                                            canGoForward: _canGoForward,
-                                            onBack: _handleBackNavigation,
-                                            onForward: () async {
-                                              if (await _controller!
-                                                  .canGoForward()) {
-                                                await _controller!.goForward();
-                                                await _refreshNavState();
-                                              }
-                                            },
-                                            onReload: () =>
-                                                _controller!.reload(),
-                                            onHome: _goHome,
-                                            onMinimize: _minimizeToRecents,
-                                          ),
-                                        ],
-                                      )
+                                    ? (manifest?.isWebApp == true &&
+                                            _immersiveAppMode)
+                                        ? Stack(
+                                            children: [
+                                              Positioned.fill(
+                                                child: WebViewWidget(
+                                                  controller: _controller!,
+                                                ),
+                                              ),
+                                              if (_pageLoading)
+                                                Positioned(
+                                                  top: 0,
+                                                  left: 0,
+                                                  right: 0,
+                                                  child: LinearProgressIndicator(
+                                                    value: _progress > 0 &&
+                                                            _progress < 100
+                                                        ? _progress / 100.0
+                                                        : null,
+                                                    minHeight: 2.5,
+                                                  ),
+                                                ),
+                                              Positioned(
+                                                top: 8,
+                                                right: 8,
+                                                child: Material(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.48),
+                                                  shape: const StadiumBorder(),
+                                                  child: InkWell(
+                                                    customBorder:
+                                                        const StadiumBorder(),
+                                                    onTap:
+                                                        _showImmersiveMenuSheet,
+                                                    child: const Padding(
+                                                      padding:
+                                                          EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 6,
+                                                      ),
+                                                      child: Icon(
+                                                        Icons.more_horiz_rounded,
+                                                        size: 18,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Column(
+                                            children: [
+                                              Expanded(
+                                                child: WebViewWidget(
+                                                  controller: _controller!,
+                                                ),
+                                              ),
+                                              _MiniAppNavToolbar(
+                                                canGoBack: _canGoBack,
+                                                canGoForward: _canGoForward,
+                                                onBack: _handleBackNavigation,
+                                                onForward: () async {
+                                                  if (await _controller!
+                                                      .canGoForward()) {
+                                                    await _controller!
+                                                        .goForward();
+                                                    await _refreshNavState();
+                                                  }
+                                                },
+                                                onReload: () =>
+                                                    _controller!.reload(),
+                                                onHome: _goHome,
+                                                onMinimize: _minimizeToRecents,
+                                              ),
+                                            ],
+                                          )
                                     : ResponsivePageContainer(
                                         child: Center(
                                           child: NexoraEmptyState(

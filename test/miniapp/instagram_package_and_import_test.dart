@@ -53,7 +53,8 @@ void main() {
     expect(m.type, MiniAppType.webapp);
     expect(m.startUrl, 'https://www.instagram.com/');
     expect(m.userAgent, MiniAppUserAgentMode.mobile);
-    expect(m.cssVersion, '1');
+    expect(m.cssVersion, '2');
+    expect(NexoraUserAgents.mobileChromeMatchedSentinel, isNotEmpty);
     expect(m.injectCssFiles, ['inject/instagram.css']);
     expect(m.injectJsFiles, ['inject/instagram.js']);
     expect(m.exposeBridge, isFalse);

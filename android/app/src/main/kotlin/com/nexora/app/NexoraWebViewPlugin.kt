@@ -31,6 +31,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.FileProvider
@@ -72,6 +73,7 @@ class NexoraWebViewPlugin(
 ) {
     companion object {
         const val CHANNEL = "com.nexora.app/webview_ext"
+        const val MOBILE_CHROME_MATCHED_SENTINEL = "__NEXORA_MOBILE_CHROME_MATCHED__"
     }
 
     private lateinit var channel: MethodChannel
@@ -91,6 +93,7 @@ class NexoraWebViewPlugin(
 
     private val adBlockEnabledByView = ConcurrentHashMap<Long, Boolean>()
     private val mainFrameHostByView = ConcurrentHashMap<Long, String>()
+    private val profileNameByView = ConcurrentHashMap<Long, String>()
     private val blockedCountByView = ConcurrentHashMap<Long, AtomicInteger>()
     private val totalBlockedCount = AtomicInteger(0)
 
@@ -269,19 +272,33 @@ class NexoraWebViewPlugin(
             profileName != "nexora_browser" &&
             runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
         ) {
+            profileNameByView[webViewId] = profileName
             try {
                 WebViewCompat.setProfile(webView, profileName)
             } catch (_: Throwable) {
             }
+        } else {
+            profileNameByView.remove(webViewId)
         }
 
         val settings = webView.settings
+        settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
+        settings.allowContentAccess = true
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.mediaPlaybackRequiresUserGesture = false
         settings.setSupportMultipleWindows(interceptPopups)
         settings.javaScriptCanOpenWindowsAutomatically = interceptPopups
-        if (!userAgent.isNullOrBlank()) {
+        if (userAgent == MOBILE_CHROME_MATCHED_SENTINEL) {
+            val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
+            settings.userAgentString = defaultUa
+                .replace("; wv", "")
+                .replace(Regex("Version/\\d+\\.\\d+\\s*"), "")
+                .trim()
+        } else if (!userAgent.isNullOrBlank()) {
             settings.userAgentString = userAgent
         }
 
@@ -319,6 +336,7 @@ class NexoraWebViewPlugin(
                         isAdBlockEnabled = { adBlockEnabledByView[webViewId] == true },
                         mainHostTracker = mainFrameHostByView,
                         isRequestBlocked = ::shouldBlockUrl,
+                        onPageFinishedFlush = { view -> flushCookiesForView(view, webViewId) },
                         onBlocked = {
                             val tabCount = blockedCountByView
                                 .getOrPut(webViewId) { AtomicInteger(0) }
@@ -376,6 +394,23 @@ class NexoraWebViewPlugin(
 
         if (enableLongPress) {
             runCatching { installLongPressHandler(webView, webViewId) }
+        }
+    }
+
+    private fun flushCookiesForView(webView: WebView?, webViewId: Long) {
+        if (webView == null) return
+        try {
+            val profile = profileNameByView[webViewId]
+            val cookies = if (!profile.isNullOrBlank() &&
+                runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false)
+            ) {
+                runCatching { WebViewCompat.getProfile(webView).cookieManager }.getOrNull()
+                    ?: CookieManager.getInstance()
+            } else {
+                CookieManager.getInstance()
+            }
+            cookies.flush()
+        } catch (_: Throwable) {
         }
     }
 
@@ -604,6 +639,7 @@ class NexoraWebViewPlugin(
         private val isAdBlockEnabled: () -> Boolean,
         private val mainHostTracker: ConcurrentHashMap<Long, String>,
         private val isRequestBlocked: (Uri, String?) -> Boolean,
+        private val onPageFinishedFlush: (WebView?) -> Unit,
         private val onBlocked: () -> Unit,
     ) : WebViewClient() {
 
@@ -635,6 +671,7 @@ class NexoraWebViewPlugin(
         }
 
         override fun onPageFinished(view: WebView?, url: String?) {
+            onPageFinishedFlush(view)
             delegate?.onPageFinished(view, url) ?: super.onPageFinished(view, url)
         }
 

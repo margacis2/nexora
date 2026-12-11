@@ -1,8 +1,8 @@
 {
   "id": "com.nexora.miniapp.instagram",
   "name": "Instagram",
-  "version": "1.0.1",
-  "cssVersion": 1,
+  "version": "1.0.2",
+  "cssVersion": 2,
   "developer": "NEXORA Community",
   "description": "Official Instagram mobile web experience inside NEXORA's isolated webapp runtime.",
   "type": "webapp",

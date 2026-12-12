@@ -60,6 +60,8 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
 
   String? _injectCssText;
   String? _injectJsText;
+  final List<String> _injectJsChunks = [];
+  String _lastInjectStatus = 'pending';
   late final MiniAppSessionManager _sessionManager;
 
   @override
@@ -145,6 +147,9 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
       _canGoBack = liveSession.canGoBack;
       _canGoForward = liveSession.canGoForward;
       await _loadInjectAssets(app, manifest);
+      if (liveSession.controller != null) {
+        await _applyInjections(liveSession.controller!, manifest);
+      }
       _attachNativeCallbacks();
       if (mounted) {
         setState(() => _loading = false);
@@ -245,6 +250,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
           if (url != null) {
             _currentUrl = url;
           }
+          await _applyInjections(controller, manifest);
           await _refreshNavState();
         },
         onPageFinished: (url) async {
@@ -482,6 +488,12 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
   }
 
   MiniAppManifest _parseManifestFromRecord(InstalledMiniApp app) {
+    final diskManifest = File(p.join(app.installPath, 'manifest.json'));
+    if (diskManifest.existsSync()) {
+      try {
+        return MiniAppManifest.parseJson(diskManifest.readAsStringSync());
+      } catch (_) {}
+    }
     if (app.manifestJson.trim().isNotEmpty && app.manifestJson.trim() != '{}') {
       try {
         return MiniAppManifest.parseJson(app.manifestJson);
@@ -531,12 +543,17 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     }
     final combinedCss = cssBuf.toString().trim();
     if (combinedCss.isNotEmpty) _injectCssText = combinedCss;
+    _injectJsChunks.clear();
     if (manifest.injectJsFiles.isNotEmpty) {
       final buf = StringBuffer();
       for (final rel in manifest.injectJsFiles) {
         final f = File(p.join(app.installPath, rel));
         if (await f.exists()) {
-          buf.writeln(await f.readAsString());
+          final text = (await f.readAsString()).trim();
+          if (text.isNotEmpty) {
+            _injectJsChunks.add(text);
+            buf.writeln(text);
+          }
         }
       }
       final combined = buf.toString().trim();
@@ -588,13 +605,33 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
 ''';
       try {
         await controller.runJavaScript(js);
-      } catch (_) {}
+      } catch (e) {
+        NexoraLogger.warn('MiniAppInject', 'CSS injection failed', e);
+      }
     }
-    final injectJs = _injectJsText;
-    if (injectJs != null && injectJs.isNotEmpty) {
+    String? err;
+    final chunks = _injectJsChunks.isNotEmpty
+        ? _injectJsChunks
+        : (_injectJsText != null && _injectJsText!.isNotEmpty
+            ? [_injectJsText!]
+            : const <String>[]);
+    for (var i = 0; i < chunks.length; i++) {
       try {
-        await controller.runJavaScript(injectJs);
-      } catch (_) {}
+        await controller.runJavaScript(chunks[i]);
+      } catch (e) {
+        err = 'chunk[$i]: $e';
+        NexoraLogger.warn('MiniAppInject', 'JS chunk[$i] failed', e);
+      }
+    }
+    try {
+      final probe = await controller.runJavaScriptReturningResult(
+        "Boolean(document.getElementById('nx-ig-fab'))",
+      );
+      _lastInjectStatus =
+          'css=${css?.length ?? 0}B, jsChunks=${chunks.length}, fab=$probe${err != null ? ", err=$err" : ""}';
+    } catch (e) {
+      _lastInjectStatus =
+          'css=${css?.length ?? 0}B, jsChunks=${chunks.length}, probeErr=$e${err != null ? ", err=$err" : ""}';
     }
   }
 
@@ -1040,6 +1077,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                         builder: (_) => MiniAppWebViewDebugScreen(
                           webViewId: id,
                           appName: app.name,
+                          injectStatus: _lastInjectStatus,
                         ),
                       ),
                     );
@@ -1155,6 +1193,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                             builder: (_) => MiniAppWebViewDebugScreen(
                               webViewId: id,
                               appName: app.name,
+                              injectStatus: _lastInjectStatus,
                             ),
                           ),
                         );
@@ -1325,15 +1364,18 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                                   ),
                                                 ),
                                               Positioned(
-                                                top: 8,
-                                                right: 8,
-                                                child: Material(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.62),
-                                                  shape: const StadiumBorder(),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
+                                                top: 6,
+                                                left: 0,
+                                                right: 0,
+                                                child: Center(
+                                                  child: Material(
+                                                    color: Colors.black
+                                                        .withValues(alpha: 0.65),
+                                                    shape:
+                                                        const StadiumBorder(),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
                                                     children: [
                                                       InkWell(
                                                         customBorder:
@@ -1405,6 +1447,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                                         ),
                                                       ),
                                                     ],
+                                                  ),
                                                   ),
                                                 ),
                                               ),
@@ -1600,12 +1643,14 @@ class MiniAppWebViewDebugScreen extends StatefulWidget {
     required this.webViewId,
     required this.appName,
     this.domain = 'https://www.instagram.com',
+    this.injectStatus,
     this.initialInfoOverride,
   });
 
   final int webViewId;
   final String appName;
   final String domain;
+  final String? injectStatus;
   final WebViewDebugInfo? initialInfoOverride;
 
   @override
@@ -1732,6 +1777,13 @@ class _MiniAppWebViewDebugScreenState extends State<MiniAppWebViewDebugScreen> {
                           'MixedContentMode: ${info?.mixedContentMode ?? -1}',
                         ),
                       ),
+                      if (widget.injectStatus != null) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          title: const Text('Injection Probe'),
+                          subtitle: SelectableText(widget.injectStatus!),
+                        ),
+                      ],
                     ],
                   ),
                 ),

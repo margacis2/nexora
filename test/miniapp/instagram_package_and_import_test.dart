@@ -54,9 +54,9 @@ void main() {
     expect(m.name, 'Instagram Web');
     expect(m.type, MiniAppType.webapp);
     expect(m.startUrl, 'https://www.instagram.com/');
-    expect(m.version, '1.2.0');
+    expect(m.version, '1.2.5');
     expect(m.userAgent, MiniAppUserAgentMode.mobile);
-    expect(m.cssVersion, '4');
+    expect(m.cssVersion, '9');
     expect(NexoraUserAgents.mobileChromeMatchedSentinel, isNotEmpty);
     expect(m.injectCssFiles, [
       'css/instagram-tweaks.css',
@@ -70,6 +70,10 @@ void main() {
       'js/instagram-comments-layout.js',
       'js/instagram-panel.js',
     ]);
+    // Verify toJson() round-trip preserves multi-file injectCss and injectJs arrays!
+    final roundTripped = MiniAppManifest.parseJson(jsonEncode(m.toJson()));
+    expect(roundTripped.injectCssFiles, m.injectCssFiles);
+    expect(roundTripped.injectJsFiles, m.injectJsFiles);
     expect(m.exposeBridge, isFalse);
     expect(m.permissions, containsAll([
       'camera',
@@ -92,6 +96,7 @@ void main() {
       final content = File('nexora-miniapps/apps/instagram/$rel').readAsStringSync();
       expect(content, isNot(contains('document.cookie')));
       expect(content, isNot(contains('i.instagram.com/api')));
+      expect(content, isNot(contains('innerHTML')));
     }
     expect(File('nexora-miniapps/apps/instagram/README.md').existsSync(), isTrue);
     expect(File('nexora-miniapps/apps/instagram/LICENSE').existsSync(), isTrue);

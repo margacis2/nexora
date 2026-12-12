@@ -1,8 +1,8 @@
 {
   "id": "com.nexora.web.instagram",
   "name": "Instagram Web",
-  "version": "1.2.0",
-  "cssVersion": "4",
+  "version": "1.2.5",
+  "cssVersion": "9",
   "developer": "NEXORA Community Catalogue",
   "description": "Official Instagram mobile web experience packaged as an origin-isolated webapp with customizable controls, Reels 2x gestures, and split comments layout.",
   "type": "webapp",

@@ -294,13 +294,25 @@ class MiniAppManifest {
         if (startUrl != null) 'startUrl': startUrl,
         if (allowedHosts.isNotEmpty) 'allowedHosts': allowedHosts,
         'userAgent': userAgent.serializedName,
-        if (injectCss != null) 'injectCss': injectCss,
-        if (injectJs != null) 'injectJs': injectJs,
+        if (injectCssFiles.isNotEmpty)
+          'injectCss': injectCssFiles.length == 1
+              ? injectCssFiles.first
+              : injectCssFiles
+        else if (injectCss != null)
+          'injectCss': injectCss,
+        if (injectJsFiles.isNotEmpty)
+          'injectJs':
+              injectJsFiles.length == 1 ? injectJsFiles.first : injectJsFiles
+        else if (injectJs != null)
+          'injectJs': injectJs,
         if (cssVersion != null) 'cssVersion': cssVersion,
         'exposeBridge': exposeBridge,
         if (icon != null) 'icon': icon,
         if (externalPackage != null) 'externalPackage': externalPackage,
         if (signature != null) 'signature': signature,
+        if (category != null) 'category': category,
+        if (themeColor != null) 'themeColor': themeColor,
+        if (storageLimitMb != null) 'storageLimitMb': storageLimitMb,
       };
 
   /// Validates a single `allowedHosts` entry (exact host or single-level

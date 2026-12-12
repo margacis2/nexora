@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,11 +10,35 @@ import '../../core/database/app_database.dart';
 import '../../core/design/design_system.dart';
 import '../../core/recents/app_recents_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+import '../../shared/widgets/update_dialogs.dart';
 
 /// Primary NEXORA dashboard with gradient greeting hero, search entry,
 /// recent active tasks strip, pinned favorites, colorful module grid, and mini-apps.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  static bool _checkedUpdatesThisSession = false;
+
+  void _scheduleUpdateCheck(BuildContext context, WidgetRef ref) {
+    if (_checkedUpdatesThisSession ||
+        Platform.environment.containsKey('FLUTTER_TEST')) {
+      return;
+    }
+    _checkedUpdatesThisSession = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!context.mounted) return;
+      final report = await ref
+          .read(githubUpdateServiceProvider)
+          .checkAllUpdates(includeSkipped: false);
+      if (!context.mounted || !report.hasAnyUpdate) return;
+      if (report.appUpdate != null) {
+        await showNexoraAppUpdateDialog(context, ref, report.appUpdate!);
+      }
+      if (context.mounted && report.miniAppUpdates.isNotEmpty) {
+        await showMiniAppUpdatesDialog(context, ref, report.miniAppUpdates);
+      }
+    });
+  }
 
   String _greetingForNow(DateTime now) {
     final hour = now.hour;
@@ -40,6 +66,7 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    _scheduleUpdateCheck(context, ref);
     final theme = Theme.of(context);
     final modulesAsync = ref.watch(dashboardModulesProvider);
     final miniAppsAsync = ref.watch(installedMiniAppsProvider);

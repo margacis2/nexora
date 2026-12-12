@@ -12,6 +12,7 @@ import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+import '../../shared/widgets/update_dialogs.dart';
 import 'miniapp_import_helper.dart';
 
 /// Mini-App Store supporting browsing, search, category filtering, verified
@@ -72,6 +73,14 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
         _statusNotice = synced.statusNotice;
         _syncing = false;
       });
+      if (!synced.fromCache) {
+        final updates = await ref
+            .read(githubUpdateServiceProvider)
+            .checkMiniAppUpdates(syncRemote: false);
+        if (mounted && updates.isNotEmpty) {
+          await showMiniAppUpdatesDialog(context, ref, updates);
+        }
+      }
     }
   }
 

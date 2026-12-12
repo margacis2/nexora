@@ -12,6 +12,7 @@ import '../../core/permissions/permission_manager.dart';
 import '../../core/recents/app_recents_service.dart';
 import '../../core/search/universal_search_service.dart';
 import '../../core/security/security_service.dart';
+import '../../core/updates/github_update_service.dart';
 import '../../core/storage/storage_permission_service.dart';
 import '../../platform/android/android_platform_bridge.dart';
 
@@ -58,6 +59,13 @@ final miniAppInstallerProvider = Provider<MiniAppInstallerService>((ref) {
 
 final miniAppRegistryProvider = Provider<MiniAppRegistryService>((ref) {
   return MiniAppRegistryService(database: ref.watch(appDatabaseProvider));
+});
+
+final githubUpdateServiceProvider = Provider<GitHubUpdateService>((ref) {
+  return GitHubUpdateService(
+    database: ref.watch(appDatabaseProvider),
+    registryService: ref.watch(miniAppRegistryProvider),
+  );
 });
 
 final miniAppSessionManagerProvider = Provider<MiniAppSessionManager>((ref) {

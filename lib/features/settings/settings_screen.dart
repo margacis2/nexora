@@ -14,6 +14,7 @@ import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/security/security_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
+import '../../shared/widgets/update_dialogs.dart';
 import '../miniapp_store/miniapp_import_helper.dart';
 import 'open_source_notice_screen.dart';
 
@@ -196,6 +197,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _checkGitHubUpdates() async {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Checking GitHub for updates...')),
+    );
+    final report = await ref
+        .read(githubUpdateServiceProvider)
+        .checkAllUpdates(includeSkipped: true);
+    if (!mounted) return;
+    if (!report.hasAnyUpdate) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('NEXORA and all installed mini-apps are up to date.'),
+        ),
+      );
+      return;
+    }
+    if (report.appUpdate != null) {
+      await showNexoraAppUpdateDialog(context, ref, report.appUpdate!);
+    }
+    if (mounted && report.miniAppUpdates.isNotEmpty) {
+      await showMiniAppUpdatesDialog(context, ref, report.miniAppUpdates);
     }
   }
 
@@ -424,6 +449,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     padding: EdgeInsets.zero,
                     child: Column(
                       children: [
+                        ListTile(
+                          leading: Icon(
+                            Icons.system_update_rounded,
+                            color: theme.colorScheme.primary,
+                          ),
+                          title: const Text('Check GitHub for Updates'),
+                          subtitle: const Text(
+                            'Check NEXORA releases & nexora-miniapps registry',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _checkGitHubUpdates,
+                        ),
+                        const Divider(),
                         ListTile(
                           leading: Icon(
                             Icons.verified_user_outlined,

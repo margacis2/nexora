@@ -168,3 +168,13 @@ final installedMiniAppsProvider =
   final db = ref.watch(appDatabaseProvider);
   return db.select(db.installedMiniApps).watch();
 });
+
+final aiProvidersProvider = StreamProvider<List<AiProvider>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.select(db.aiProviders).watch();
+});
+
+final localAiModelsProvider = StreamProvider<List<LocalAiModel>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.select(db.localAiModels).watch();
+});

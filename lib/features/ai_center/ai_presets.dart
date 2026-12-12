@@ -40,6 +40,15 @@ class CuratedGgufModel {
     required this.downloadUrl,
     required this.sha256Prefix,
     this.notes = '',
+    this.author = '',
+    this.repoUrl = '',
+    this.architecture = 'transformer',
+    this.parameterCount = '',
+    this.contextLength = 4096,
+    this.category = 'general',
+    this.format = 'gguf',
+    this.isAbliterated = false,
+    this.knownLimitations = '',
   });
 
   final String id;
@@ -52,6 +61,15 @@ class CuratedGgufModel {
   final String downloadUrl;
   final String sha256Prefix;
   final String notes;
+  final String author;
+  final String repoUrl;
+  final String architecture;
+  final String parameterCount;
+  final int contextLength;
+  final String category;
+  final String format;
+  final bool isAbliterated;
+  final String knownLimitations;
 }
 
 /// Official prefilled AI cloud & server presets + curated small GGUF catalog.
@@ -168,9 +186,15 @@ class AiPresetsCatalog {
     CuratedGgufModel(
       id: 'qwen25_05b',
       name: 'Qwen2.5 0.5B Instruct',
+      author: 'Qwen',
+      repoUrl: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF',
+      architecture: 'qwen2',
+      parameterCount: '0.5B',
+      contextLength: 32768,
+      category: 'general',
       quantization: 'Q4_K_M',
-      sizeLabel: '~491 MB',
-      expectedBytes: 491 * 1024 * 1024,
+      sizeLabel: '~469 MB',
+      expectedBytes: 491400032,
       estimatedRamBytes: 1050 * 1024 * 1024,
       license: 'Apache-2.0',
       downloadUrl:
@@ -181,9 +205,15 @@ class AiPresetsCatalog {
     CuratedGgufModel(
       id: 'qwen25_15b',
       name: 'Qwen2.5 1.5B Instruct',
+      author: 'Qwen',
+      repoUrl: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF',
+      architecture: 'qwen2',
+      parameterCount: '1.5B',
+      contextLength: 32768,
+      category: 'general',
       quantization: 'Q4_K_M',
-      sizeLabel: '~1.12 GB',
-      expectedBytes: 1120 * 1024 * 1024,
+      sizeLabel: '~1.04 GB',
+      expectedBytes: 1117320736,
       estimatedRamBytes: 1900 * 1024 * 1024,
       license: 'Apache-2.0',
       downloadUrl:
@@ -192,11 +222,56 @@ class AiPresetsCatalog {
       notes: 'Balanced quality/speed on 6 GB+ RAM devices.',
     ),
     CuratedGgufModel(
+      id: 'qwen25_coder_15b',
+      name: 'Qwen2.5-Coder 1.5B Instruct',
+      author: 'Qwen',
+      repoUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF',
+      architecture: 'qwen2',
+      parameterCount: '1.5B',
+      contextLength: 32768,
+      category: 'coding',
+      quantization: 'Q4_K_M',
+      sizeLabel: '~1.04 GB',
+      expectedBytes: 1117320768,
+      estimatedRamBytes: 1900 * 1024 * 1024,
+      license: 'Apache-2.0',
+      downloadUrl:
+          'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
+      sha256Prefix: '',
+      notes: 'Specialized offline coding assistant for 6 GB+ RAM devices.',
+    ),
+    CuratedGgufModel(
+      id: 'deepseek_r1_15b',
+      name: 'DeepSeek-R1 Distill Qwen 1.5B',
+      author: 'bartowski / DeepSeek',
+      repoUrl:
+          'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF',
+      architecture: 'qwen2',
+      parameterCount: '1.5B',
+      contextLength: 32768,
+      category: 'reasoning',
+      quantization: 'Q4_K_M',
+      sizeLabel: '~1.04 GB',
+      expectedBytes: 1117320800,
+      estimatedRamBytes: 1950 * 1024 * 1024,
+      license: 'MIT',
+      downloadUrl:
+          'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf',
+      sha256Prefix: '',
+      notes: 'Compact chain-of-thought reasoning & math model.',
+    ),
+    CuratedGgufModel(
       id: 'llama32_1b',
       name: 'Llama 3.2 1B Instruct',
+      author: 'bartowski / Meta',
+      repoUrl: 'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF',
+      architecture: 'llama',
+      parameterCount: '1B',
+      contextLength: 8192,
+      category: 'general',
       quantization: 'Q4_K_M',
-      sizeLabel: '~808 MB',
-      expectedBytes: 808 * 1024 * 1024,
+      sizeLabel: '~770 MB',
+      expectedBytes: 807694464,
       estimatedRamBytes: 1500 * 1024 * 1024,
       license: 'Llama 3.2 Community',
       downloadUrl:
@@ -205,43 +280,51 @@ class AiPresetsCatalog {
       notes: 'Lightweight Meta 1B conversational model.',
     ),
     CuratedGgufModel(
-      id: 'llama32_3b',
-      name: 'Llama 3.2 3B Instruct',
+      id: 'qwen25_15b_abliterated',
+      name: 'Qwen2.5 1.5B Instruct (Abliterated)',
+      author: 'mradermacher / Qwen',
+      repoUrl:
+          'https://huggingface.co/mradermacher/Qwen2.5-1.5B-Instruct-abliterated-GGUF',
+      architecture: 'qwen2',
+      parameterCount: '1.5B',
+      contextLength: 32768,
+      category: 'abliterated',
+      isAbliterated: true,
       quantization: 'Q4_K_M',
-      sizeLabel: '~2.02 GB',
-      expectedBytes: 2020 * 1024 * 1024,
-      estimatedRamBytes: 3100 * 1024 * 1024,
-      license: 'Llama 3.2 Community',
+      sizeLabel: '~940 MB',
+      expectedBytes: 986049088,
+      estimatedRamBytes: 1850 * 1024 * 1024,
+      license: 'Apache-2.0',
       downloadUrl:
-          'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+          'https://huggingface.co/mradermacher/Qwen2.5-1.5B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-abliterated.Q4_K_M.gguf',
       sha256Prefix: '',
-      notes: 'Requires 6–8 GB+ device RAM; slower tokens/sec on mid-range CPUs.',
+      notes:
+          'Community abliterated fine-tune; configure your own transparent system prompt.',
+      knownLimitations:
+          'Community fine-tune may still refuse or hallucinate; not guaranteed unrestricted.',
     ),
     CuratedGgufModel(
-      id: 'gemma2_2b',
-      name: 'Gemma 2 2B Instruct',
+      id: 'qwen25_coder_15b_abliterated',
+      name: 'Qwen2.5-Coder 1.5B (Abliterated)',
+      author: 'bartowski / Qwen',
+      repoUrl:
+          'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-abliterated-GGUF',
+      architecture: 'qwen2',
+      parameterCount: '1.5B',
+      contextLength: 32768,
+      category: 'abliterated',
+      isAbliterated: true,
       quantization: 'Q4_K_M',
-      sizeLabel: '~1.71 GB',
-      expectedBytes: 1710 * 1024 * 1024,
-      estimatedRamBytes: 2700 * 1024 * 1024,
-      license: 'Gemma Terms of Use',
+      sizeLabel: '~1.04 GB',
+      expectedBytes: 1117321696,
+      estimatedRamBytes: 1900 * 1024 * 1024,
+      license: 'Apache-2.0',
       downloadUrl:
-          'https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf',
+          'https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-Coder-1.5B-Instruct-abliterated-Q4_K_M.gguf',
       sha256Prefix: '',
-      notes: 'Strong reasoning for 2B size; needs ~2.7 GB free RAM.',
-    ),
-    CuratedGgufModel(
-      id: 'phi3_mini',
-      name: 'Phi-3 Mini 3.8B Instruct',
-      quantization: 'Q4_K_M',
-      sizeLabel: '~2.39 GB',
-      expectedBytes: 2390 * 1024 * 1024,
-      estimatedRamBytes: 3600 * 1024 * 1024,
-      license: 'MIT',
-      downloadUrl:
-          'https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-q4.gguf',
-      sha256Prefix: '',
-      notes: 'Recommended for 8 GB+ RAM devices.',
+      notes: 'Less-restrictive community coding fine-tune.',
+      knownLimitations:
+          'Small 1.5B coding model; verify generated code before running.',
     ),
   ];
 }

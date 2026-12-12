@@ -59,14 +59,45 @@ typedef _GenerateDart = int Function(
 typedef _CloseNative = Void Function(Pointer<Void> handle);
 typedef _CloseDart = void Function(Pointer<Void> handle);
 
+class LlamaRuntimeDiagnostics {
+  const LlamaRuntimeDiagnostics({
+    required this.isAvailable,
+    required this.source,
+    required this.abi,
+    required this.verifiedSymbols,
+    required this.missingSymbols,
+    this.libraryPath,
+    this.error,
+  });
+
+  final bool isAvailable;
+  final String source; // 'bundled_apk' | 'optional_module' | 'unavailable'
+  final String abi;
+  final List<String> verifiedSymbols;
+  final List<String> missingSymbols;
+  final String? libraryPath;
+  final String? error;
+}
+
 /// Isolate-backed FFI bridge over bundled/optional `libnexora_llama.so`.
 ///
 /// Runs model loading and token generation strictly on a background isolate so
 /// the UI stays responsive, streaming tokens incrementally via [Stream].
 class NexoraLlamaFfiEngine {
+  static const List<String> requiredSymbols = [
+    'nexora_alloc',
+    'nexora_free_ptr',
+    'nexora_llama_open',
+    'nexora_llama_generate',
+    'nexora_llama_request_abort',
+    'nexora_llama_close',
+  ];
+
   static DynamicLibrary? _tryOpenLibrary({String? overridePath}) {
     if (overridePath != null && File(overridePath).existsSync()) {
-      return DynamicLibrary.open(overridePath);
+      try {
+        return DynamicLibrary.open(overridePath);
+      } catch (_) {}
     }
     if (Platform.isAndroid) {
       try {
@@ -76,6 +107,65 @@ class NexoraLlamaFfiEngine {
       }
     }
     return null;
+  }
+
+  static LlamaRuntimeDiagnostics diagnose({String? optionalModulePath}) {
+    final abi = Abi.current().toString();
+    DynamicLibrary? lib;
+    var source = 'unavailable';
+    String? pathUsed;
+    String? err;
+
+    if (optionalModulePath != null && File(optionalModulePath).existsSync()) {
+      try {
+        lib = DynamicLibrary.open(optionalModulePath);
+        source = 'optional_module';
+        pathUsed = optionalModulePath;
+      } catch (e) {
+        err = e.toString();
+      }
+    }
+    if (lib == null && Platform.isAndroid) {
+      try {
+        lib = DynamicLibrary.open('libnexora_llama.so');
+        source = 'bundled_apk';
+        pathUsed = 'lib/$abi/libnexora_llama.so';
+      } catch (e) {
+        err = e.toString();
+      }
+    }
+    if (lib == null) {
+      return LlamaRuntimeDiagnostics(
+        isAvailable: false,
+        source: 'unavailable',
+        abi: abi,
+        verifiedSymbols: const [],
+        missingSymbols: requiredSymbols,
+        error: err ??
+            'libnexora_llama.so is only available on Android arm64-v8a.',
+      );
+    }
+
+    final verified = <String>[];
+    final missing = <String>[];
+    for (final sym in requiredSymbols) {
+      if (lib.providesSymbol(sym)) {
+        verified.add(sym);
+      } else {
+        missing.add(sym);
+      }
+    }
+    return LlamaRuntimeDiagnostics(
+      isAvailable: missing.isEmpty,
+      source: source,
+      abi: abi,
+      verifiedSymbols: verified,
+      missingSymbols: missing,
+      libraryPath: pathUsed,
+      error: missing.isEmpty
+          ? null
+          : 'Missing native symbols: ${missing.join(', ')}',
+    );
   }
 
   static Future<String?> findOptionalModulePath() async {

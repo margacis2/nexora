@@ -30,6 +30,7 @@ android {
 
     sourceSets {
         getByName("main") {
+            jniLibs.srcDirs("../../native/llama_bridge/prebuilt")
             if (!isPlayFlavor) {
                 // Merges MANAGE_EXTERNAL_STORAGE only for sideload builds (default);
                 // pass -PplayFlavor=true to produce a Play-compliant SAF + MediaStore build.

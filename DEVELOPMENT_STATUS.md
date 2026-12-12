@@ -1,6 +1,6 @@
 # NEXORA Development Status
 
-Updated: 2026-12-10
+Updated: 2026-12-12
 
 ## Environment Snapshot
 - **Flutter:** 3.50.1 (stable)
@@ -8,7 +8,7 @@ Updated: 2026-12-10
 - **Android SDK:** 37.0 / Build-Tools 36.0.0 (`minSdk = 26`, `compileSdk = 37`, `package = com.nexora.app`)
 - **Java / Keytool:** Java 17 / Android Studio JBR `keytool`
 - **Android NDK:** `28.2.13676358` + CMake `3.22.1` + Ninja (built CPU-only `arm64-v8a` `libnexora_llama.so`)
-- **Physical device / emulator:** None attached (`adb devices` and `flutter emulators` empty). Static analysis, unit/widget tests, and split release APK builds ran cleanly; real-device runtime QA remains **`Not tested`** per [`docs/QA_CHECKLIST.md`](docs/QA_CHECKLIST.md).
+- **Physical device / emulator:** Verified on `TECNO_KI8` (`098263138D020928`, Android `arm64-v8a`, 7.5 GB RAM): `lib/arm64-v8a/libnexora_llama.so` (`6,931,472` B) loads from `bundled_apk` (`6/6` symbols verified) and runs real offline GGUF inference (`qwen2.5-0.5b-instruct Q4_K_M`).
 
 ## Milestone Progress
 - [x] **Milestones 1–8 (`50517a9`)** — Core foundation, `.nexora` runtime & Store, built-in tools, Media & Documents, External integrations, Ecosystem wiring, Optimization & Documentation. Baseline `arm64-v8a` release APK: `25,187,157` B (`24.02 MiB`).
@@ -39,3 +39,9 @@ Updated: 2026-12-10
   - **Games Hub & Web-Service Packages (`lib/features/games/`, `nexora-miniapps/`):** Added `/games` (deferred) with offline Snake, Memory Match, local high scores, installed `.nexora` game launcher, J2ME optional-pack architecture card, plus standalone `telegram-web` and `whatsapp-web` manifests.
   - **NEXORA Share & Multi-Device Screen Ecosystem (`NexoraSharePlugin.kt`, `lib/features/share/`):** Implemented Android `NsdManager` (`_nexora._tcp.`) local discovery + PIN-paired SHA-256-verified TCP file receiver/sender with live transfer speed/progress, plus consented Presentation/Screen Ecosystem architecture UI (`/share`, deferred).
   - **Verification & APK Size:** `flutter analyze` `0` issues; `flutter test` `108` passing; measured split APKs: **`arm64-v8a`: `25,833,057` B (`24.64 MiB`)**, **`armeabi-v7a`: `24,632,667` B (`23.49 MiB`)**. Live multi-device LAN transfer & physical-device runtime remain `Not tested` (no device connected).
+- [x] **AI Center Complete Upgrade (`2026-12-12`):**
+  - **Native GGUF Packaging Fix (`android/app/build.gradle.kts`, `nexora_llama_ffi.dart`):** Packaged `native/llama_bridge/prebuilt/arm64-v8a/libnexora_llama.so` (`6,931,472` B) into `lib/arm64-v8a/libnexora_llama.so` inside the APK, added `NexoraLlamaFfiEngine.diagnose()` verifying all 6 exported symbols (`nexora_alloc`, `nexora_free_ptr`, `nexora_llama_open`, `nexora_llama_generate`, `nexora_llama_request_abort`, `nexora_llama_close`), and fixed `GGUF_v3` format recognition in `AiModelsCatalogHelper`. Measured `arm64-v8a` release APK: **`33.4 MB`**.
+  - **Unified Providers & Termux (`ai_server_manager.dart`, `ai_connections_tab.dart`):** Added On-device / My Server / Cloud API selector preserving chat history, Termux same-device (`127.0.0.1`) / LAN / Tunnel guide + diagnostics, server latency/version discovery, unencrypted remote HTTP warning, and Keystore API-key storage.
+  - **Model Library, Import & Compatibility (`ai_models_catalog.dart`, `ai_presets.dart`):** Added verified Hugging Face GGUF models (including Coding, Reasoning, and Abliterated), `.gguf`/`.onnx` importer with SHA-256 & executable blocking, and `Supported` / `Experimental` (explicit Skip Warning) / `Not supported` compatibility checks.
+  - **Image, Video & Page-Aware PDF RAG (`ai_media_engine.dart`, `ai_media_tabs.dart`, `pdf_rag_engine.dart`):** Added SD WebUI / ComfyUI / Cloud Image APIs, ComfyUI / Custom Video APIs (with honest on-device capability checks), generation history, and FlateDecode page-aware PDF extraction + local BM25 RAG with `[filename, p. N]` citations + Cloud upload consent dialog.
+  - **Verification:** `flutter analyze` (`0` issues), `flutter test` (`114` passed), and live offline `qwen2.5-0.5b-instruct` inference verified on `TECNO_KI8`.

@@ -1217,9 +1217,9 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                   ? null
                   : AppBar(
                 leading: IconButton(
-                  tooltip: 'Minimize to Recents',
+                  tooltip: 'Switch to NEXORA',
                   onPressed: _minimizeToRecents,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  icon: const Icon(Icons.apps_rounded),
                 ),
                 title: Text(
                   app?.name ?? 'Mini-App Runtime',
@@ -1329,25 +1329,82 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                                 right: 8,
                                                 child: Material(
                                                   color: Colors.black
-                                                      .withValues(alpha: 0.48),
+                                                      .withValues(alpha: 0.62),
                                                   shape: const StadiumBorder(),
-                                                  child: InkWell(
-                                                    customBorder:
-                                                        const StadiumBorder(),
-                                                    onTap:
-                                                        _showImmersiveMenuSheet,
-                                                    child: const Padding(
-                                                      padding:
-                                                          EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 6,
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      InkWell(
+                                                        customBorder:
+                                                            const StadiumBorder(),
+                                                        onTap:
+                                                            _minimizeToRecents,
+                                                        child: const Padding(
+                                                          padding: EdgeInsets
+                                                              .fromLTRB(
+                                                            10,
+                                                            6,
+                                                            8,
+                                                            6,
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Icon(
+                                                                Icons
+                                                                    .apps_rounded,
+                                                                size: 16,
+                                                                color: Colors
+                                                                    .white,
+                                                              ),
+                                                              SizedBox(
+                                                                  width: 4),
+                                                              Text(
+                                                                'NEXORA',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: Colors
+                                                                      .white,
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
                                                       ),
-                                                      child: Icon(
-                                                        Icons.more_horiz_rounded,
-                                                        size: 18,
-                                                        color: Colors.white,
+                                                      Container(
+                                                        width: 1,
+                                                        height: 16,
+                                                        color: Colors.white24,
                                                       ),
-                                                    ),
+                                                      InkWell(
+                                                        customBorder:
+                                                            const StadiumBorder(),
+                                                        onTap:
+                                                            _showImmersiveMenuSheet,
+                                                        child: const Padding(
+                                                          padding: EdgeInsets
+                                                              .fromLTRB(
+                                                            8,
+                                                            6,
+                                                            10,
+                                                            6,
+                                                          ),
+                                                          child: Icon(
+                                                            Icons
+                                                                .more_horiz_rounded,
+                                                            size: 18,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
                                               ),

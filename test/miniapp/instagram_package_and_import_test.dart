@@ -54,11 +54,22 @@ void main() {
     expect(m.name, 'Instagram');
     expect(m.type, MiniAppType.webapp);
     expect(m.startUrl, 'https://www.instagram.com/');
+    expect(m.version, '1.1.0');
     expect(m.userAgent, MiniAppUserAgentMode.mobile);
-    expect(m.cssVersion, '2');
+    expect(m.cssVersion, '3');
     expect(NexoraUserAgents.mobileChromeMatchedSentinel, isNotEmpty);
-    expect(m.injectCssFiles, ['inject/instagram.css']);
-    expect(m.injectJsFiles, ['inject/instagram.js']);
+    expect(m.injectCssFiles, [
+      'css/instagram-tweaks.css',
+      'css/instagram-controls.css',
+    ]);
+    expect(m.injectJsFiles, [
+      'js/instagram-settings.js',
+      'js/instagram-core.js',
+      'js/instagram-navigation.js',
+      'js/instagram-reels.js',
+      'js/instagram-comments-layout.js',
+      'js/instagram-panel.js',
+    ]);
     expect(m.exposeBridge, isFalse);
     expect(m.permissions, containsAll([
       'camera',
@@ -68,14 +79,20 @@ void main() {
       'media picker',
     ]));
     expect(File('nexora-miniapps/instagram/icon.png').existsSync(), isTrue);
-    expect(
-      File('nexora-miniapps/instagram/inject/instagram.css').existsSync(),
-      isTrue,
-    );
-    expect(
-      File('nexora-miniapps/instagram/inject/instagram.js').existsSync(),
-      isTrue,
-    );
+    for (final rel in [...m.injectCssFiles, ...m.injectJsFiles]) {
+      final f = File('nexora-miniapps/instagram/$rel');
+      expect(f.existsSync(), isTrue, reason: 'Missing $rel');
+      expect(
+        f.lengthSync(),
+        lessThanOrEqualTo(MiniAppManifest.maxInjectAssetBytes),
+      );
+    }
+    // Security hygiene: no cookie/password harvesting or private Instagram API URLs.
+    for (final rel in m.injectJsFiles) {
+      final content = File('nexora-miniapps/instagram/$rel').readAsStringSync();
+      expect(content, isNot(contains('document.cookie')));
+      expect(content, isNot(contains('i.instagram.com/api')));
+    }
     expect(File('nexora-miniapps/instagram/README.md').existsSync(), isTrue);
     expect(File('nexora-miniapps/instagram/LICENSE').existsSync(), isTrue);
     expect(File('nexora-miniapps/instagram/CHANGELOG.md').existsSync(), isTrue);
@@ -220,7 +237,14 @@ void main() {
     final installed = await installer.installFromDirectory(sourceDir: igDir);
     expect(installed.id, 'com.nexora.miniapp.instagram');
     expect(installed.type, 'webapp');
-    expect(File('${installed.installPath}/inject/instagram.css').existsSync(), isTrue);
+    expect(
+      File('${installed.installPath}/css/instagram-tweaks.css').existsSync(),
+      isTrue,
+    );
+    expect(
+      File('${installed.installPath}/js/instagram-panel.js').existsSync(),
+      isTrue,
+    );
 
     // Also verify the built build/miniapps/instagram.nexora archive if present
     final builtPkg = File('build/miniapps/instagram.nexora');

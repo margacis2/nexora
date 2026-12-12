@@ -13,6 +13,7 @@
 
   var _zoneEl = null;
   var _pillEl = null;
+  var _speedBtnEl = null;
   var _activeVideo = null;
   var _originalRate = 1.0;
   var _rate2xActive = false;
@@ -22,6 +23,7 @@
   var _holding = false;
   var _startY = 0;
   var _pillTimer = null;
+  var _playCaptureBound = false;
 
   function findActiveVideo(doc) {
     var d = doc || global.document;
@@ -100,6 +102,33 @@
     return next;
   }
 
+  function targetPlaybackRate(prefs) {
+    if (prefs && typeof prefs.reelsPlaybackRate === 'number' && prefs.reelsPlaybackRate > 1.05) {
+      return prefs.reelsPlaybackRate;
+    }
+    if ((prefs && prefs.reels2xLocked) || _locked || _rate2xActive) {
+      return 2.0;
+    }
+    return _originalRate || 1.0;
+  }
+
+  function updateSpeedButtonVisual(prefs) {
+    if (!_speedBtnEl) return;
+    var doc = global.document;
+    var onReels = !!(global.location && String(global.location.pathname || '').indexOf('/reels') === 0);
+    var hasVideo = !!(doc && doc.querySelector && doc.querySelector('video'));
+    var show = !!(prefs && prefs.showReelsSpeedPill && (onReels || hasVideo));
+    _speedBtnEl.style.display = show ? 'flex' : 'none';
+    if (!show) return;
+    var rate = targetPlaybackRate(prefs);
+    var isFast = rate > 1.05;
+    _speedBtnEl.textContent = isFast ? (rate === 1.5 ? '1.5x' : '2x') : '1x';
+    _speedBtnEl.style.background = isFast
+      ? 'linear-gradient(135deg, #4f46e5, #06b6d4)'
+      : 'rgba(15, 20, 34, 0.86)';
+    _speedBtnEl.style.borderColor = isFast ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.22)';
+  }
+
   function syncVideoRate(prefs) {
     var video = findActiveVideo();
     if (video !== _activeVideo) {
@@ -108,12 +137,13 @@
       }
       _activeVideo = video;
       if (video) {
-        _originalRate = (video.playbackRate && video.playbackRate !== 2.0) ? video.playbackRate : 1.0;
+        _originalRate = (video.playbackRate && video.playbackRate <= 1.05) ? video.playbackRate : 1.0;
         var listener = function () {
-          if ((_locked || _rate2xActive) && Math.abs(video.playbackRate - 2.0) > 0.05) {
-            var retry = applyPlaybackRate(video, 2.0);
+          var want = targetPlaybackRate(ns.getPrefs());
+          if (want > 1.05 && Math.abs(video.playbackRate - want) > 0.05) {
+            var retry = applyPlaybackRate(video, want);
             if (!retry.ok && _pillEl) {
-              showPill('2x restricted by player', false);
+              showPill(want + 'x restricted by player', false);
             }
           }
         };
@@ -122,11 +152,14 @@
       }
     }
 
+    updateSpeedButtonVisual(prefs);
     if (!video) return;
-    if (prefs.reels2xLocked || _locked || _rate2xActive) {
-      var res = applyPlaybackRate(video, 2.0);
+    var desired = targetPlaybackRate(prefs);
+    if (desired > 1.05) {
+      var res = applyPlaybackRate(video, desired);
       if (res.ok) {
-        showPill((_locked || prefs.reels2xLocked) ? '2x LOCKED' : '2x SPEED', true);
+        var label = desired === 1.5 ? '1.5x SPEED' : ((_locked || prefs.reels2xLocked) ? '2x LOCKED' : '2x SPEED');
+        showPill(label, true);
       } else {
         showPill('2x unsupported on this video', false);
       }
@@ -147,6 +180,8 @@
   function onPointerDown(e) {
     var prefs = ns.getPrefs();
     if (!prefs.reelsSpeedGestures) return;
+    if (e.stopPropagation) e.stopPropagation();
+    try { if (_zoneEl && _zoneEl.setPointerCapture) _zoneEl.setPointerCapture(e.pointerId); } catch (_) {}
     _startY = e.clientY || 0;
     var now = Date.now();
     if (now - _lastTapTime < 280) {
@@ -158,7 +193,7 @@
       );
       _rate2xActive = next.rate2xActive;
       _locked = next.locked;
-      ns.updatePrefs({ reels2xLocked: _locked });
+      ns.updatePrefs({ reels2xLocked: _locked, reelsPlaybackRate: _locked ? 2.0 : 1.0 });
       syncVideoRate(ns.getPrefs());
       return;
     }
@@ -166,11 +201,13 @@
     clearHoldTimer();
     _holdTimer = setTimeout(function () {
       _holding = true;
-    }, 240);
+    }, 200);
   }
 
   function onPointerMove(e) {
     if (!_holding) return;
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
     var prefs = ns.getPrefs();
     var dy = (e.clientY || 0) - _startY;
     var next = computeGestureTransition(
@@ -181,7 +218,7 @@
       _rate2xActive = next.rate2xActive;
       _locked = next.locked;
       clearHoldTimer();
-      ns.updatePrefs({ reels2xLocked: _locked });
+      ns.updatePrefs({ reels2xLocked: _locked, reelsPlaybackRate: _locked ? 2.0 : 1.0 });
       syncVideoRate(ns.getPrefs());
     }
   }
@@ -190,50 +227,103 @@
     clearHoldTimer();
   }
 
+  function applyCornerPosition(el, corner) {
+    var c = corner || 'top-right';
+    el.style.left = (c === 'top-left' || c === 'bottom-left') ? '0px' : 'auto';
+    el.style.right = (c === 'top-right' || c === 'bottom-right') ? '0px' : 'auto';
+    el.style.top = (c === 'top-left' || c === 'top-right') ? '54px' : 'auto';
+    el.style.bottom = (c === 'bottom-left' || c === 'bottom-right') ? '68px' : 'auto';
+  }
+
   function ensureElements(prefs) {
     var doc = global.document;
     if (!doc || !doc.body) return;
     if (!_pillEl) {
-      _pillEl = doc.createElement('div');
-      _pillEl.className = 'nx-ig-speed-pill';
-      _pillEl.setAttribute('aria-live', 'polite');
-      doc.body.appendChild(_pillEl);
+      _pillEl = doc.getElementById('nx-ig-speed-pill');
+      if (!_pillEl) {
+        _pillEl = doc.createElement('div');
+        _pillEl.id = 'nx-ig-speed-pill';
+        _pillEl.className = 'nx-ig-speed-pill';
+        _pillEl.setAttribute('aria-live', 'polite');
+        doc.body.appendChild(_pillEl);
+      }
     }
+    if (!_speedBtnEl) {
+      _speedBtnEl = doc.getElementById('nx-ig-speed-toggle-pill');
+      if (!_speedBtnEl) {
+        _speedBtnEl = doc.createElement('button');
+        _speedBtnEl.type = 'button';
+        _speedBtnEl.id = 'nx-ig-speed-toggle-pill';
+        _speedBtnEl.setAttribute('aria-label', 'Toggle Reels 2x Speed');
+        _speedBtnEl.style.position = 'fixed';
+        _speedBtnEl.style.left = '12px';
+        _speedBtnEl.style.bottom = '68px';
+        _speedBtnEl.style.zIndex = '2147483639';
+        _speedBtnEl.style.height = '34px';
+        _speedBtnEl.style.minWidth = '42px';
+        _speedBtnEl.style.padding = '0 10px';
+        _speedBtnEl.style.borderRadius = '999px';
+        _speedBtnEl.style.border = '1px solid rgba(255,255,255,0.22)';
+        _speedBtnEl.style.color = '#ffffff';
+        _speedBtnEl.style.font = '700 12px/1 system-ui, sans-serif';
+        _speedBtnEl.style.alignItems = 'center';
+        _speedBtnEl.style.justifyContent = 'center';
+        _speedBtnEl.style.boxShadow = '0 4px 14px rgba(0,0,0,0.4)';
+        _speedBtnEl.onclick = function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          var cur = targetPlaybackRate(ns.getPrefs());
+          ns.setReelsPlaybackRate(cur > 1.05 ? 1.0 : 2.0);
+        };
+        doc.body.appendChild(_speedBtnEl);
+      }
+    }
+    updateSpeedButtonVisual(prefs);
+
     if (!_zoneEl) {
-      _zoneEl = doc.createElement('div');
-      _zoneEl.className = 'nx-ig-gesture-zone';
-      _zoneEl.addEventListener('pointerdown', onPointerDown);
-      _zoneEl.addEventListener('pointermove', onPointerMove);
-      _zoneEl.addEventListener('pointerup', onPointerCancelOrUp);
-      _zoneEl.addEventListener('pointercancel', onPointerCancelOrUp);
-      doc.body.appendChild(_zoneEl);
+      _zoneEl = doc.getElementById('nx-ig-gesture-zone');
+      if (!_zoneEl) {
+        _zoneEl = doc.createElement('div');
+        _zoneEl.id = 'nx-ig-gesture-zone';
+        _zoneEl.className = 'nx-ig-gesture-zone';
+        _zoneEl.style.position = 'fixed';
+        _zoneEl.style.zIndex = '2147483635';
+        _zoneEl.style.width = '68px';
+        _zoneEl.style.height = '92px';
+        _zoneEl.style.touchAction = 'none';
+        _zoneEl.style.background = 'transparent';
+        _zoneEl.addEventListener('pointerdown', onPointerDown);
+        _zoneEl.addEventListener('pointermove', onPointerMove);
+        _zoneEl.addEventListener('pointerup', onPointerCancelOrUp);
+        _zoneEl.addEventListener('pointercancel', onPointerCancelOrUp);
+        doc.body.appendChild(_zoneEl);
+      }
     }
     _zoneEl.setAttribute('data-corner', prefs.gestureCorner || 'top-right');
+    applyCornerPosition(_zoneEl, prefs.gestureCorner);
     _zoneEl.style.display = prefs.reelsSpeedGestures ? 'block' : 'none';
   }
 
   ns.computeGestureTransition = computeGestureTransition;
   ns.applyPlaybackRate = applyPlaybackRate;
-  ns.toggleManual2xSpeed = function () {
-    var nextActive = !(_rate2xActive || _locked);
-    _rate2xActive = nextActive;
-    _locked = nextActive;
-    ns.updatePrefs({ reels2xLocked: _locked });
+  ns.setReelsPlaybackRate = function (rate) {
+    var clean = rate >= 1.9 ? 2.0 : (rate >= 1.4 ? 1.5 : 1.0);
+    _locked = clean > 1.05;
+    _rate2xActive = _locked;
+    ns.updatePrefs({ reels2xLocked: clean >= 1.9, reelsPlaybackRate: clean });
     var video = findActiveVideo();
     if (!video) {
       return {
-        ok: false,
+        ok: true,
         active: _locked,
-        rate: 1.0,
-        message: 'No active Reel video found. Play a Reel and try again.'
+        rate: clean,
+        message: clean > 1.05
+          ? 'Saved ' + clean + 'x speed. Will apply automatically as soon as a Reel plays.'
+          : 'Restored 1x normal speed.'
       };
     }
-    var target = _locked ? 2.0 : (_originalRate || 1.0);
-    var res = applyPlaybackRate(video, target);
-    if (!res.ok && _locked) {
-      _locked = false;
-      _rate2xActive = false;
-      ns.updatePrefs({ reels2xLocked: false });
+    var res = applyPlaybackRate(video, clean);
+    syncVideoRate(ns.getPrefs());
+    if (!res.ok && clean > 1.05) {
       return {
         ok: false,
         active: false,
@@ -241,13 +331,16 @@
         message: 'Instagram player restricted playbackRate changes on this video.'
       };
     }
-    syncVideoRate(ns.getPrefs());
     return {
       ok: true,
       active: _locked,
       rate: res.rate,
-      message: _locked ? '2x LOCKED verified on active video.' : 'Restored normal speed.'
+      message: clean > 1.05 ? (clean + 'x speed active on current Reel.') : 'Restored 1x normal speed.'
     };
+  };
+  ns.toggleManual2xSpeed = function () {
+    var cur = targetPlaybackRate(ns.getPrefs());
+    return ns.setReelsPlaybackRate(cur > 1.05 ? 1.0 : 2.0);
   };
 
   ns.cleanupReels = function () {
@@ -276,15 +369,21 @@
 
   ns.initReels = function () {
     var prefs = ns.getPrefs();
-    _locked = !!prefs.reels2xLocked;
+    _locked = !!prefs.reels2xLocked || (prefs.reelsPlaybackRate > 1.05);
     _rate2xActive = _locked;
+    if (!_playCaptureBound && global.document && global.document.addEventListener) {
+      _playCaptureBound = true;
+      global.document.addEventListener('play', function () {
+        syncVideoRate(ns.getPrefs());
+      }, true);
+    }
     ensureElements(prefs);
     syncVideoRate(prefs);
   };
 
   if (typeof ns.subscribeApply === 'function') {
     ns.subscribeApply(function (prefs) {
-      _locked = !!prefs.reels2xLocked;
+      _locked = !!prefs.reels2xLocked || (prefs.reelsPlaybackRate > 1.05);
       if (_locked) _rate2xActive = true;
       ensureElements(prefs);
       syncVideoRate(prefs);

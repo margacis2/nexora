@@ -54,9 +54,9 @@ void main() {
     expect(m.name, 'Instagram Web');
     expect(m.type, MiniAppType.webapp);
     expect(m.startUrl, 'https://www.instagram.com/');
-    expect(m.version, '1.2.5');
+    expect(m.version, '1.2.6');
     expect(m.userAgent, MiniAppUserAgentMode.mobile);
-    expect(m.cssVersion, '9');
+    expect(m.cssVersion, '10');
     expect(NexoraUserAgents.mobileChromeMatchedSentinel, isNotEmpty);
     expect(m.injectCssFiles, [
       'css/instagram-tweaks.css',
@@ -65,6 +65,7 @@ void main() {
     expect(m.injectJsFiles, [
       'js/instagram-settings.js',
       'js/instagram-core.js',
+      'js/instagram-media.js',
       'js/instagram-navigation.js',
       'js/instagram-reels.js',
       'js/instagram-comments-layout.js',

@@ -16,6 +16,9 @@
     showFollowingShortcut: true,
     reelsSpeedGestures: true,
     reels2xLocked: false,
+    reelsPlaybackRate: 1.0,
+    showReelsSpeedPill: true,
+    mediaQuality: 'auto', // 'auto' | 'low' | 'medium' | 'high' | 'max'
     gestureCorner: 'top-right',
     gestureSensitivityPx: 28,
     commentsSplitLayout: false,
@@ -32,6 +35,7 @@
 
   var VALID_CORNERS = { 'top-right': 1, 'top-left': 1, 'bottom-right': 1, 'bottom-left': 1 };
   var VALID_APPEARANCE = { 'auto': 1, 'dark': 1, 'light': 1 };
+  var VALID_QUALITY = { 'auto': 1, 'low': 1, 'medium': 1, 'high': 1, 'max': 1 };
 
   function cloneDefaults() {
     var out = {};
@@ -51,6 +55,15 @@
     out.showFollowingShortcut = typeof raw.showFollowingShortcut === 'boolean' ? raw.showFollowingShortcut : out.showFollowingShortcut;
     out.reelsSpeedGestures = typeof raw.reelsSpeedGestures === 'boolean' ? raw.reelsSpeedGestures : out.reelsSpeedGestures;
     out.reels2xLocked = typeof raw.reels2xLocked === 'boolean' ? raw.reels2xLocked : out.reels2xLocked;
+    if (typeof raw.reelsPlaybackRate === 'number' && isFinite(raw.reelsPlaybackRate)) {
+      out.reelsPlaybackRate = raw.reelsPlaybackRate >= 1.9 ? 2.0 : (raw.reelsPlaybackRate >= 1.4 ? 1.5 : 1.0);
+    } else if (out.reels2xLocked) {
+      out.reelsPlaybackRate = 2.0;
+    }
+    out.showReelsSpeedPill = typeof raw.showReelsSpeedPill === 'boolean' ? raw.showReelsSpeedPill : out.showReelsSpeedPill;
+    if (typeof raw.mediaQuality === 'string' && VALID_QUALITY[raw.mediaQuality]) {
+      out.mediaQuality = raw.mediaQuality;
+    }
     out.commentsSplitLayout = typeof raw.commentsSplitLayout === 'boolean' ? raw.commentsSplitLayout : out.commentsSplitLayout;
     out.compactMode = typeof raw.compactMode === 'boolean' ? raw.compactMode : out.compactMode;
     out.largeText = typeof raw.largeText === 'boolean' ? raw.largeText : out.largeText;

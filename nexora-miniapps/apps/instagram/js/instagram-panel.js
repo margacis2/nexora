@@ -216,33 +216,62 @@
     secReels.className = 'nx-ig-section';
     var tReels = doc.createElement('div');
     tReels.className = 'nx-ig-section-title';
-    tReels.textContent = 'Reels & Comments (Experimental)';
+    tReels.textContent = 'Reels & Comments';
     styleSection(secReels, tReels);
     secReels.appendChild(tReels);
+
+    // Direct 1x / 1.5x / 2x speed selector for active Reels
+    var speedLabel = doc.createElement('div');
+    speedLabel.style.fontSize = '14px';
+    speedLabel.style.marginTop = '4px';
+    speedLabel.textContent = 'Reels Playback Speed';
+    secReels.appendChild(speedLabel);
+
+    var speedRow = doc.createElement('div');
+    speedRow.style.display = 'flex';
+    speedRow.style.gap = '8px';
+    speedRow.style.margin = '8px 0';
+    var activeRate = prefs.reelsPlaybackRate || (prefs.reels2xLocked ? 2.0 : 1.0);
+    var rates = [1.0, 1.5, 2.0];
+    for (var r = 0; r < rates.length; r++) {
+      (function (rateVal) {
+        var b = doc.createElement('button');
+        b.type = 'button';
+        var selected = Math.abs(activeRate - rateVal) < 0.05;
+        b.textContent = rateVal + 'x';
+        b.style.flex = '1';
+        b.style.padding = '9px 0';
+        b.style.borderRadius = '10px';
+        b.style.border = selected ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.16)';
+        b.style.background = selected ? 'linear-gradient(135deg, #4f46e5, #06b6d4)' : '#1f263b';
+        b.style.color = '#ffffff';
+        b.style.fontWeight = '700';
+        b.style.fontSize = '13px';
+        b.onclick = function () {
+          var res = ns.setReelsPlaybackRate ? ns.setReelsPlaybackRate(rateVal) : { ok: false, message: 'Unavailable' };
+          renderPanelBody(panel);
+          if (_noticeEl && res.message) {
+            _noticeEl.textContent = res.message;
+            _noticeEl.style.display = 'block';
+          }
+        };
+        speedRow.appendChild(b);
+      })(rates[r]);
+    }
+    secReels.appendChild(speedRow);
+
     secReels.appendChild(toggleRow(
-      'Reels 2x speed gestures',
+      'On-screen 1x/2x Reels button',
+      'Quick tap pill while watching Reels',
+      prefs.showReelsSpeedPill,
+      function (v) { ns.updatePrefs({ showReelsSpeedPill: v }); }
+    ));
+    secReels.appendChild(toggleRow(
+      'Corner 2x gestures',
       'Double-tap corner or hold+drag down/up',
       prefs.reelsSpeedGestures,
       function (v) { ns.updatePrefs({ reelsSpeedGestures: v }); }
     ));
-    var speedBtn = doc.createElement('button');
-    speedBtn.type = 'button';
-    speedBtn.className = 'nx-ig-btn secondary';
-    speedBtn.textContent = prefs.reels2xLocked
-      ? '2x Speed: LOCKED (Tap to restore 1x)'
-      : 'Manual 2x Speed Toggle (Fallback)';
-    styleBtn(speedBtn, 'secondary');
-    speedBtn.onclick = function () {
-      var res = ns.toggleManual2xSpeed ? ns.toggleManual2xSpeed() : { ok: false, message: 'Unavailable' };
-      if (_noticeEl && res.message) {
-        _noticeEl.textContent = res.message;
-        _noticeEl.style.display = 'block';
-      }
-      speedBtn.textContent = ns.getPrefs().reels2xLocked
-        ? '2x Speed: LOCKED (Tap to restore 1x)'
-        : 'Manual 2x Speed Toggle (Fallback)';
-    };
-    secReels.appendChild(speedBtn);
     secReels.appendChild(selectRow(
       'Gesture corner',
       [
@@ -267,6 +296,46 @@
       }
     ));
     panel.appendChild(secReels);
+
+    // Media Quality & Performance
+    var secMedia = doc.createElement('div');
+    secMedia.className = 'nx-ig-section';
+    var tMedia = doc.createElement('div');
+    tMedia.className = 'nx-ig-section-title';
+    tMedia.textContent = 'Media Quality & Performance';
+    styleSection(secMedia, tMedia);
+    secMedia.appendChild(tMedia);
+
+    secMedia.appendChild(selectRow(
+      'Reels & Post Quality',
+      [
+        { value: 'auto', label: 'Auto (Network + Device)' },
+        { value: 'low', label: 'Low (Smooth / Data Saver)' },
+        { value: 'medium', label: 'Medium (Balanced)' },
+        { value: 'high', label: 'High (Sharp)' },
+        { value: 'max', label: 'Max (Uncapped)' }
+      ],
+      prefs.mediaQuality || 'auto',
+      function (v) {
+        ns.updatePrefs({ mediaQuality: v });
+        renderPanelBody(panel);
+      }
+    ));
+
+    if (typeof ns.detectDeviceProfile === 'function') {
+      var prof = ns.detectDeviceProfile();
+      var resolved = ns.resolveMediaQuality ? ns.resolveMediaQuality(prefs) : prof.recommended;
+      var profNote = doc.createElement('div');
+      profNote.style.fontSize = '11px';
+      profNote.style.color = '#9ca3af';
+      profNote.style.lineHeight = '1.4';
+      profNote.textContent = 'Detected: ' + prof.effectiveType.toUpperCase() +
+        ' • ' + prof.deviceMemory + 'GB RAM • ' + prof.hardwareConcurrency +
+        ' cores -> Active: ' + String(resolved).toUpperCase() +
+        '. Pauses off-screen videos & tunes preload/image size (Instagram controls server video bitrate).';
+      secMedia.appendChild(profNote);
+    }
+    panel.appendChild(secMedia);
 
     // Appearance & Controls
     var secUi = doc.createElement('div');
@@ -352,7 +421,8 @@
   }
 
   function applyFabPosition(prefs) {
-    if (!_fab) return;
+    if (!_fab || _dragging) return;
+    _fab.style.transform = '';
     if (typeof prefs.dragX === 'number' && typeof prefs.dragY === 'number') {
       _fab.removeAttribute('data-pos');
       _fab.style.left = prefs.dragX + 'px';
@@ -372,6 +442,16 @@
   function ensurePanelUi(prefs) {
     var doc = global.document;
     if (!doc || !doc.body) return;
+
+    // Deduplicate any stale NX buttons from prior script evaluations so dragging never clones NX.
+    var existingFabs = doc.querySelectorAll ? doc.querySelectorAll('#nx-ig-fab, .nx-ig-fab') : [];
+    if (existingFabs.length > 0) {
+      _fab = existingFabs[0];
+      for (var fi = 1; fi < existingFabs.length; fi++) {
+        if (existingFabs[fi].parentNode) existingFabs[fi].parentNode.removeChild(existingFabs[fi]);
+      }
+    }
+
     if (!_fab || !_fab.isConnected) {
       _fab = doc.createElement('button');
       _fab.type = 'button';
@@ -379,22 +459,33 @@
       _fab.className = 'nx-ig-fab';
       _fab.setAttribute('aria-label', 'NEXORA Instagram Settings');
       _fab.textContent = 'NX';
-      // Inline baseline styles so NX button stays visible even if page CSP blocks <style>.
-      _fab.style.position = 'fixed';
-      _fab.style.zIndex = '2147483640';
-      _fab.style.width = '42px';
-      _fab.style.height = '42px';
-      _fab.style.borderRadius = '999px';
-      _fab.style.border = '1px solid rgba(255,255,255,0.28)';
-      _fab.style.background = 'linear-gradient(135deg, #4f46e5, #7c3aed)';
-      _fab.style.color = '#ffffff';
-      _fab.style.font = '700 13px/1 system-ui, sans-serif';
-      _fab.style.display = 'flex';
-      _fab.style.alignItems = 'center';
-      _fab.style.justifyContent = 'center';
-      _fab.style.boxShadow = '0 6px 18px rgba(0,0,0,0.45)';
+      doc.body.appendChild(_fab);
+    }
+
+    // Inline baseline styles so NX button stays visible & smooth even if page CSP blocks <style>.
+    _fab.style.position = 'fixed';
+    _fab.style.zIndex = '2147483640';
+    _fab.style.width = '42px';
+    _fab.style.height = '42px';
+    _fab.style.borderRadius = '999px';
+    _fab.style.border = '1px solid rgba(255,255,255,0.28)';
+    _fab.style.background = 'linear-gradient(135deg, #4f46e5, #7c3aed)';
+    _fab.style.color = '#ffffff';
+    _fab.style.font = '700 13px/1 system-ui, sans-serif';
+    _fab.style.display = 'flex';
+    _fab.style.alignItems = 'center';
+    _fab.style.justifyContent = 'center';
+    _fab.style.boxShadow = '0 6px 18px rgba(0,0,0,0.45)';
+    _fab.style.touchAction = 'none';
+    _fab.style.userSelect = 'none';
+    _fab.style.webkitUserSelect = 'none';
+    _fab.style.willChange = 'transform';
+
+    if (!_fab.__nxBound) {
+      _fab.__nxBound = true;
       _fab.addEventListener('pointerdown', function (e) {
         if (e.stopPropagation) e.stopPropagation();
+        try { if (_fab.setPointerCapture) _fab.setPointerCapture(e.pointerId); } catch (_) {}
         _dragging = true;
         _didDrag = false;
         _dragStartX = e.clientX || 0;
@@ -407,41 +498,59 @@
         if (!_dragging) return;
         var dx = (e.clientX || 0) - _dragStartX;
         var dy = (e.clientY || 0) - _dragStartY;
-        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
           _didDrag = true;
+          if (e.preventDefault) e.preventDefault();
           var maxW = (global.innerWidth || 360) - 48;
           var maxH = (global.innerHeight || 640) - 48;
           var nx = Math.max(6, Math.min(maxW, Math.round(_fabStartLeft + dx)));
           var ny = Math.max(6, Math.min(maxH, Math.round(_fabStartTop + dy)));
-          _fab.removeAttribute('data-pos');
-          _fab.style.left = nx + 'px';
-          _fab.style.top = ny + 'px';
-          _fab.style.right = 'auto';
-          _fab.style.bottom = 'auto';
+          var tx = nx - _fabStartLeft;
+          var ty = ny - _fabStartTop;
+          _fab.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
         }
       });
       _fab.addEventListener('pointerup', function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
+        try { if (_fab.releasePointerCapture) _fab.releasePointerCapture(e.pointerId); } catch (_) {}
         var wasDrag = _didDrag;
         if (_dragging && wasDrag) {
           var rect = _fab.getBoundingClientRect();
+          _fab.removeAttribute('data-pos');
+          _fab.style.transform = '';
+          _fab.style.left = Math.round(rect.left) + 'px';
+          _fab.style.top = Math.round(rect.top) + 'px';
+          _fab.style.right = 'auto';
+          _fab.style.bottom = 'auto';
+          _dragging = false;
+          _didDrag = false;
           ns.updatePrefs({ dragX: Math.round(rect.left), dragY: Math.round(rect.top) });
-        }
-        _dragging = false;
-        _didDrag = false;
-        if (!wasDrag) {
+        } else {
+          _dragging = false;
+          _didDrag = false;
           openNxPanel();
         }
       });
-      _fab.addEventListener('pointercancel', function () { _dragging = false; _didDrag = false; });
+      _fab.addEventListener('pointercancel', function () {
+        _fab.style.transform = '';
+        _dragging = false;
+        _didDrag = false;
+      });
       _fab.onclick = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         if (e && e.preventDefault) e.preventDefault();
-        openNxPanel();
+        if (!_didDrag) openNxPanel();
       };
-      doc.body.appendChild(_fab);
     }
     applyFabPosition(prefs);
+
+    var existingBackdrops = doc.querySelectorAll ? doc.querySelectorAll('#nx-ig-backdrop') : [];
+    if (existingBackdrops.length > 0) {
+      _backdrop = existingBackdrops[0];
+      for (var bi = 1; bi < existingBackdrops.length; bi++) {
+        if (existingBackdrops[bi].parentNode) existingBackdrops[bi].parentNode.removeChild(existingBackdrops[bi]);
+      }
+    }
 
     if (!_backdrop || !_backdrop.isConnected) {
       _backdrop = doc.createElement('div');
@@ -491,6 +600,8 @@
     if (typeof ns.initCore === 'function') ns.initCore();
     if (typeof ns.initReels === 'function') ns.initReels();
     ensurePanelUi(ns.getPrefs());
+    if (global.__nexoraIgPanelInit) return;
+    global.__nexoraIgPanelInit = true;
     // Re-check after initial React hydration settles.
     setTimeout(function () {
       if (global.document && global.document.body && (!_fab || !_fab.isConnected)) {

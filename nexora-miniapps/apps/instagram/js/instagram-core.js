@@ -103,6 +103,7 @@
     root.setAttribute('data-nx-hide-install', prefs.hideInstallPrompts ? '1' : '0');
     root.setAttribute('data-nx-hide-reels', prefs.showReelsTab ? '0' : '1');
     root.setAttribute('data-nx-hide-stories', prefs.showStories ? '0' : '1');
+    root.setAttribute('data-nx-quality', prefs.mediaQuality || 'auto');
     if (prefs.appearance === 'dark' || prefs.appearance === 'light') {
       root.setAttribute('data-nx-appearance', prefs.appearance);
     } else {
@@ -118,12 +119,16 @@
     }
   };
 
+  var _isScrolling = false;
+  var _scrollTimer = null;
+
   function scheduleApply() {
+    if (_isScrolling) return;
     if (_debounceTimer) clearTimeout(_debounceTimer);
     _debounceTimer = setTimeout(function () {
       _debounceTimer = null;
-      ns.applyAll();
-    }, 180);
+      if (!_isScrolling) ns.applyAll();
+    }, 340);
   }
 
   ns.startObserver = function () {
@@ -160,6 +165,16 @@
       return;
     }
     global.__nexoraIgCoreInit = true;
+    if (global.addEventListener) {
+      var markScrolling = function () {
+        _isScrolling = true;
+        if (_scrollTimer) clearTimeout(_scrollTimer);
+        _scrollTimer = setTimeout(function () {
+          _isScrolling = false;
+        }, 260);
+      };
+      global.addEventListener('scroll', markScrolling, { passive: true, capture: true });
+    }
     ns.applyAll();
     ns.startObserver();
   };

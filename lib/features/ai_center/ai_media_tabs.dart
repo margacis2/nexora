@@ -168,6 +168,18 @@ class _AiImageGenTabState extends State<AiImageGenTab> {
                   ),
                   const SizedBox(height: 8),
                   Text(AiMediaEngine.checkLocalImageCapability()),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Recommended Small Models (<=4 GB RAM/VRAM via SD WebUI / ComfyUI / Termux):',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '• SD-Turbo (1–4 steps, ~2.1 GB FP16) — fastest 512×512\n'
+                    '• LCM-Dreamshaper-v7 (4–6 steps, ~2.0 GB) — crisp portraits\n'
+                    '• Stable Diffusion 1.5 Q4_0 / Q8_0 via stable-diffusion.cpp (~1.1–2.2 GB)',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -536,6 +548,17 @@ class _AiVideoGenTabState extends State<AiVideoGenTab> {
                   ),
                   const SizedBox(height: 8),
                   Text(AiMediaEngine.checkLocalVideoCapability()),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Recommended Lightweight Video Models (PC/LAN Server <=4–6 GB VRAM):',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    '• AnimateDiff-Lightning (2–4 steps + SD 1.5, ~3.5 GB VRAM)\n'
+                    '• Wan 2.1 T2V-1.3B (quantized GGUF/FP8 via ComfyUI, ~4–6 GB VRAM)',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ],
               ),
             ),

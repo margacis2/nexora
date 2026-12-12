@@ -611,10 +611,11 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
     }
 
     _downloadCancelToken = CancelToken();
+    final dlStartedAt = DateTime.now();
     setState(() {
       _downloadingModelId = model.id;
       _downloadProgress = 0;
-      _downloadStatus = 'Starting download...';
+      _downloadStatus = 'Probing 6x parallel download...';
     });
 
     try {
@@ -626,10 +627,15 @@ class _AiCenterScreenState extends ConsumerState<AiCenterScreen>
         cancelToken: _downloadCancelToken,
         onProgress: (rec, tot) {
           if (mounted) {
+            final elapsedSec =
+                DateTime.now().difference(dlStartedAt).inMilliseconds / 1000.0;
+            final mbPerSec = elapsedSec > 0.2
+                ? ((rec / (1024 * 1024)) / elapsedSec).toStringAsFixed(1)
+                : '0.0';
             setState(() {
               _downloadProgress = tot > 0 ? rec / tot : 0;
               _downloadStatus =
-                  '${(rec / (1024 * 1024)).toStringAsFixed(1)} MB${tot > 0 ? " / ${(tot / (1024 * 1024)).toStringAsFixed(1)} MB" : ""}';
+                  '${(rec / (1024 * 1024)).toStringAsFixed(1)} MB${tot > 0 ? " / ${(tot / (1024 * 1024)).toStringAsFixed(1)} MB" : ""} • $mbPerSec MB/s';
             });
           }
         },

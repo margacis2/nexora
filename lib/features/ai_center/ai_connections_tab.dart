@@ -285,42 +285,32 @@ class _AiConnectionsTabState extends State<AiConnectionsTab> {
                 ),
                 const SizedBox(height: 10),
                 ExpansionTile(
+                  initiallyExpanded: true,
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Termux Setup Commands (llama.cpp / Ollama)'),
+                  title: const Text('Termux Setup Guide (Local & Network/LAN)'),
                   children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: SelectableText(
-                        '${AiServerManager.termuxLlamaCppCommands}\n\n${AiServerManager.termuxOllamaCommands}',
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 11.5,
-                        ),
-                      ),
+                    _TermuxCommandBox(
+                      title: '1. Install llama.cpp & download model',
+                      command: AiServerManager.termuxLlamaCppCommands,
+                      bg: cs.surfaceContainerHighest,
                     ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          Clipboard.setData(
-                            const ClipboardData(
-                              text: AiServerManager.termuxLlamaCppCommands,
-                            ),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Copied Termux llama.cpp commands'),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.copy, size: 16),
-                        label: const Text('Copy Commands'),
-                      ),
+                    const SizedBox(height: 8),
+                    _TermuxCommandBox(
+                      title: '2A. Run Locally (This Phone: http://127.0.0.1:8080/v1)',
+                      command: AiServerManager.termuxLocalServeCommand,
+                      bg: cs.surfaceContainerHighest,
+                    ),
+                    const SizedBox(height: 8),
+                    _TermuxCommandBox(
+                      title: '2B. Run on Wi-Fi Network / LAN (http://<LAN-IP>:8080/v1)',
+                      command: AiServerManager.termuxLanServeCommand,
+                      bg: cs.surfaceContainerHighest,
+                    ),
+                    const SizedBox(height: 8),
+                    _TermuxCommandBox(
+                      title: '3. Or use Ollama (Local & LAN)',
+                      command: AiServerManager.termuxOllamaCommands,
+                      bg: cs.surfaceContainerHighest,
                     ),
                   ],
                 ),
@@ -587,6 +577,66 @@ class _AiConnectionsTabState extends State<AiConnectionsTab> {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+class _TermuxCommandBox extends StatelessWidget {
+  const _TermuxCommandBox({
+    required this.title,
+    required this.command,
+    required this.bg,
+  });
+
+  final String title;
+  final String command;
+  final Color bg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copy',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.copy, size: 16),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: command));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Copied: $title')),
+                  );
+                },
+              ),
+            ],
+          ),
+          SelectableText(
+            command,
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

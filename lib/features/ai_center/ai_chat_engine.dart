@@ -484,7 +484,9 @@ class AiChatEngine {
     return raw.length > 10000 ? raw.substring(0, 10000) : raw;
   }
 
-  /// Downloads a curated GGUF model with HTTP Range resume support and header + SHA-256 verification.
+  /// Downloads a curated GGUF model using 6x parallel HTTP Range segments
+  /// (with per-segment resume) when supported, falling back to single-stream
+  /// resumable download, followed by GGUF header + SHA-256 verification.
   static Future<({String path, String sha256Hex, GgufHeaderInfo header})>
       downloadResumableGguf({
     required String url,
@@ -493,6 +495,7 @@ class AiChatEngine {
     required void Function(int received, int total) onProgress,
     CancelToken? cancelToken,
     Dio? dio,
+    int parallelConnections = 6,
   }) async {
     final root = await getApplicationSupportDirectory();
     final dir = Directory(p.join(root.path, 'ai_models'));
@@ -500,43 +503,148 @@ class AiChatEngine {
 
     final finalFile = File(p.join(dir.path, fileName));
     final partFile = File('${finalFile.path}.part');
-    final existingLen = await partFile.exists() ? await partFile.length() : 0;
 
     final client = dio ??
-        Dio(BaseOptions(connectTimeout: const Duration(seconds: 20)));
-    final resp = await client.get<ResponseBody>(
-      url,
-      cancelToken: cancelToken,
-      options: Options(
-        responseType: ResponseType.stream,
-        headers: {
-          if (existingLen > 0) 'Range': 'bytes=$existingLen-',
-        },
-      ),
-    );
+        Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 20),
+            receiveTimeout: const Duration(minutes: 10),
+          ),
+        );
 
-    final status = resp.statusCode ?? 200;
-    final resumed = status == 206 && existingLen > 0;
-    final contentLen = int.tryParse(
-          resp.headers.value(Headers.contentLengthHeader) ?? '',
-        ) ??
-        0;
-    final total = resumed ? existingLen + contentLen : contentLen;
-
-    final sink = partFile.openWrite(
-      mode: resumed ? FileMode.append : FileMode.write,
-    );
-    var received = resumed ? existingLen : 0;
-
+    // Probe server for Content-Length & Accept-Ranges support.
+    var totalBytes = 0;
+    var supportsRanges = false;
     try {
-      await for (final chunk in resp.data!.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        onProgress(received, total);
+      final head = await client.head<dynamic>(url, cancelToken: cancelToken);
+      totalBytes = int.tryParse(
+            head.headers.value(Headers.contentLengthHeader) ?? '',
+          ) ??
+          0;
+      final acceptRanges =
+          (head.headers.value('accept-ranges') ?? '').toLowerCase();
+      supportsRanges = acceptRanges.contains('bytes') && totalBytes > 0;
+    } catch (_) {}
+
+    if (supportsRanges &&
+        parallelConnections > 1 &&
+        totalBytes > 8 * 1024 * 1024) {
+      final segCount = parallelConnections.clamp(2, 8);
+      final segSize = (totalBytes / segCount).ceil();
+      final segFiles = <File>[];
+      final segReceived = List<int>.filled(segCount, 0);
+      var lastNotifyMs = 0;
+
+      void notifyProgress({bool force = false}) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (!force && now - lastNotifyMs < 120) return;
+        lastNotifyMs = now;
+        final sum = segReceived.fold<int>(0, (a, b) => a + b);
+        onProgress(sum, totalBytes);
       }
-    } finally {
-      await sink.flush();
-      await sink.close();
+
+      final futures = <Future<void>>[];
+      for (var i = 0; i < segCount; i++) {
+        final start = i * segSize;
+        if (start >= totalBytes) break;
+        final end =
+            (start + segSize - 1) >= totalBytes ? totalBytes - 1 : start + segSize - 1;
+        final expectedSegLen = end - start + 1;
+        final segFile = File('${finalFile.path}.seg$i');
+        segFiles.add(segFile);
+
+        final existing = await segFile.exists() ? await segFile.length() : 0;
+        segReceived[i] = existing > expectedSegLen ? expectedSegLen : existing;
+        if (existing >= expectedSegLen) continue;
+
+        final rangeStart = start + existing;
+        final idx = i;
+        futures.add(() async {
+          final resp = await client.get<ResponseBody>(
+            url,
+            cancelToken: cancelToken,
+            options: Options(
+              responseType: ResponseType.stream,
+              headers: {'Range': 'bytes=$rangeStart-$end'},
+            ),
+          );
+          final sink = segFile.openWrite(
+            mode: existing > 0 ? FileMode.append : FileMode.write,
+          );
+          try {
+            await for (final chunk in resp.data!.stream) {
+              sink.add(chunk);
+              segReceived[idx] += chunk.length;
+              notifyProgress();
+            }
+          } finally {
+            await sink.flush();
+            await sink.close();
+          }
+        }());
+      }
+
+      notifyProgress(force: true);
+      await Future.wait(futures);
+      notifyProgress(force: true);
+
+      // Merge segments sequentially into partFile.
+      if (await partFile.exists()) await partFile.delete();
+      final mergedSink = partFile.openWrite();
+      try {
+        for (final sf in segFiles) {
+          await mergedSink.addStream(sf.openRead());
+        }
+        await mergedSink.flush();
+      } finally {
+        await mergedSink.close();
+      }
+      for (final sf in segFiles) {
+        if (await sf.exists()) await sf.delete();
+      }
+    } else {
+      // Single-stream resumable fallback.
+      final existingLen = await partFile.exists() ? await partFile.length() : 0;
+      final resp = await client.get<ResponseBody>(
+        url,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: {
+            if (existingLen > 0) 'Range': 'bytes=$existingLen-',
+          },
+        ),
+      );
+
+      final status = resp.statusCode ?? 200;
+      final resumed = status == 206 && existingLen > 0;
+      final contentLen = int.tryParse(
+            resp.headers.value(Headers.contentLengthHeader) ?? '',
+          ) ??
+          0;
+      final total = resumed ? existingLen + contentLen : contentLen;
+
+      final sink = partFile.openWrite(
+        mode: resumed ? FileMode.append : FileMode.write,
+      );
+      var received = resumed ? existingLen : 0;
+      var lastNotifyMs = 0;
+
+      try {
+        await for (final chunk in resp.data!.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          final now = DateTime.now().millisecondsSinceEpoch;
+          if (now - lastNotifyMs >= 120) {
+            lastNotifyMs = now;
+            onProgress(received, total);
+          }
+        }
+        onProgress(received, total);
+      } finally {
+        await sink.flush();
+        await sink.close();
+      }
     }
 
     final header = await GgufParser.inspectFile(partFile.path);

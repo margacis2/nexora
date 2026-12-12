@@ -50,25 +50,37 @@ class AiServerManager {
   const AiServerManager._();
 
   static const String termuxLlamaCppCommands = '''
-# 1. Update Termux & install build tools
+# 1. Install build tools & clone llama.cpp
 pkg update && pkg upgrade -y
-pkg install -y clang cmake ninja git
-
-# 2. Build llama.cpp server (ARM64 CPU)
+pkg install -y clang cmake ninja git curl
 git clone --depth 1 https://github.com/ggml-org/llama.cpp
 cd llama.cpp
 cmake -B build -G Ninja -DLLAMA_CURL=OFF
 cmake --build build --target llama-server -j4
 
-# 3. Start local OpenAI-compatible server on loopback
-./build/bin/llama-server -m ~/models/qwen2.5-0.5b-instruct-q4_k_m.gguf --host 127.0.0.1 --port 8080 -t 4 -c 2048''';
+# 2. Download a fast <=4GB GGUF model (example: Qwen2.5 0.5B)
+mkdir -p ~/models
+curl -L -o ~/models/qwen2.5-0.5b-q4.gguf \\
+  https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf''';
+
+  static const String termuxLocalServeCommand =
+      './build/bin/llama-server -m ~/models/qwen2.5-0.5b-q4.gguf --host 127.0.0.1 --port 8080 -t 4 -c 2048';
+
+  static const String termuxLanServeCommand = '''
+# Find your Wi-Fi IP first:
+ip -4 addr show wlan0 | grep inet
+# Start server on LAN (0.0.0.0) so other phones/PCs can connect to http://<YOUR-IP>:8080/v1
+./build/bin/llama-server -m ~/models/qwen2.5-0.5b-q4.gguf --host 0.0.0.0 --port 8080 -t 4 -c 2048''';
 
   static const String termuxOllamaCommands = '''
-# Ollama in Termux (community package, availability depends on repo/arch):
+# Ollama local (same phone):
 pkg update && pkg install -y ollama
 ollama serve &
 ollama pull qwen2.5:0.5b
-# Connect NEXORA to: http://127.0.0.1:11434''';
+# Connect NEXORA to: http://127.0.0.1:11434
+
+# Ollama on Wi-Fi LAN (other devices):
+OLLAMA_HOST=0.0.0.0:11434 ollama serve''';
 
   /// Returns true if [rawUrl] uses plain `http://` to a non-local/non-LAN host.
   /// Used to warn before sending prompts or API keys over unencrypted remote HTTP.

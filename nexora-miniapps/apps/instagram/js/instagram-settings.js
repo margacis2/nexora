@@ -25,7 +25,9 @@
     hideInstallPrompts: true,
     fullscreenMode: true,
     appearance: 'auto', // 'auto' | 'dark' | 'light'
-    controlPosition: 'bottom-right' // 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
+    controlPosition: 'bottom-right', // 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
+    dragX: null,
+    dragY: null
   };
 
   var VALID_CORNERS = { 'top-right': 1, 'top-left': 1, 'bottom-right': 1, 'bottom-left': 1 };
@@ -67,6 +69,11 @@
     }
     if (typeof raw.gestureSensitivityPx === 'number' && isFinite(raw.gestureSensitivityPx)) {
       out.gestureSensitivityPx = Math.max(14, Math.min(80, Math.round(raw.gestureSensitivityPx)));
+    }
+    if (typeof raw.dragX === 'number' && isFinite(raw.dragX) &&
+        typeof raw.dragY === 'number' && isFinite(raw.dragY)) {
+      out.dragX = Math.max(4, Math.round(raw.dragX));
+      out.dragY = Math.max(4, Math.round(raw.dragY));
     }
     out.schemaVersion = SCHEMA_VERSION;
     return out;

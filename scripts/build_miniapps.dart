@@ -180,8 +180,8 @@ Future<void> main(List<String> args) async {
   if (args.isNotEmpty) {
     final targetSlug = args.first.trim();
     final candidates = [
-      Directory(p.join(repoDir.path, targetSlug)),
       Directory(p.join(repoAppsDir.path, targetSlug)),
+      Directory(p.join(repoDir.path, targetSlug)),
       Directory(p.join(examplesDir.path, targetSlug)),
     ];
     Directory? foundDir;

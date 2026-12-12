@@ -599,8 +599,8 @@ void main() {
     final igEntry =
         entries.firstWhere((e) => e.id == 'com.nexora.web.instagram');
     expect(igEntry.type, 'webapp');
-    expect(igEntry.version, '1.1.0');
-    expect(igEntry.cssVersion, '3');
+    expect(igEntry.version, '1.2.0');
+    expect(igEntry.cssVersion, '4');
     expect(igEntry.cssUrl, isNotEmpty);
     expect(igEntry.bundledAsset, isNull);
     expect(igEntry.sha256, sha);
@@ -613,7 +613,7 @@ void main() {
     final parsed = MiniAppManifest.parseJson(installed.manifestJson);
     expect(parsed.startUrl, 'https://www.instagram.com/');
     expect(parsed.injectCss, 'css/instagram-tweaks.css');
-    expect(parsed.cssVersion, '3');
+    expect(parsed.cssVersion, '4');
     expect(parsed.exposeBridge, isFalse);
   });
 }

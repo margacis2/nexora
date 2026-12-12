@@ -214,6 +214,41 @@
 
   ns.computeGestureTransition = computeGestureTransition;
   ns.applyPlaybackRate = applyPlaybackRate;
+  ns.toggleManual2xSpeed = function () {
+    var nextActive = !(_rate2xActive || _locked);
+    _rate2xActive = nextActive;
+    _locked = nextActive;
+    ns.updatePrefs({ reels2xLocked: _locked });
+    var video = findActiveVideo();
+    if (!video) {
+      return {
+        ok: false,
+        active: _locked,
+        rate: 1.0,
+        message: 'No active Reel video found. Play a Reel and try again.'
+      };
+    }
+    var target = _locked ? 2.0 : (_originalRate || 1.0);
+    var res = applyPlaybackRate(video, target);
+    if (!res.ok && _locked) {
+      _locked = false;
+      _rate2xActive = false;
+      ns.updatePrefs({ reels2xLocked: false });
+      return {
+        ok: false,
+        active: false,
+        rate: res.rate,
+        message: 'Instagram player restricted playbackRate changes on this video.'
+      };
+    }
+    syncVideoRate(ns.getPrefs());
+    return {
+      ok: true,
+      active: _locked,
+      rate: res.rate,
+      message: _locked ? '2x LOCKED verified on active video.' : 'Restored normal speed.'
+    };
+  };
 
   ns.cleanupReels = function () {
     clearHoldTimer();

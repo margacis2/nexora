@@ -108,6 +108,21 @@
         }
       };
       secFeed.appendChild(folBtn);
+
+      var homeBtn = doc.createElement('button');
+      homeBtn.type = 'button';
+      homeBtn.className = 'nx-ig-btn secondary';
+      homeBtn.textContent = 'Return to Home Feed';
+      homeBtn.onclick = function () {
+        var res = ns.openHomeFeed();
+        if (!res.ok && _noticeEl) {
+          _noticeEl.textContent = res.message;
+          _noticeEl.style.display = 'block';
+        } else {
+          _backdrop.classList.remove('open');
+        }
+      };
+      secFeed.appendChild(homeBtn);
     }
     panel.appendChild(secFeed);
 
@@ -124,6 +139,23 @@
       prefs.reelsSpeedGestures,
       function (v) { ns.updatePrefs({ reelsSpeedGestures: v }); }
     ));
+    var speedBtn = doc.createElement('button');
+    speedBtn.type = 'button';
+    speedBtn.className = 'nx-ig-btn secondary';
+    speedBtn.textContent = prefs.reels2xLocked
+      ? '2x Speed: LOCKED (Tap to restore 1x)'
+      : 'Manual 2x Speed Toggle (Fallback)';
+    speedBtn.onclick = function () {
+      var res = ns.toggleManual2xSpeed ? ns.toggleManual2xSpeed() : { ok: false, message: 'Unavailable' };
+      if (_noticeEl && res.message) {
+        _noticeEl.textContent = res.message;
+        _noticeEl.style.display = 'block';
+      }
+      speedBtn.textContent = ns.getPrefs().reels2xLocked
+        ? '2x Speed: LOCKED (Tap to restore 1x)'
+        : 'Manual 2x Speed Toggle (Fallback)';
+    };
+    secReels.appendChild(speedBtn);
     secReels.appendChild(selectRow(
       'Gesture corner',
       [
@@ -187,7 +219,7 @@
         { value: 'top-left', label: 'Top Left' }
       ],
       prefs.controlPosition,
-      function (v) { ns.updatePrefs({ controlPosition: v }); }
+      function (v) { ns.updatePrefs({ controlPosition: v, dragX: null, dragY: null }); }
     ));
 
     var resetBtn = doc.createElement('button');
@@ -202,26 +234,90 @@
     panel.appendChild(secUi);
   }
 
+  var _dragging = false;
+  var _didDrag = false;
+  var _dragStartX = 0;
+  var _dragStartY = 0;
+  var _fabStartLeft = 0;
+  var _fabStartTop = 0;
+
+  function applyFabPosition(prefs) {
+    if (!_fab) return;
+    if (typeof prefs.dragX === 'number' && typeof prefs.dragY === 'number') {
+      _fab.removeAttribute('data-pos');
+      _fab.style.left = prefs.dragX + 'px';
+      _fab.style.top = prefs.dragY + 'px';
+      _fab.style.right = 'auto';
+      _fab.style.bottom = 'auto';
+    } else {
+      _fab.style.left = '';
+      _fab.style.top = '';
+      _fab.style.right = '';
+      _fab.style.bottom = '';
+      _fab.setAttribute('data-pos', prefs.controlPosition || 'bottom-right');
+    }
+  }
+
   function ensurePanelUi(prefs) {
     var doc = global.document;
     if (!doc || !doc.body) return;
-    if (!_fab) {
+    if (!_fab || !_fab.isConnected) {
       _fab = doc.createElement('button');
       _fab.type = 'button';
+      _fab.id = 'nx-ig-fab';
       _fab.className = 'nx-ig-fab';
       _fab.setAttribute('aria-label', 'NEXORA Instagram Settings');
       _fab.textContent = 'NX';
+      _fab.addEventListener('pointerdown', function (e) {
+        _dragging = true;
+        _didDrag = false;
+        _dragStartX = e.clientX || 0;
+        _dragStartY = e.clientY || 0;
+        var rect = _fab.getBoundingClientRect();
+        _fabStartLeft = rect.left;
+        _fabStartTop = rect.top;
+      });
+      _fab.addEventListener('pointermove', function (e) {
+        if (!_dragging) return;
+        var dx = (e.clientX || 0) - _dragStartX;
+        var dy = (e.clientY || 0) - _dragStartY;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+          _didDrag = true;
+          var maxW = (global.innerWidth || 360) - 48;
+          var maxH = (global.innerHeight || 640) - 48;
+          var nx = Math.max(6, Math.min(maxW, Math.round(_fabStartLeft + dx)));
+          var ny = Math.max(6, Math.min(maxH, Math.round(_fabStartTop + dy)));
+          _fab.removeAttribute('data-pos');
+          _fab.style.left = nx + 'px';
+          _fab.style.top = ny + 'px';
+          _fab.style.right = 'auto';
+          _fab.style.bottom = 'auto';
+        }
+      });
+      _fab.addEventListener('pointerup', function () {
+        if (_dragging && _didDrag) {
+          var rect = _fab.getBoundingClientRect();
+          ns.updatePrefs({ dragX: Math.round(rect.left), dragY: Math.round(rect.top) });
+        }
+        _dragging = false;
+      });
+      _fab.addEventListener('pointercancel', function () { _dragging = false; });
       _fab.onclick = function () {
+        if (_didDrag) {
+          _didDrag = false;
+          return;
+        }
         if (!_backdrop) return;
         renderPanelBody(_backdrop.firstChild);
         _backdrop.classList.add('open');
       };
       doc.body.appendChild(_fab);
     }
-    _fab.setAttribute('data-pos', prefs.controlPosition || 'bottom-right');
+    applyFabPosition(prefs);
 
-    if (!_backdrop) {
+    if (!_backdrop || !_backdrop.isConnected) {
       _backdrop = doc.createElement('div');
+      _backdrop.id = 'nx-ig-backdrop';
       _backdrop.className = 'nx-ig-backdrop';
       _backdrop.setAttribute('role', 'dialog');
       _backdrop.setAttribute('aria-label', 'NEXORA Instagram Customization Panel');

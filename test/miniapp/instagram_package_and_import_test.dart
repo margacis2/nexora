@@ -43,20 +43,20 @@ void main() {
     }
   });
 
-  test('nexora-miniapps/instagram manifest validates cleanly and is not bundled in APK',
+  test('nexora-miniapps/apps/instagram manifest validates cleanly and is not bundled in APK',
       () {
     expect(File('assets/miniapps/instagram.nexora').existsSync(), isFalse);
     final raw =
-        File('nexora-miniapps/instagram/manifest.json').readAsStringSync();
+        File('nexora-miniapps/apps/instagram/manifest.json').readAsStringSync();
     final m = MiniAppManifest.parseJson(raw);
 
-    expect(m.id, 'com.nexora.miniapp.instagram');
-    expect(m.name, 'Instagram');
+    expect(m.id, 'com.nexora.web.instagram');
+    expect(m.name, 'Instagram Web');
     expect(m.type, MiniAppType.webapp);
     expect(m.startUrl, 'https://www.instagram.com/');
-    expect(m.version, '1.1.0');
+    expect(m.version, '1.2.0');
     expect(m.userAgent, MiniAppUserAgentMode.mobile);
-    expect(m.cssVersion, '3');
+    expect(m.cssVersion, '4');
     expect(NexoraUserAgents.mobileChromeMatchedSentinel, isNotEmpty);
     expect(m.injectCssFiles, [
       'css/instagram-tweaks.css',
@@ -78,9 +78,9 @@ void main() {
       'downloads',
       'media picker',
     ]));
-    expect(File('nexora-miniapps/instagram/icon.png').existsSync(), isTrue);
+    expect(File('nexora-miniapps/apps/instagram/assets/icon.svg').existsSync(), isTrue);
     for (final rel in [...m.injectCssFiles, ...m.injectJsFiles]) {
-      final f = File('nexora-miniapps/instagram/$rel');
+      final f = File('nexora-miniapps/apps/instagram/$rel');
       expect(f.existsSync(), isTrue, reason: 'Missing $rel');
       expect(
         f.lengthSync(),
@@ -89,13 +89,13 @@ void main() {
     }
     // Security hygiene: no cookie/password harvesting or private Instagram API URLs.
     for (final rel in m.injectJsFiles) {
-      final content = File('nexora-miniapps/instagram/$rel').readAsStringSync();
+      final content = File('nexora-miniapps/apps/instagram/$rel').readAsStringSync();
       expect(content, isNot(contains('document.cookie')));
       expect(content, isNot(contains('i.instagram.com/api')));
     }
-    expect(File('nexora-miniapps/instagram/README.md').existsSync(), isTrue);
-    expect(File('nexora-miniapps/instagram/LICENSE').existsSync(), isTrue);
-    expect(File('nexora-miniapps/instagram/CHANGELOG.md').existsSync(), isTrue);
+    expect(File('nexora-miniapps/apps/instagram/README.md').existsSync(), isTrue);
+    expect(File('nexora-miniapps/apps/instagram/LICENSE').existsSync(), isTrue);
+    expect(File('nexora-miniapps/apps/instagram/CHANGELOG.md').existsSync(), isTrue);
   });
 
   test('webapp manifest validation rejects http, empty allowedHosts, "*", and bridge:true',
@@ -145,7 +145,7 @@ void main() {
   test('navigation policy & back stack enforce custom-scheme blocking and history priority',
       () {
     final m = MiniAppManifest.parseJson(
-      File('nexora-miniapps/instagram/manifest.json').readAsStringSync(),
+      File('nexora-miniapps/apps/instagram/manifest.json').readAsStringSync(),
     );
 
     // Custom schemes blocked cleanly
@@ -227,15 +227,15 @@ void main() {
 
   test('packDirectoryBytes, inspectPackageBytes, zip-slip defense & installFromDirectory work end-to-end',
       () async {
-    final igDir = Directory('nexora-miniapps/instagram');
+    final igDir = Directory('nexora-miniapps/apps/instagram');
     final bytes = await installer.packDirectoryBytes(igDir);
     final inspection = await installer.inspectPackageBytes(bytes);
 
-    expect(inspection.manifest.id, 'com.nexora.miniapp.instagram');
+    expect(inspection.manifest.id, 'com.nexora.web.instagram');
     expect(inspection.isSignedAndTrusted, isFalse);
 
     final installed = await installer.installFromDirectory(sourceDir: igDir);
-    expect(installed.id, 'com.nexora.miniapp.instagram');
+    expect(installed.id, 'com.nexora.web.instagram');
     expect(installed.type, 'webapp');
     expect(
       File('${installed.installPath}/css/instagram-tweaks.css').existsSync(),
@@ -251,7 +251,7 @@ void main() {
     if (builtPkg.existsSync()) {
       final pkgBytes = builtPkg.readAsBytesSync();
       final pkgInspect = await installer.inspectPackageBytes(pkgBytes);
-      expect(pkgInspect.manifest.id, 'com.nexora.miniapp.instagram');
+      expect(pkgInspect.manifest.id, 'com.nexora.web.instagram');
       final pkgInstalled = await installer.installFromBytes(
         packageBytes: pkgBytes,
         expectedSha256: pkgInspect.sha256Hex,
@@ -274,7 +274,7 @@ void main() {
       (tester) async {
     final inspection = await tester.runAsync(() async {
       final bytes = await installer
-          .packDirectoryBytes(Directory('nexora-miniapps/instagram'));
+          .packDirectoryBytes(Directory('nexora-miniapps/apps/instagram'));
       return installer.inspectPackageBytes(bytes);
     });
     expect(inspection, isNotNull);
@@ -313,7 +313,7 @@ void main() {
     await tester.tap(find.text('Review'));
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('Install Instagram?'), findsOneWidget);
+    expect(find.text('Install Instagram Web?'), findsOneWidget);
     expect(find.textContaining('Unsigned / unverified source'), findsOneWidget);
     expect(find.textContaining('Camera Access'), findsOneWidget);
     expect(find.textContaining('Media Picker'), findsOneWidget);

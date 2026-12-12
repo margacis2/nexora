@@ -512,20 +512,25 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     MiniAppManifest manifest,
   ) async {
     final db = ref.read(appDatabaseProvider);
-    final override = await db.getMiniAppCssOverride(app.id);
-    if (override != null && override.cssContent.isNotEmpty) {
-      _injectCssText = override.cssContent;
-    } else if (manifest.injectCssFiles.isNotEmpty) {
-      final buf = StringBuffer();
+    final cssBuf = StringBuffer();
+    if (manifest.injectCssFiles.isNotEmpty) {
       for (final rel in manifest.injectCssFiles) {
         final f = File(p.join(app.installPath, rel));
         if (await f.exists()) {
-          buf.writeln(await f.readAsString());
+          cssBuf.writeln(await f.readAsString());
         }
       }
-      final combined = buf.toString().trim();
-      if (combined.isNotEmpty) _injectCssText = combined;
     }
+    final override = await db.getMiniAppCssOverride(app.id);
+    if (override != null &&
+        override.cssContent.isNotEmpty &&
+        override.cssVersion != manifest.cssVersion) {
+      // Append remote CSS tweaks after bundled controls CSS so floating panel
+      // and control styles are never wiped out by a single-file cssUrl override.
+      cssBuf.writeln(override.cssContent);
+    }
+    final combinedCss = cssBuf.toString().trim();
+    if (combinedCss.isNotEmpty) _injectCssText = combinedCss;
     if (manifest.injectJsFiles.isNotEmpty) {
       final buf = StringBuffer();
       for (final rel in manifest.injectJsFiles) {

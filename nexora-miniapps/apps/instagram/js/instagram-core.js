@@ -59,10 +59,44 @@
     }
   };
 
+  ns.isAuthOrSecurityContext = function (doc, loc) {
+    var d = doc || global.document;
+    var l = loc || global.location;
+    if (l) {
+      var host = String(l.hostname || '').toLowerCase();
+      var path = String(l.pathname || '').toLowerCase();
+      if (host.indexOf('facebook.com') !== -1 ||
+          host.indexOf('recaptcha.net') !== -1 ||
+          host.indexOf('google.com') !== -1) {
+        return true;
+      }
+      if (path.indexOf('/accounts/') === 0 ||
+          path.indexOf('/challenge') === 0 ||
+          path.indexOf('/consent') === 0) {
+        return true;
+      }
+    }
+    if (d && d.querySelector) {
+      if (d.querySelector('input[type="password"], iframe[src*="recaptcha"]')) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   ns.applyAppearanceAttributes = function (prefs, doc) {
     var d = doc || global.document;
     if (!d || !d.documentElement) return;
     var root = d.documentElement;
+    if (ns.isAuthOrSecurityContext(d)) {
+      root.removeAttribute('data-nx-compact');
+      root.removeAttribute('data-nx-large-text');
+      root.removeAttribute('data-nx-reduce-clutter');
+      root.removeAttribute('data-nx-hide-reels');
+      root.removeAttribute('data-nx-hide-stories');
+      root.removeAttribute('data-nx-appearance');
+      return;
+    }
     root.setAttribute('data-nx-compact', prefs.compactMode ? '1' : '0');
     root.setAttribute('data-nx-large-text', prefs.largeText ? '1' : '0');
     root.setAttribute('data-nx-reduce-clutter', prefs.reduceClutter ? '1' : '0');

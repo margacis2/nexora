@@ -63,9 +63,14 @@
     if (!doc) return { matched: false };
     var prev = doc.querySelectorAll('[data-nx-reels-hidden="1"]');
     for (var i = 0; i < prev.length; i++) {
-      if (prefs.showReelsTab) prev[i].removeAttribute('data-nx-reels-hidden');
+      if (prefs.showReelsTab || (ns.isAuthOrSecurityContext && ns.isAuthOrSecurityContext(doc))) {
+        prev[i].removeAttribute('data-nx-reels-hidden');
+      }
     }
     if (prefs.showReelsTab) return { matched: true };
+    if (ns.isAuthOrSecurityContext && ns.isAuthOrSecurityContext(doc)) {
+      return { matched: false };
+    }
 
     var target = safeQueryFirst(ns.SELECTORS.reelsNav, doc);
     if (!target) return { matched: false };
@@ -82,9 +87,14 @@
     if (!doc) return { matched: false };
     var prev = doc.querySelectorAll('[data-nx-stories-hidden="1"]');
     for (var i = 0; i < prev.length; i++) {
-      if (prefs.showStories) prev[i].removeAttribute('data-nx-stories-hidden');
+      if (prefs.showStories || (ns.isAuthOrSecurityContext && ns.isAuthOrSecurityContext(doc))) {
+        prev[i].removeAttribute('data-nx-stories-hidden');
+      }
     }
     if (prefs.showStories) return { matched: true };
+    if (ns.isAuthOrSecurityContext && ns.isAuthOrSecurityContext(doc)) {
+      return { matched: false };
+    }
 
     // Only apply on home feed routes; never hide profile grids or highlights.
     var path = global.location ? global.location.pathname : '/';
@@ -113,9 +123,21 @@
     };
   }
 
+  function openHomeFeed() {
+    try {
+      var target = 'https://www.instagram.com/';
+      if (global.location) {
+        global.location.assign(target);
+        return { ok: true, url: target };
+      }
+    } catch (_) {}
+    return { ok: false, message: 'Could not navigate to Instagram Home feed.' };
+  }
+
   ns.applyReelsVisibility = applyReelsVisibility;
   ns.applyStoriesVisibility = applyStoriesVisibility;
   ns.openFollowingFeed = openFollowingFeed;
+  ns.openHomeFeed = openHomeFeed;
 
   if (typeof ns.subscribeApply === 'function') {
     ns.subscribeApply(function (prefs) {

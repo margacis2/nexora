@@ -1,10 +1,10 @@
 {
   "id": "com.nexora.web.instagram",
   "name": "Instagram Web",
-  "version": "1.0.0",
-  "cssVersion": "1.0.0",
+  "version": "1.1.0",
+  "cssVersion": "3",
   "developer": "NEXORA Community Catalogue",
-  "description": "Official Instagram mobile web experience packaged as an origin-isolated webapp with smooth feed/profile history and CSS banner cleanup.",
+  "description": "Official Instagram mobile web experience packaged as an origin-isolated webapp with customizable controls, Reels 2x gestures, and split comments layout.",
   "type": "webapp",
   "startUrl": "https://www.instagram.com/",
   "allowedHosts": [
@@ -13,18 +13,37 @@
     "*.cdninstagram.com",
     "*.fbcdn.net",
     "facebook.com",
-    "*.facebook.com"
+    "*.facebook.com",
+    "*.fbsbx.com",
+    "*.meta.com",
+    "google.com",
+    "*.google.com",
+    "recaptcha.net",
+    "*.recaptcha.net",
+    "*.gstatic.com"
   ],
   "userAgent": "mobile",
-  "injectCss": "css/instagram-tweaks.css",
-  "injectJs": "js/instagram-nav.js",
+  "injectCss": [
+    "css/instagram-tweaks.css",
+    "css/instagram-controls.css"
+  ],
+  "injectJs": [
+    "js/instagram-settings.js",
+    "js/instagram-core.js",
+    "js/instagram-navigation.js",
+    "js/instagram-reels.js",
+    "js/instagram-comments-layout.js",
+    "js/instagram-panel.js"
+  ],
+  "bridge": false,
   "exposeBridge": false,
   "minimumHostVersion": "0.1.0",
   "permissions": [
     "camera",
     "microphone",
+    "notifications",
     "downloads",
-    "share"
+    "media picker"
   ],
   "network": true,
   "offline": false,

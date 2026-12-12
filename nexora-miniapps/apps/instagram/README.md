@@ -1,18 +1,25 @@
-# Instagram Web Mini-App (`com.nexora.web.instagram`)
+# Instagram Web Mini-App for NEXORA
 
-Official mobile web experience of Instagram (`https://www.instagram.com/`) packaged as a `type: "webapp"` NEXORA mini-app.
+Loads the **official `https://www.instagram.com/` mobile web experience** inside NEXORA's isolated `webapp` WebView runtime, enhanced with a modular, local-only NEXORA customization layer.
 
-## Terms of Service & Privacy Guarantee
+## Features (v1.1.0)
 
-- Loads **strictly** the official `https://www.instagram.com/` web app inside NEXORA's isolated WebView profile (`nexora_app_com.nexora.web.instagram`).
-- **No private API calls, no scraping, no credential interception, and no login bypass.**
-- `NexoraBridge` is **disabled** (`exposeBridge: false`); Instagram never receives access to NEXORA device APIs outside explicit Android WebView file/camera/download prompts approved by the user.
-- Custom app-switching redirects (`intent://`, `instagram://`, Play Store redirects) are blocked so Reels, posts, comments, profiles, and logins stay inside NEXORA cleanly.
+- **Floating NEXORA Customization Panel (`NX`):** Responsive settings panel with versioned localStorage persistence (`nexora_ig_prefs_v1`), configurable floating button corner, and one-tap Reset.
+- **Reels & Stories Visibility:** Toggle `Show Reels tab` and `Show Stories` using centralized semantic selectors with safe fallback guards (never hides login/security controls or entire nav bars).
+- **Official Following Feed Shortcut:** Opens Instagram's supported `/?variant=following` feed without scraping or collecting your following list.
+- **Experimental Reels 2x Speed Gestures:** Double-tap configured corner to toggle 2x, press-and-hold + drag down to lock `2x LOCKED`, hold + drag up to release. Verifies `video.playbackRate` directly (best-effort; reports if restricted by player).
+- **Experimental Simultaneous Reel + Comments Layout:** Responsive split/stacked view keeping the active Reel playing while Instagram's real comments dialog scrolls independently.
+- **Appearance & Ergonomics:** Compact mode, larger text, reduced clutter, appearance override (`auto`/`dark`/`light`), and hideable install-app banners.
 
-## CSS Update Path Without Releasing a New NEXORA APK
+## Legal & Safety Notice
 
-Instagram periodically modifies CSS class names on "Open in app" / login banners. All selector overrides live in [`css/instagram-tweaks.css`](css/instagram-tweaks.css) with a manifest/registry `cssVersion` field and registry `cssUrl` link:
+- **Official Web Experience Only:** Opens `https://www.instagram.com/` in an isolated WebView profile with its own cookie jar and DOM storage (`bridge: false`).
+- **No Private API / No Scraping / No Credential Capture:** Never reads passwords, session cookies, or auth tokens, never bypasses CAPTCHA or security checks, and sends zero telemetry.
+- **Unofficial Wrapper:** Independent open-source wrapper, **not affiliated with, endorsed by, or sponsored by Meta Platforms, Inc.**
+- **Known Instagram Web Limitations:** Native-only AR camera effects and some DM features are unavailable on mobile web; Meta DOM updates can break experimental selectors or split-layout rules.
 
-1. Edit selectors in `nexora-miniapps/apps/instagram/css/instagram-tweaks.css`.
-2. Bump `"cssVersion"` (e.g. `"1.0.1"`) in `manifest.json` and regenerate `registry/apps.json` via `dart run scripts/build_miniapps.dart`.
-3. NEXORA's `MiniAppRegistryService.syncCssOverrideIfNeeded()` downloads the updated CSS directly into SQLite (`MiniAppCssOverrides`) when `cssVersion` advances, without needing any host APK release or full `.nexora` reinstall.
+## Updating Cosmetic Selectors
+
+1. Edit `css/instagram-tweaks.css` (`SELECTORS THAT MAY BREAK`) or `js/instagram-core.js` (`SELECTORS`).
+2. Bump `cssVersion` / `version` in `manifest.json`.
+3. Rebuild with `dart run scripts/build_miniapps.dart instagram`.

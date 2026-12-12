@@ -2,6 +2,62 @@
   "category": "utilities",
   "apps": [
     {
+      "id": "com.nexora.miniapp.telegram",
+      "slug": "telegram-web",
+      "name": "Telegram Web",
+      "developer": "NEXORA Community",
+      "description": "Official Telegram Web (web.telegram.org) inside NEXORA's isolated webapp runtime.",
+      "category": "utilities",
+      "type": "webapp",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/telegram-web/telegram-web.nexora",
+      "sha256": "3a5acf008db5f35f01fd45122776ea19c349b4a29e43262a3c06ffcbf67e2d50",
+      "packageSizeBytes": 779,
+      "permissions": [
+        "camera",
+        "microphone",
+        "notifications",
+        "downloads",
+        "media picker"
+      ],
+      "network": true,
+      "offline": false,
+      "license": "MIT",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/telegram-web",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-10T00:00:00Z"
+    },
+    {
+      "id": "com.nexora.miniapp.whatsapp",
+      "slug": "whatsapp-web",
+      "name": "WhatsApp Web",
+      "developer": "NEXORA Community",
+      "description": "Official WhatsApp Web (web.whatsapp.com) inside NEXORA's isolated webapp runtime.",
+      "category": "utilities",
+      "type": "webapp",
+      "version": "1.0.0",
+      "minimumHostVersion": "0.1.0",
+      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/whatsapp-web/whatsapp-web.nexora",
+      "sha256": "7f2b28015097f8aeae81f928f2a9f01029119d29517efce21f426679bcb850c3",
+      "packageSizeBytes": 802,
+      "permissions": [
+        "camera",
+        "microphone",
+        "notifications",
+        "downloads",
+        "media picker"
+      ],
+      "network": true,
+      "offline": false,
+      "license": "MIT",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/whatsapp-web",
+      "screenshots": [],
+      "featured": false,
+      "addedAt": "2026-12-10T00:00:00Z"
+    },
+    {
       "id": "com.nexora.example.dicepass",
       "slug": "password-dice",
       "name": "DicePass Generator",
@@ -13,7 +69,7 @@
       "minimumHostVersion": "0.1.0",
       "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/password-dice/password-dice.nexora",
       "bundledAsset": "assets/miniapps/password-dice.nexora",
-      "sha256": "01a39683c05679758687e42a0e30d26f389fefc09eb49df3716b5682c64720fb",
+      "sha256": "58b6cad62c66263559ad781fd8c23bed2b14f1aa1690c6363d517dd2d5ac2f08",
       "packageSizeBytes": 2241,
       "permissions": [
         "clipboard.write"
@@ -21,10 +77,10 @@
       "network": false,
       "offline": true,
       "license": "MIT",
-      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/password-dice",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/password-dice",
       "screenshots": [],
       "featured": false,
-      "addedAt": "2026-12-09T00:00:00Z"
+      "addedAt": "2026-12-10T00:00:00Z"
     },
     {
       "id": "com.nexora.example.scratchpad",
@@ -38,7 +94,7 @@
       "minimumHostVersion": "0.1.0",
       "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/quick-scratchpad/quick-scratchpad.nexora",
       "bundledAsset": "assets/miniapps/quick-scratchpad.nexora",
-      "sha256": "10eda060fff44eb7ca8bfc7a90c68e7c70239c57b4b47f1da38f0e0a996aa4ce",
+      "sha256": "e627be7fb924f8ea0091007700f2839d905ba706975764ab589d25777032d644",
       "packageSizeBytes": 2299,
       "permissions": [
         "storage",
@@ -50,10 +106,10 @@
       "network": false,
       "offline": true,
       "license": "MIT",
-      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/quick-scratchpad",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/quick-scratchpad",
       "screenshots": [],
       "featured": true,
-      "addedAt": "2026-12-09T00:00:00Z"
+      "addedAt": "2026-12-10T00:00:00Z"
     }
   ]
 }

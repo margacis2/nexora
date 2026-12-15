@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -22,6 +24,7 @@ import '../../core/miniapp_runtime/miniapp_bridge_handler.dart';
 import '../../core/miniapp_runtime/miniapp_local_server.dart';
 import '../../core/miniapp_runtime/miniapp_navigation_policy.dart';
 import '../../core/miniapp_runtime/miniapp_session_manager.dart';
+import '../../core/miniapp_runtime/miniapp_shell_settings.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
@@ -48,6 +51,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
   String? _currentUrl;
   String? _errorMessage;
   String? _webLoadError;
+  bool _renderCrashed = false;
   bool _loading = true;
   bool _pageLoading = false;
   int _progress = 0;
@@ -55,8 +59,16 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
   bool _canGoForward = false;
   bool _hasOpenDialog = false;
   bool _immersiveAppMode = false;
+  int _viewKeyNonce = 0;
   Widget? _fullscreenWidget;
   void Function()? _hideCustomWidget;
+
+  MiniAppShellAppearance _shellAppearance = MiniAppShellAppearance.original;
+  MiniAppPerformanceMode _perfMode = MiniAppPerformanceMode.balanced;
+  String _uaOverride = 'auto'; // 'auto' | 'desktop' | 'mobile'
+  bool _lowRamDevice = false;
+  String? _lastInjectedBaseUrl;
+  Timer? _navDebounce;
 
   String? _injectCssText;
   String? _injectJsText;
@@ -82,6 +94,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
 
   @override
   void dispose() {
+    _navDebounce?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (_webViewId != null) {
       NexoraWebViewBridge.instance.detachCallbacks(_webViewId!);
@@ -95,6 +108,23 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
   Future<void> _bootMiniApp() async {
     final db = ref.read(appDatabaseProvider);
     final sessionMgr = ref.read(miniAppSessionManagerProvider);
+    final shellRaw = await db.getSetting('miniapp_shell_appearance');
+    final perfRaw = await db.getSetting('miniapp_perf_mode');
+    final uaRaw = await db.getSetting('miniapp_ua_${widget.appId}');
+    final memInfo =
+        await ref.read(androidPlatformBridgeProvider).getDeviceMemoryInfo();
+    final lowRam = memInfo != null &&
+        (memInfo.lowMemory || memInfo.totalMemBytes <= 4 * 1024 * 1024 * 1024);
+
+    if (mounted) {
+      setState(() {
+        _shellAppearance = MiniAppShellAppearance.parse(shellRaw);
+        _perfMode = MiniAppPerformanceMode.parse(perfRaw);
+        _uaOverride = (uaRaw == 'desktop' || uaRaw == 'mobile') ? uaRaw! : 'auto';
+        _lowRamDevice = lowRam;
+      });
+    }
+
     final app = await (db.select(db.installedMiniApps)
           ..where((t) => t.id.equals(widget.appId)))
         .getSingleOrNull();
@@ -249,12 +279,18 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
           final url = change.url;
           if (url != null) {
             _currentUrl = url;
+            final baseOnly = url.split('#').first;
+            if (baseOnly != _lastInjectedBaseUrl &&
+                (_injectCssText != null || _injectJsChunks.isNotEmpty)) {
+              _lastInjectedBaseUrl = baseOnly;
+              await _applyInjections(controller, manifest);
+            }
           }
-          await _applyInjections(controller, manifest);
-          await _refreshNavState();
+          _scheduleNavRefresh();
         },
         onPageFinished: (url) async {
           _currentUrl = url;
+          _lastInjectedBaseUrl = url.split('#').first;
           await _applyInjections(controller, manifest);
           await _refreshNavState();
           if (mounted) {
@@ -422,10 +458,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
         darkMode: isDark,
         interceptPopups: true,
         interceptDownloads: manifest.isWebApp,
-        userAgent: manifest.isWebApp &&
-                manifest.userAgent == MiniAppUserAgentMode.mobile
-            ? NexoraUserAgents.mobileChromeMatchedSentinel
-            : null,
+        userAgent: _resolveEffectiveUserAgent(manifest),
       );
     }
 
@@ -576,13 +609,35 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     });
   }
 
+  String? _resolveEffectiveUserAgent(MiniAppManifest manifest) {
+    if (!manifest.isWebApp) return null;
+    if (_uaOverride == 'desktop') {
+      return NexoraUserAgents.desktopChromeMatchedSentinel;
+    }
+    if (_uaOverride == 'mobile') {
+      return NexoraUserAgents.mobileChromeMatchedSentinel;
+    }
+    return switch (manifest.userAgent) {
+      MiniAppUserAgentMode.desktop =>
+        NexoraUserAgents.desktopChromeMatchedSentinel,
+      MiniAppUserAgentMode.mobile =>
+        NexoraUserAgents.mobileChromeMatchedSentinel,
+      MiniAppUserAgentMode.default_ => null,
+    };
+  }
+
+  void _scheduleNavRefresh() {
+    _navDebounce?.cancel();
+    _navDebounce = Timer(const Duration(milliseconds: 280), () {
+      if (mounted) _refreshNavState();
+    });
+  }
+
   Future<void> _applyInjections(
     WebViewController controller,
     MiniAppManifest manifest,
   ) async {
-    if (!manifest.isWebApp &&
-        _injectCssText == null &&
-        _injectJsText == null) {
+    if (_injectCssText == null && _injectJsText == null) {
       return;
     }
     final css = _injectCssText;
@@ -623,15 +678,20 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
         NexoraLogger.warn('MiniAppInject', 'JS chunk[$i] failed', e);
       }
     }
-    try {
-      final probe = await controller.runJavaScriptReturningResult(
-        "Boolean(document.getElementById('nx-ig-fab'))",
-      );
+    if (manifest.id.contains('instagram')) {
+      try {
+        final probe = await controller.runJavaScriptReturningResult(
+          "Boolean(document.getElementById('nx-ig-fab'))",
+        );
+        _lastInjectStatus =
+            'css=${css?.length ?? 0}B, jsChunks=${chunks.length}, fab=$probe${err != null ? ", err=$err" : ""}';
+      } catch (e) {
+        _lastInjectStatus =
+            'css=${css?.length ?? 0}B, jsChunks=${chunks.length}, probeErr=$e${err != null ? ", err=$err" : ""}';
+      }
+    } else {
       _lastInjectStatus =
-          'css=${css?.length ?? 0}B, jsChunks=${chunks.length}, fab=$probe${err != null ? ", err=$err" : ""}';
-    } catch (e) {
-      _lastInjectStatus =
-          'css=${css?.length ?? 0}B, jsChunks=${chunks.length}, probeErr=$e${err != null ? ", err=$err" : ""}';
+          'css=${css?.length ?? 0}B, jsChunks=${chunks.length}${err != null ? ", err=$err" : ""}';
     }
   }
 
@@ -660,40 +720,64 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
         }
       },
       onDownloadStart: (url, contentDisposition, mimetype, contentLength) {
-        _handleWebDownload(url, contentDisposition);
+        _handleWebDownload(url, contentDisposition, mimetype);
+      },
+      onRenderProcessGone: (didCrash, priority) {
+        NexoraLogger.warn(
+          'MiniAppRuntime',
+          'WebView renderer exited (didCrash=$didCrash, priority=$priority)',
+        );
+        if (mounted) {
+          setState(() {
+            _pageLoading = false;
+            _renderCrashed = true;
+          });
+        }
       },
     );
   }
 
   Future<List<String>> _handleFileSelector(FileSelectorParams params) async {
-    final allowMultiple = params.mode == FileSelectorMode.openMultiple;
-    final acceptsImagesOrVideo = params.acceptTypes.any(
-      (t) =>
+    try {
+      final allowMultiple = params.mode == FileSelectorMode.openMultiple;
+      final acceptLower =
+          params.acceptTypes.map((t) => t.toLowerCase()).toList();
+      final hasAudio = acceptLower.any((t) => t.contains('audio') || t.endsWith('.mp3') || t.endsWith('.ogg'));
+      final hasMedia = acceptLower.any((t) =>
           t.contains('image') ||
           t.contains('video') ||
           t.endsWith('.jpg') ||
+          t.endsWith('.jpeg') ||
           t.endsWith('.png') ||
-          t.endsWith('.mp4'),
-    );
-    final fileType = acceptsImagesOrVideo ? FileType.media : FileType.any;
-    if (allowMultiple) {
-      final picked = await FilePicker.pickFiles(type: fileType);
-      return picked
-          .where((f) => f.path != null && f.path!.isNotEmpty)
-          .map((f) => Uri.file(f.path!).toString())
-          .toList(growable: false);
-    }
-    final single = await FilePicker.pickFile(type: fileType);
-    if (single == null || single.path == null || single.path!.isEmpty) {
+          t.endsWith('.webp') ||
+          t.endsWith('.mp4'));
+      final fileType = hasMedia
+          ? FileType.media
+          : (hasAudio ? FileType.audio : FileType.any);
+
+      if (allowMultiple) {
+        final picked = await FilePicker.pickFiles(type: fileType);
+        return picked
+            .where((f) => f.path != null && f.path!.isNotEmpty)
+            .map((f) => Uri.file(f.path!).toString())
+            .toList(growable: false);
+      }
+      final single = await FilePicker.pickFile(type: fileType);
+      if (single == null || single.path == null || single.path!.isEmpty) {
+        return const [];
+      }
+      return [Uri.file(single.path!).toString()];
+    } catch (e) {
+      NexoraLogger.warn('MiniAppUpload', 'File chooser error', e);
       return const [];
     }
-    return [Uri.file(single.path!).toString()];
   }
 
   Future<void> _handleWebDownload(
     String url,
-    String? contentDisposition,
-  ) async {
+    String? contentDisposition, [
+    String? mimetype,
+  ]) async {
     final app = _app;
     final manifest = _manifest;
     if (app == null || manifest == null) return;
@@ -702,28 +786,178 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
       _showNotice('Download blocked: permission not granted.');
       return;
     }
+
+    final safeName = extractDownloadFileName(
+      url: url,
+      contentDisposition: contentDisposition,
+      mimetype: mimetype,
+    );
+    final lower = url.trim().toLowerCase();
+
     try {
+      // 1. In-browser blob: downloads (used heavily by WhatsApp Web & Telegram Web K)
+      if (lower.startsWith('blob:') && _controller != null) {
+        _showNotice('Preparing $safeName...');
+        final token = 'dl_${DateTime.now().millisecondsSinceEpoch}';
+        final kickJs = '''
+(function(){
+  window.__nxDl = window.__nxDl || {};
+  window.__nxDl['$token'] = { status: 'loading' };
+  fetch(${jsonEncode(url)}).then(function(r){ return r.arrayBuffer(); }).then(function(buf){
+    if (buf.byteLength > 20 * 1024 * 1024) {
+      window.__nxDl['$token'] = { status: 'error', error: 'Blob exceeds 20 MB in-memory bridge limit' };
+      return;
+    }
+    var bytes = new Uint8Array(buf);
+    var bin = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    window.__nxDl['$token'] = { status: 'ready', b64: btoa(bin) };
+  }).catch(function(err){
+    window.__nxDl['$token'] = { status: 'error', error: String(err) };
+  });
+})();
+''';
+        await _controller!.runJavaScript(kickJs);
+        for (var i = 0; i < 60; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          final statusRes = await _controller!.runJavaScriptReturningResult(
+            "JSON.stringify((window.__nxDl && window.__nxDl['$token']) || {status:'missing'})",
+          );
+          final parsed = jsonDecode(
+            statusRes is String && statusRes.startsWith('"')
+                ? jsonDecode(statusRes) as String
+                : statusRes.toString(),
+          ) as Map<String, dynamic>;
+          final st = parsed['status'];
+          if (st == 'ready') {
+            final b64 = (parsed['b64'] as String?) ?? '';
+            await _controller!.runJavaScript(
+              "if(window.__nxDl) delete window.__nxDl['$token'];",
+            );
+            final bytes = base64Decode(b64);
+            await _saveDownloadedBytes(
+              app: app,
+              bytes: bytes,
+              fileName: safeName,
+              mimeType: mimetype ?? 'application/octet-stream',
+            );
+            return;
+          } else if (st == 'error' || st == 'missing') {
+            throw StateError((parsed['error'] as String?) ?? 'Blob transfer failed');
+          }
+        }
+        throw TimeoutException('Timed out reading blob download');
+      }
+
+      // 2. Inline data: base64 downloads
+      if (lower.startsWith('data:')) {
+        final commaIdx = url.indexOf(',');
+        if (commaIdx <= 0) throw const FormatException('Invalid data URI');
+        final b64 = url.substring(commaIdx + 1);
+        final bytes = base64Decode(b64);
+        await _saveDownloadedBytes(
+          app: app,
+          bytes: bytes,
+          fileName: safeName,
+          mimeType: mimetype ?? 'application/octet-stream',
+        );
+        return;
+      }
+
+      // 3. Direct HTTPS downloads (Telegram/WhatsApp CDN): prefer native Android DownloadManager
       final uri = Uri.tryParse(url);
       if (uri == null || uri.scheme.toLowerCase() != 'https') return;
+
+      if (!kIsWeb && Platform.isAndroid && _webViewId != null) {
+        final enqueueId = await NexoraWebViewBridge.instance.startSystemDownload(
+          webViewId: _webViewId!,
+          url: url,
+          fileName: safeName,
+          mimeType: mimetype ?? 'application/octet-stream',
+        );
+        if (enqueueId >= 0) {
+          await ref.read(notificationServiceProvider).notify(
+                moduleId: app.id,
+                title: 'Downloading $safeName',
+                body: 'Saving to Downloads/Nexora via Android DownloadManager.',
+                route: '/files',
+              );
+          _showNotice('Downloading $safeName to Downloads/Nexora');
+          return;
+        }
+      }
+
       final dir = await getApplicationDocumentsDirectory();
       final dlDir = Directory(p.join(dir.path, 'Downloads', 'MiniApps'));
       await dlDir.create(recursive: true);
-      final rawName = uri.pathSegments.isNotEmpty
-          ? uri.pathSegments.last
-          : 'download_${DateTime.now().millisecondsSinceEpoch}';
-      final safeName = rawName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final savePath = p.join(dlDir.path, safeName);
       await Dio().download(url, savePath);
-      await ref.read(notificationServiceProvider).notify(
-            moduleId: app.id,
-            title: 'Download Complete',
-            body: '$safeName saved inside NEXORA Downloads.',
-            route: '/files',
-          );
-      _showNotice('Saved $safeName');
+      await _notifySavedFile(app, safeName, savePath);
     } catch (e) {
-      _showNotice('Download failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Download failed: $e'),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () =>
+                _handleWebDownload(url, contentDisposition, mimetype),
+          ),
+        ),
+      );
     }
+  }
+
+  Future<void> _saveDownloadedBytes({
+    required InstalledMiniApp app,
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    final docDir = await getApplicationDocumentsDirectory();
+    final dlDir = Directory(p.join(docDir.path, 'Downloads', 'MiniApps'));
+    await dlDir.create(recursive: true);
+    final localCopy = File(p.join(dlDir.path, fileName));
+    await localCopy.writeAsBytes(bytes, flush: true);
+
+    if (!kIsWeb && Platform.isAndroid) {
+      await NexoraWebViewBridge.instance.saveBytesToDownloadsNexora(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+    }
+    await _notifySavedFile(app, fileName, localCopy.path);
+  }
+
+  Future<void> _notifySavedFile(
+    InstalledMiniApp app,
+    String fileName,
+    String shareablePath,
+  ) async {
+    await ref.read(notificationServiceProvider).notify(
+          moduleId: app.id,
+          title: 'Download Complete',
+          body: '$fileName saved to Downloads/Nexora.',
+          route: '/files',
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Saved $fileName'),
+        action: SnackBarAction(
+          label: 'Share',
+          onPressed: () {
+            SharePlus.instance.share(
+              ShareParams(files: [XFile(shareablePath)]),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<bool> _ensureDeclaredAndGrantPermission(
@@ -863,6 +1097,9 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
             currentUrl: _currentUrl,
             snapshotBytes: snap,
           );
+      if (_perfMode == MiniAppPerformanceMode.batterySaver) {
+        await ref.read(miniAppSessionManagerProvider).handleTrimMemory(40);
+      }
     }
     if (mounted && context.canPop()) {
       context.pop();
@@ -970,6 +1207,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
 
   Future<void> _showImmersiveMenuSheet() async {
     final app = _app;
+    final manifest = _manifest;
     if (app == null || !mounted) return;
     setState(() => _hasOpenDialog = true);
     await showModalBottomSheet<void>(
@@ -1057,6 +1295,131 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                   setState(() => _immersiveAppMode = !_immersiveAppMode);
                 },
               ),
+              if (manifest != null && manifest.isWebApp) ...[
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Shell Appearance',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final a in MiniAppShellAppearance.values)
+                            ChoiceChip(
+                              label: Text(a.label),
+                              selected: _shellAppearance == a,
+                              onSelected: (_) async {
+                                setState(() => _shellAppearance = a);
+                                await ref.read(appDatabaseProvider).setSetting(
+                                      'miniapp_shell_appearance',
+                                      a.name,
+                                    );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Performance Mode',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final m in MiniAppPerformanceMode.values)
+                            ChoiceChip(
+                              label: Text(m.label),
+                              selected: _perfMode == m,
+                              onSelected: (_) async {
+                                setState(() => _perfMode = m);
+                                await ref.read(appDatabaseProvider).setSetting(
+                                      'miniapp_perf_mode',
+                                      m.name,
+                                    );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Site Layout (User-Agent)',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final ua in const [
+                            ('auto', 'Auto'),
+                            ('desktop', 'Desktop Site'),
+                            ('mobile', 'Mobile Site'),
+                          ])
+                            ChoiceChip(
+                              label: Text(ua.$2),
+                              selected: _uaOverride == ua.$1,
+                              onSelected: (_) async {
+                                setState(() => _uaOverride = ua.$1);
+                                await ref.read(appDatabaseProvider).setSetting(
+                                      'miniapp_ua_${app.id}',
+                                      ua.$1,
+                                    );
+                                if (_webViewId != null) {
+                                  await NexoraWebViewBridge.instance
+                                      .setWebViewUserAgent(
+                                    _webViewId!,
+                                    _resolveEffectiveUserAgent(manifest),
+                                  );
+                                  await _controller?.reload();
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: const Text('Clear Cache (Keep Login Session)'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    if (_webViewId != null) {
+                      await NexoraWebViewBridge.instance
+                          .clearWebCache(_webViewId!);
+                    }
+                    await _controller?.clearCache();
+                    _showNotice('Cache cleared; login session preserved.');
+                  },
+                ),
+                ListTile(
+                  leading: Icon(
+                    Icons.logout_rounded,
+                    color: Theme.of(ctx).colorScheme.error,
+                  ),
+                  title: Text(
+                    'Clear Session & Log Out (${app.name})',
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _confirmClearSession(app);
+                  },
+                ),
+              ],
               ListTile(
                 leading: const Icon(Icons.shield_outlined),
                 title: const Text('Permissions & Sandbox'),
@@ -1077,6 +1440,9 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                         builder: (_) => MiniAppWebViewDebugScreen(
                           webViewId: id,
                           appName: app.name,
+                          domain: _currentUrl ??
+                              manifest?.startUrl ??
+                              'https://www.instagram.com',
                           injectStatus: _lastInjectStatus,
                         ),
                       ),
@@ -1118,6 +1484,45 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
       ),
     );
     if (mounted) setState(() => _hasOpenDialog = false);
+  }
+
+  Future<void> _confirmClearSession(InstalledMiniApp app) async {
+    if (!mounted) return;
+    setState(() => _hasOpenDialog = true);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Clear ${app.name} Session?'),
+        content: Text(
+          'This permanently deletes cookies, IndexedDB storage, and your active login session for ${app.name} inside NEXORA. Other mini-apps (like Telegram or WhatsApp) will not be affected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Clear Session'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) setState(() => _hasOpenDialog = false);
+    if (ok != true) return;
+    try {
+      await _controller?.clearLocalStorage();
+      await _controller?.clearCache();
+    } catch (_) {}
+    final safeProfile =
+        'nexora_app_${app.id.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')}';
+    await NexoraWebViewBridge.instance.clearProfile(safeProfile);
+    await _explicitCloseMiniApp();
+    _showNotice('Cleared session and signed out of ${app.name}.');
   }
 
   Future<void> _showPermissionsSheet() async {
@@ -1324,7 +1729,28 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                           )
                         : app != null && manifest?.type == MiniAppType.external
                             ? _ExternalMiniAppView(app: app)
-                            : _webLoadError != null
+                            : _renderCrashed
+                                ? ResponsivePageContainer(
+                                    child: Center(
+                                      child: NexoraEmptyState(
+                                        icon: Icons.warning_amber_rounded,
+                                        title: 'WebView Renderer Stopped',
+                                        message:
+                                            'Android terminated the browser renderer due to memory pressure. Your login session and cookies are safe.',
+                                        actionLabel: 'Reload Session',
+                                        onAction: () async {
+                                          setState(() {
+                                            _renderCrashed = false;
+                                            _loading = true;
+                                            _viewKeyNonce++;
+                                          });
+                                          await _sessionManager.closeSession(app!.id);
+                                          await _bootMiniApp();
+                                        },
+                                      ),
+                                    ),
+                                  )
+                                : _webLoadError != null
                                 ? ResponsivePageContainer(
                                     child: Center(
                                       child: NexoraEmptyState(
@@ -1346,8 +1772,13 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                         ? Stack(
                                             children: [
                                               Positioned.fill(
-                                                child: WebViewWidget(
-                                                  controller: _controller!,
+                                                child: KeyedSubtree(
+                                                  key: ValueKey(
+                                                    'wv_${widget.appId}_$_viewKeyNonce',
+                                                  ),
+                                                  child: WebViewWidget(
+                                                    controller: _controller!,
+                                                  ),
                                                 ),
                                               ),
                                               if (_pageLoading)
@@ -1368,86 +1799,124 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                                 left: 0,
                                                 right: 0,
                                                 child: Center(
-                                                  child: Material(
-                                                    color: Colors.black
-                                                        .withValues(alpha: 0.65),
-                                                    shape:
-                                                        const StadiumBorder(),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                    children: [
-                                                      InkWell(
-                                                        customBorder:
-                                                            const StadiumBorder(),
-                                                        onTap:
-                                                            _minimizeToRecents,
-                                                        child: const Padding(
-                                                          padding: EdgeInsets
-                                                              .fromLTRB(
-                                                            10,
-                                                            6,
-                                                            8,
-                                                            6,
-                                                          ),
-                                                          child: Row(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                            children: [
-                                                              Icon(
-                                                                Icons
-                                                                    .apps_rounded,
-                                                                size: 16,
-                                                                color: Colors
-                                                                    .white,
-                                                              ),
-                                                              SizedBox(
-                                                                  width: 4),
-                                                              Text(
-                                                                'NEXORA',
-                                                                style:
-                                                                    TextStyle(
-                                                                  color: Colors
-                                                                      .white,
-                                                                  fontSize: 11,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
+                                                  child: Builder(
+                                                    builder: (ctx) {
+                                                      final reduceMotion = MediaQuery
+                                                          .disableAnimationsOf(
+                                                        ctx,
+                                                      );
+                                                      final fallback =
+                                                          reduceMotion ||
+                                                              _lowRamDevice ||
+                                                              _perfMode ==
+                                                                  MiniAppPerformanceMode
+                                                                      .batterySaver;
+                                                      final isLightGlass =
+                                                          _shellAppearance ==
+                                                                  MiniAppShellAppearance
+                                                                      .liquidGlass &&
+                                                              Theme.of(ctx)
+                                                                      .brightness ==
+                                                                  Brightness
+                                                                      .light;
+                                                      final fgColor = _shellAppearance ==
+                                                              MiniAppShellAppearance
+                                                                  .material
+                                                          ? Theme.of(ctx)
+                                                              .colorScheme
+                                                              .onSurface
+                                                          : (isLightGlass
+                                                              ? Colors.black87
+                                                              : Colors.white);
+                                                      return NexoraShellGlassContainer(
+                                                        appearance:
+                                                            _shellAppearance,
+                                                        useLightweightFallback:
+                                                            fallback,
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            InkWell(
+                                                              customBorder:
+                                                                  const StadiumBorder(),
+                                                              onTap:
+                                                                  _minimizeToRecents,
+                                                              child: Padding(
+                                                                padding:
+                                                                    const EdgeInsets
+                                                                        .fromLTRB(
+                                                                  10,
+                                                                  6,
+                                                                  8,
+                                                                  6,
+                                                                ),
+                                                                child: Row(
+                                                                  mainAxisSize:
+                                                                      MainAxisSize
+                                                                          .min,
+                                                                  children: [
+                                                                    Icon(
+                                                                      Icons
+                                                                          .apps_rounded,
+                                                                      size: 16,
+                                                                      color:
+                                                                          fgColor,
+                                                                    ),
+                                                                    const SizedBox(
+                                                                        width:
+                                                                            4),
+                                                                    Text(
+                                                                      'NEXORA',
+                                                                      style:
+                                                                          TextStyle(
+                                                                        color:
+                                                                            fgColor,
+                                                                        fontSize:
+                                                                            11,
+                                                                        fontWeight:
+                                                                            FontWeight.w700,
+                                                                      ),
+                                                                    ),
+                                                                  ],
                                                                 ),
                                                               ),
-                                                            ],
-                                                          ),
+                                                            ),
+                                                            Container(
+                                                              width: 1,
+                                                              height: 16,
+                                                              color: fgColor
+                                                                  .withValues(
+                                                                alpha: 0.24,
+                                                              ),
+                                                            ),
+                                                            InkWell(
+                                                              customBorder:
+                                                                  const StadiumBorder(),
+                                                              onTap:
+                                                                  _showImmersiveMenuSheet,
+                                                              child: Padding(
+                                                                padding:
+                                                                    const EdgeInsets
+                                                                        .fromLTRB(
+                                                                  8,
+                                                                  6,
+                                                                  10,
+                                                                  6,
+                                                                ),
+                                                                child: Icon(
+                                                                  Icons
+                                                                      .more_horiz_rounded,
+                                                                  size: 18,
+                                                                  color:
+                                                                      fgColor,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ),
-                                                      ),
-                                                      Container(
-                                                        width: 1,
-                                                        height: 16,
-                                                        color: Colors.white24,
-                                                      ),
-                                                      InkWell(
-                                                        customBorder:
-                                                            const StadiumBorder(),
-                                                        onTap:
-                                                            _showImmersiveMenuSheet,
-                                                        child: const Padding(
-                                                          padding: EdgeInsets
-                                                              .fromLTRB(
-                                                            8,
-                                                            6,
-                                                            10,
-                                                            6,
-                                                          ),
-                                                          child: Icon(
-                                                            Icons
-                                                                .more_horiz_rounded,
-                                                            size: 18,
-                                                            color: Colors.white,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
+                                                      );
+                                                    },
                                                   ),
                                                 ),
                                               ),
@@ -1720,7 +2189,9 @@ class _MiniAppWebViewDebugScreenState extends State<MiniAppWebViewDebugScreen> {
                   child: Column(
                     children: [
                       ListTile(
-                        title: const Text('Cookies for instagram.com'),
+                        title: Text(
+                          'Cookies for ${Uri.tryParse(widget.domain)?.host ?? widget.domain}',
+                        ),
                         subtitle: Text(widget.domain),
                         trailing: Text(
                           '${info?.cookieCount ?? 0}',

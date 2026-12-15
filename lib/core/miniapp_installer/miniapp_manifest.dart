@@ -9,12 +9,32 @@ class NexoraUserAgents {
       'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36';
 
+  /// Desktop Linux x86_64 Chrome User-Agent fallback for desktop-only webapps
+  /// (e.g. official WhatsApp Web QR/linked-device login flow).
+  static const String desktopChromeLinux =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+
   /// Sentinel passed to Android `NexoraWebViewPlugin.configureWebView` so it
   /// derives the mobile Chrome UA directly from `WebSettings.getDefaultUserAgent`
   /// (stripping `; wv` and `Version/x.y` only), ensuring 100% alignment with
   /// Chromium `Sec-CH-UA` Client Hints & `navigator.userAgentData`.
   static const String mobileChromeMatchedSentinel =
       '__NEXORA_MOBILE_CHROME_MATCHED__';
+
+  /// Sentinel passed to Android `NexoraWebViewPlugin.configureWebView` so it
+  /// builds a Chromium-version-matched desktop UA (`X11; Linux x86_64`) without
+  /// `; wv` or `Mobile` tokens.
+  static const String desktopChromeMatchedSentinel =
+      '__NEXORA_DESKTOP_CHROME_MATCHED__';
+
+  static String buildDesktopChromeUserAgent([String? systemDefaultUa]) {
+    final m = RegExp(r'Chrome/(\d+(?:\.\d+)*)', caseSensitive: false)
+        .firstMatch(systemDefaultUa ?? '');
+    if (m == null) return desktopChromeLinux;
+    return 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/${m.group(1)} Safari/537.36';
+  }
 
   /// Builds a clean Chrome mobile User-Agent string from [systemDefaultUa] by
   /// stripping `; wv` and `Version/x.y` tokens, falling back to
@@ -80,10 +100,14 @@ enum MiniAppType {
 /// Supported User-Agent modes for `"type": "webapp"` mini-apps.
 enum MiniAppUserAgentMode {
   mobile,
+  desktop,
   default_;
 
-  String get serializedName =>
-      this == MiniAppUserAgentMode.default_ ? 'default' : 'mobile';
+  String get serializedName => switch (this) {
+        MiniAppUserAgentMode.default_ => 'default',
+        MiniAppUserAgentMode.desktop => 'desktop',
+        MiniAppUserAgentMode.mobile => 'mobile',
+      };
 
   static MiniAppUserAgentMode parse(Object? raw, {MiniAppType? type}) {
     if (raw == null) {
@@ -92,13 +116,16 @@ enum MiniAppUserAgentMode {
           : MiniAppUserAgentMode.default_;
     }
     if (raw is! String) {
-      throw const FormatException('userAgent must be "mobile" or "default"');
+      throw const FormatException(
+        'userAgent must be "mobile", "desktop", or "default"',
+      );
     }
     return switch (raw.trim().toLowerCase()) {
       'mobile' => MiniAppUserAgentMode.mobile,
+      'desktop' => MiniAppUserAgentMode.desktop,
       'default' => MiniAppUserAgentMode.default_,
       _ => throw FormatException(
-          'Unsupported userAgent "$raw": expected "mobile" or "default"',
+          'Unsupported userAgent "$raw": expected "mobile", "desktop", or "default"',
         ),
     };
   }

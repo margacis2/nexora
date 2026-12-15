@@ -17,6 +17,10 @@ typedef WebViewAdBlockedCallback = void Function(
   int tabBlocked,
   int totalBlocked,
 );
+typedef WebViewRenderGoneCallback = void Function(
+  bool didCrash,
+  int priority,
+);
 
 class WebViewLongPressPayload {
   const WebViewLongPressPayload({
@@ -87,6 +91,7 @@ class NexoraWebViewBridge {
   final Map<int, WebViewDownloadCallback> _downloadListeners = {};
   final Map<int, WebViewLongPressCallback> _longPressListeners = {};
   final Map<int, WebViewAdBlockedCallback> _adBlockedListeners = {};
+  final Map<int, WebViewRenderGoneCallback> _renderGoneListeners = {};
 
   @visibleForTesting
   Future<bool> Function(int? webViewId)? testFlushOverride;
@@ -132,6 +137,12 @@ class NexoraWebViewBridge {
           (args['totalBlocked'] as num?)?.toInt() ?? 0,
         );
         return null;
+      case 'onRenderProcessGone':
+        _renderGoneListeners[id]?.call(
+          (args['didCrash'] as bool?) ?? true,
+          (args['priority'] as num?)?.toInt() ?? 0,
+        );
+        return null;
       default:
         return null;
     }
@@ -143,6 +154,7 @@ class NexoraWebViewBridge {
     WebViewDownloadCallback? onDownloadStart,
     WebViewLongPressCallback? onLongPress,
     WebViewAdBlockedCallback? onAdBlocked,
+    WebViewRenderGoneCallback? onRenderProcessGone,
   }) {
     if (onWindowOpen != null) {
       _windowOpenListeners[webViewId] = onWindowOpen;
@@ -156,6 +168,9 @@ class NexoraWebViewBridge {
     if (onAdBlocked != null) {
       _adBlockedListeners[webViewId] = onAdBlocked;
     }
+    if (onRenderProcessGone != null) {
+      _renderGoneListeners[webViewId] = onRenderProcessGone;
+    }
   }
 
   void detachCallbacks(int webViewId) {
@@ -163,6 +178,7 @@ class NexoraWebViewBridge {
     _downloadListeners.remove(webViewId);
     _longPressListeners.remove(webViewId);
     _adBlockedListeners.remove(webViewId);
+    _renderGoneListeners.remove(webViewId);
   }
 
   Future<bool> configureWebView({
@@ -213,6 +229,57 @@ class NexoraWebViewBridge {
       return null;
     } on MissingPluginException {
       return null;
+    }
+  }
+
+  Future<bool> setWebViewUserAgent(int webViewId, String? userAgent) async {
+    if (!_isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('setWebViewUserAgent', {
+        'webViewId': webViewId,
+        'userAgent': userAgent,
+      });
+      return res ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  Future<bool> clearWebCache(int webViewId) async {
+    if (!_isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('clearWebCache', {
+        'webViewId': webViewId,
+      });
+      return res ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  Future<int> startSystemDownload({
+    required int webViewId,
+    required String url,
+    required String fileName,
+    String mimeType = 'application/octet-stream',
+  }) async {
+    if (!_isAndroid) return -1;
+    try {
+      final res = await _channel.invokeMethod<num>('startSystemDownload', {
+        'webViewId': webViewId,
+        'url': url,
+        'fileName': fileName,
+        'mimeType': mimeType,
+      });
+      return res?.toInt() ?? -1;
+    } on PlatformException {
+      return -1;
+    } on MissingPluginException {
+      return -1;
     }
   }
 

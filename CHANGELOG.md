@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 — WhatsApp & Telegram Web Near-Native Upgrade
+- **Messaging Packages (`nexora-miniapps`):** Added maintained `apps/whatsapp-web` (`v1.1.2`, `cssVersion: "4"`, Desktop Chrome UA + portrait fit CSS) and `apps/telegram-web` (`v1.1.0`, `cssVersion: "2"`, Mobile Chrome UA + safe-area shell CSS), removed stale duplicates, and rebuilt live GitHub registry + `assets/registry/apps.json`.
+- **Android WebView Native Bridge:** Added dynamic Chromium-version Desktop UA (`DESKTOP_CHROME_MATCHED_SENTINEL`), `View.LAYER_TYPE_HARDWARE`, pinch/zoom support, faded scrollbars, `setWebViewUserAgent`, cookie-preserving `clearWebCache`, `android.app.DownloadManager` (`startSystemDownload`) forwarding isolated `ProfileStore` cookies + UA, and `onRenderProcessGone` crash recovery callbacks.
+- **Mini-App Runtime & Downloads/Uploads:** Debounced navigation updates (`280ms`), skipped redundant hash-change CSS/JS injections, added chunked `blob:` (`20` MB cap) + `data:` download capture with share actions, MIME-aware file picker, runtime `Auto` / `Desktop Site` / `Mobile Site` UA toggle, and fixed `MiniAppWebViewDebugScreen` cookie host title.
+- **Liquid Glass Shell & Performance Modes:** Added `miniapp_shell_settings.dart` with `Original`, `Nexora Material`, and `Liquid Glass` (bounded blur on shell pills/sheets only, auto-disabled on `reduceMotion` / `lowRamDevice` / `batterySaver`) plus `Battery Saver`, `Balanced`, and `Performance` runtime modes.
+- **Communication Hub & Tests:** Wired `Open WhatsApp Web` / `Open Telegram Web` cards into `CommunicationScreen`, added `test/miniapp/messaging_and_shell_test.dart`, verified `flutter analyze` (`0` issues), `118` passing unit/widget tests, split APKs (`arm64-v8a` `35,067,107` B), and real-device `TECNO_KI8` testing.
+
 ## 2026-12-12 — AI Center Complete Upgrade
 - **Native GGUF Runtime Fix:** Added `native/llama_bridge/prebuilt` to `android/app/build.gradle.kts` `jniLibs.srcDirs` so `lib/arm64-v8a/libnexora_llama.so` (`6,931,472` B, `6/6` symbols verified) is packaged in `app-arm64-v8a-release.apk` (`33.4 MB`) and loads offline without external downloads.
 - **5-Tab AI Center Redesign:** Rebuilt `AiCenterScreen` into **Chat**, **Models**, **Image**, **Video**, and **Connections** tabs using NEXORA Material 3 components.

@@ -1,0 +1,19 @@
+/* NEXORA WhatsApp Web Shell Tweaks (Lightweight & Non-Invasive) */
+html,
+body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Fit official desktop WhatsApp Web cleanly on narrow portrait phones without horizontal clipping */
+@media screen and (orientation: portrait) and (max-device-width: 540px) {
+  body {
+    zoom: 0.56;
+  }
+}
+
+/* Leave a clean bottom cushion for keyboard/gesture insets */
+body {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

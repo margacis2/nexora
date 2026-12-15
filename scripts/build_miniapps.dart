@@ -32,6 +32,8 @@ Future<void> main(List<String> args) async {
     'com.nexora.example.dicepass': 'utilities',
     'com.nexora.web.instagram': 'web-apps',
     'com.nexora.miniapp.instagram': 'web-apps',
+    'com.nexora.miniapp.whatsapp': 'web-apps',
+    'com.nexora.miniapp.telegram': 'web-apps',
   };
 
   final featuredIds = <String>{
@@ -39,6 +41,8 @@ Future<void> main(List<String> args) async {
     'com.nexora.example.scratchpad',
     'com.nexora.web.instagram',
     'com.nexora.miniapp.instagram',
+    'com.nexora.miniapp.whatsapp',
+    'com.nexora.miniapp.telegram',
   };
 
   final registryApps = <Map<String, Object?>>[];
@@ -142,6 +146,8 @@ Future<void> main(List<String> args) async {
     final cssVersion = rawCssVer?.toString().trim();
     final category = categoriesByAppId[appId] ?? 'utilities';
 
+    final isRepoApp = sourceDir.path.startsWith(repoAppsDir.path) || mirrorToRepoApps;
+    final repoSubPath = isRepoApp ? 'apps/$slug' : slug;
     final entryMap = <String, Object?>{
       'id': appId,
       'slug': slug,
@@ -154,7 +160,7 @@ Future<void> main(List<String> args) async {
       if (cssVersion != null && cssVersion.isNotEmpty) 'cssVersion': cssVersion,
       if (injectCssRel != null && injectCssRel.isNotEmpty)
         'cssUrl':
-            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/$slug/$injectCssRel',
+            'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/$repoSubPath/$injectCssRel',
       'minimumHostVersion': manifest['minimumHostVersion'] ?? '0.1.0',
       'packageUrl':
           'https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/$slug/$packageFileName',
@@ -167,7 +173,7 @@ Future<void> main(List<String> args) async {
       'offline': manifest['offline'] ?? (type != 'webapp'),
       'license': manifest['license'] ?? 'MIT',
       'sourceRepo':
-          'https://github.com/margacis2/nexora-miniapps/tree/main/$slug',
+          'https://github.com/margacis2/nexora-miniapps/tree/main/$repoSubPath',
       'screenshots': const <String>[],
       'featured': featuredIds.contains(appId),
       'addedAt': '2026-12-10T00:00:00Z',

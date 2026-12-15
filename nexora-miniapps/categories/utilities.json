@@ -2,62 +2,6 @@
   "category": "utilities",
   "apps": [
     {
-      "id": "com.nexora.miniapp.telegram",
-      "slug": "telegram-web",
-      "name": "Telegram Web",
-      "developer": "NEXORA Community",
-      "description": "Official Telegram Web (web.telegram.org) inside NEXORA's isolated webapp runtime.",
-      "category": "utilities",
-      "type": "webapp",
-      "version": "1.0.0",
-      "minimumHostVersion": "0.1.0",
-      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/telegram-web/telegram-web.nexora",
-      "sha256": "374a77d9a0b261d025c0211175b9887088794e38c25bea9eb827a3d98425b11d",
-      "packageSizeBytes": 779,
-      "permissions": [
-        "camera",
-        "microphone",
-        "notifications",
-        "downloads",
-        "media picker"
-      ],
-      "network": true,
-      "offline": false,
-      "license": "MIT",
-      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/telegram-web",
-      "screenshots": [],
-      "featured": false,
-      "addedAt": "2026-12-10T00:00:00Z"
-    },
-    {
-      "id": "com.nexora.miniapp.whatsapp",
-      "slug": "whatsapp-web",
-      "name": "WhatsApp Web",
-      "developer": "NEXORA Community",
-      "description": "Official WhatsApp Web (web.whatsapp.com) inside NEXORA's isolated webapp runtime.",
-      "category": "utilities",
-      "type": "webapp",
-      "version": "1.0.0",
-      "minimumHostVersion": "0.1.0",
-      "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/whatsapp-web/whatsapp-web.nexora",
-      "sha256": "62d10021908379a984eed34eeec422639a75e3a617dbff3c3a9c06bcfcdff10e",
-      "packageSizeBytes": 802,
-      "permissions": [
-        "camera",
-        "microphone",
-        "notifications",
-        "downloads",
-        "media picker"
-      ],
-      "network": true,
-      "offline": false,
-      "license": "MIT",
-      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/whatsapp-web",
-      "screenshots": [],
-      "featured": false,
-      "addedAt": "2026-12-10T00:00:00Z"
-    },
-    {
       "id": "com.nexora.example.dicepass",
       "slug": "password-dice",
       "name": "DicePass Generator",
@@ -69,7 +13,7 @@
       "minimumHostVersion": "0.1.0",
       "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/password-dice/password-dice.nexora",
       "bundledAsset": "assets/miniapps/password-dice.nexora",
-      "sha256": "98aab1b99f42e4d44b09fef530a511bb7d8b543a39a4340912208367ccab58e4",
+      "sha256": "9afa97e48b9fe915ad393990a8da5a017dd2b620678eafdc63e3f03a6ef3bda5",
       "packageSizeBytes": 2241,
       "permissions": [
         "clipboard.write"
@@ -77,7 +21,7 @@
       "network": false,
       "offline": true,
       "license": "MIT",
-      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/password-dice",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/password-dice",
       "screenshots": [],
       "featured": false,
       "addedAt": "2026-12-10T00:00:00Z"
@@ -94,7 +38,7 @@
       "minimumHostVersion": "0.1.0",
       "packageUrl": "https://raw.githubusercontent.com/margacis2/nexora-miniapps/main/apps/quick-scratchpad/quick-scratchpad.nexora",
       "bundledAsset": "assets/miniapps/quick-scratchpad.nexora",
-      "sha256": "2bdc506ec5d145d4c4ce8bd19ebf419d284a15dea0a88bf7e35a1a7676d7f3ff",
+      "sha256": "4d4d47970eceaca3a2743be33887df4a2c7f13717109b56925d124d03a2c8879",
       "packageSizeBytes": 2299,
       "permissions": [
         "storage",
@@ -106,7 +50,7 @@
       "network": false,
       "offline": true,
       "license": "MIT",
-      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/quick-scratchpad",
+      "sourceRepo": "https://github.com/margacis2/nexora-miniapps/tree/main/apps/quick-scratchpad",
       "screenshots": [],
       "featured": true,
       "addedAt": "2026-12-10T00:00:00Z"

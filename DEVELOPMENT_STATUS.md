@@ -1,6 +1,6 @@
 # NEXORA Development Status
 
-Updated: 2026-12-12
+Updated: 2026-12-16
 
 ## Environment Snapshot
 - **Flutter:** 3.50.1 (stable)
@@ -45,3 +45,8 @@ Updated: 2026-12-12
   - **Model Library, Import & Compatibility (`ai_models_catalog.dart`, `ai_presets.dart`):** Added verified Hugging Face GGUF models (including Coding, Reasoning, and Abliterated), `.gguf`/`.onnx` importer with SHA-256 & executable blocking, and `Supported` / `Experimental` (explicit Skip Warning) / `Not supported` compatibility checks.
   - **Image, Video & Page-Aware PDF RAG (`ai_media_engine.dart`, `ai_media_tabs.dart`, `pdf_rag_engine.dart`):** Added SD WebUI / ComfyUI / Cloud Image APIs, ComfyUI / Custom Video APIs (with honest on-device capability checks), generation history, and FlateDecode page-aware PDF extraction + local BM25 RAG with `[filename, p. N]` citations + Cloud upload consent dialog.
   - **Verification:** `flutter analyze` (`0` issues), `flutter test` (`114` passed), and live offline `qwen2.5-0.5b-instruct` inference verified on `TECNO_KI8`.
+- [x] **WhatsApp & Telegram Web Near-Native Upgrade (`2026-12-16`):**
+  - **Canonical Packages (`nexora-miniapps` `main` @ `4811534`):** Upgraded `apps/whatsapp-web` (`v1.1.2`, `cssVersion: "4"`, `userAgent: "desktop"`, portrait `0.56` zoom fit CSS) and `apps/telegram-web` (`v1.1.0`, `cssVersion: "2"`, `userAgent: "mobile"`, `css/telegram-shell.css`); `bridge: false`; removed duplicate top-level folders; synced `nexora-miniapps/registry/apps.json` and `assets/registry/apps.json`.
+  - **Android Native & WebView Runtime (`NexoraWebViewPlugin.kt`, `nexora_webview_bridge.dart`, `miniapp_runtime_screen.dart`):** Added `DESKTOP_CHROME_MATCHED_SENTINEL` Chromium-matched Desktop UA, hardware layer acceleration, zoom controls, faded scrollbars, `setWebViewUserAgent`, cookie-preserving `clearWebCache`, `android.app.DownloadManager` `startSystemDownload` (forwarding isolated `ProfileStore` cookies + UA), chunked `blob:` (`20` MB cap) & `data:` downloads, MIME-aware file picker, `onRenderProcessGone` crash recovery without destroying sessions, `280ms` debounced nav updates, and SPA injection deduplication.
+  - **Shell UI, Performance Modes & Communication Hub (`miniapp_shell_settings.dart`, `communication_screen.dart`):** Added `Original` / `Nexora Material` / `Liquid Glass` shell surfaces (bounded `BackdropFilter` on shell UI only with zero-blur fallback under `reduceMotion`, `lowRamDevice`, or `batterySaver`), `Battery Saver` / `Balanced` / `Performance` modes, runtime `Auto` / `Desktop Site` / `Mobile Site` UA selector, dynamic host cookie debug card title, and direct `Open WhatsApp Web` / `Open Telegram Web` launchers in Communication Hub.
+  - **Verification & APK Sizes:** `flutter analyze` (`0` issues); `flutter test --no-pub -r compact` (`118` passed); split release APKs: `arm64-v8a` `35,067,107` B (`33.44 MiB`), `armeabi-v7a` `27,386,159` B (`26.12 MiB`), `x86_64` `29,559,820` B (`28.19 MiB`). Live on `TECNO_KI8`: cold start `844` ms, live GitHub OTA `v1.1.1 -> v1.1.2`, official `web.whatsapp.com` QR & `web.telegram.org/k/` sign-in, isolated `ProfileStore`, Liquid Glass, landscape rotation, and multi-session Recents (`243 MB` / `306.6 MB` PSS); post-login authenticated chat/upload/download flows await live account sign-in on device.

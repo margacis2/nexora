@@ -1,5 +1,6 @@
 package com.nexora.app
 
+import android.app.DownloadManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -74,6 +75,7 @@ class NexoraWebViewPlugin(
     companion object {
         const val CHANNEL = "com.nexora.app/webview_ext"
         const val MOBILE_CHROME_MATCHED_SENTINEL = "__NEXORA_MOBILE_CHROME_MATCHED__"
+        const val DESKTOP_CHROME_MATCHED_SENTINEL = "__NEXORA_DESKTOP_CHROME_MATCHED__"
     }
 
     private lateinit var channel: MethodChannel
@@ -272,6 +274,49 @@ class NexoraWebViewPlugin(
                     result.success(readWebViewDebugInfo(webView, webViewId, domain))
                 }
 
+                "setWebViewUserAgent" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    val userAgent = call.argument<String>("userAgent")
+                    val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                    if (webView == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
+                    webView.settings.userAgentString = when (userAgent) {
+                        DESKTOP_CHROME_MATCHED_SENTINEL -> buildDesktopChromeUserAgent(defaultUa)
+                        MOBILE_CHROME_MATCHED_SENTINEL -> buildCleanMobileChromeUserAgent(defaultUa)
+                        null, "" -> defaultUa
+                        else -> buildCleanMobileChromeUserAgent(userAgent)
+                    }
+                    result.success(true)
+                }
+
+                "clearWebCache" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                    if (webView == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    // Clear only HTTP disk cache; preserve cookies & IndexedDB login session.
+                    webView.clearCache(true)
+                    result.success(true)
+                }
+
+                "startSystemDownload" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    val url = call.argument<String>("url") ?: ""
+                    val fileName = call.argument<String>("fileName") ?: "download.bin"
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                    if (url.isBlank() || !url.startsWith("https://", ignoreCase = true)) {
+                        result.success(-1L)
+                        return@setMethodCallHandler
+                    }
+                    result.success(enqueueSystemDownload(webView, webViewId, url, fileName, mimeType))
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -310,12 +355,21 @@ class NexoraWebViewPlugin(
         settings.allowContentAccess = true
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
+        settings.setSupportZoom(true)
+        settings.builtInZoomControls = true
+        settings.displayZoomControls = false
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.mediaPlaybackRequiresUserGesture = false
         settings.setSupportMultipleWindows(interceptPopups)
         settings.javaScriptCanOpenWindowsAutomatically = interceptPopups
-        if (userAgent == MOBILE_CHROME_MATCHED_SENTINEL) {
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        webView.isScrollbarFadingEnabled = true
+        webView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        if (userAgent == DESKTOP_CHROME_MATCHED_SENTINEL) {
+            val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
+            settings.userAgentString = buildDesktopChromeUserAgent(defaultUa)
+        } else if (userAgent == MOBILE_CHROME_MATCHED_SENTINEL) {
             val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
             settings.userAgentString = buildCleanMobileChromeUserAgent(defaultUa)
         } else if (!userAgent.isNullOrBlank()) {
@@ -349,6 +403,7 @@ class NexoraWebViewPlugin(
                         delegate = currentClient,
                         webViewId = webViewId,
                         channel = channel,
+                        mainHandler = mainHandler,
                         isAdBlockEnabled = { adBlockEnabledByView[webViewId] == true },
                         mainHostTracker = mainFrameHostByView,
                         isRequestBlocked = ::shouldBlockUrl,
@@ -410,6 +465,53 @@ class NexoraWebViewPlugin(
 
         if (enableLongPress) {
             runCatching { installLongPressHandler(webView, webViewId) }
+        }
+    }
+
+    private fun buildDesktopChromeUserAgent(rawUa: String): String {
+        val m = Regex("Chrome/(\\d+(?:\\.\\d+)*)", RegexOption.IGNORE_CASE).find(rawUa)
+        val ver = m?.groupValues?.getOrNull(1) ?: "134.0.0.0"
+        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$ver Safari/537.36"
+    }
+
+    private fun enqueueSystemDownload(
+        webView: WebView?,
+        webViewId: Long,
+        url: String,
+        fileName: String,
+        mimeType: String,
+    ): Long {
+        return try {
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val req = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(safeName)
+                setDescription("NEXORA Mini-App Download")
+                setMimeType(mimeType)
+                setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
+                )
+                setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "Nexora/$safeName",
+                )
+                if (webView != null) {
+                    val profile = profileNameByView[webViewId]
+                    val cookieStr = runCatching {
+                        cookieManagerForView(webView, profile).getCookie(url)
+                    }.getOrNull()
+                    if (!cookieStr.isNullOrBlank()) {
+                        addRequestHeader("Cookie", cookieStr)
+                    }
+                    val ua = webView.settings.userAgentString
+                    if (!ua.isNullOrBlank()) {
+                        addRequestHeader("User-Agent", ua)
+                    }
+                }
+            }
+            dm.enqueue(req)
+        } catch (_: Exception) {
+            -1L
         }
     }
 
@@ -710,6 +812,7 @@ class NexoraWebViewPlugin(
         private val delegate: WebViewClient?,
         private val webViewId: Long,
         private val channel: MethodChannel,
+        private val mainHandler: Handler,
         private val isAdBlockEnabled: () -> Boolean,
         private val mainHostTracker: ConcurrentHashMap<Long, String>,
         private val isRequestBlocked: (Uri, String?) -> Boolean,
@@ -833,8 +936,30 @@ class NexoraWebViewPlugin(
             view: WebView?,
             detail: RenderProcessGoneDetail?,
         ): Boolean {
-            return delegate?.onRenderProcessGone(view, detail)
-                ?: super.onRenderProcessGone(view, detail)
+            val didCrash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                detail?.didCrash() ?: true
+            } else {
+                true
+            }
+            val priority = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                detail?.rendererPriorityAtExit() ?: 0
+            } else {
+                0
+            }
+            mainHandler.post {
+                runCatching {
+                    channel.invokeMethod(
+                        "onRenderProcessGone",
+                        mapOf(
+                            "webViewId" to webViewId,
+                            "didCrash" to didCrash,
+                            "priority" to priority,
+                        ),
+                    )
+                }
+            }
+            // Return true so Chromium renderer death never terminates the NEXORA host app.
+            return true
         }
     }
 

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -50,6 +51,27 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
         _signalInstalled = sig;
         _telegramInstalled = tg;
       });
+    }
+  }
+
+  Future<void> _openMessagingMiniApp(String appId, String label) async {
+    final db = ref.read(appDatabaseProvider);
+    final installed = await (db.select(db.installedMiniApps)
+          ..where((t) => t.id.equals(appId)))
+        .getSingleOrNull();
+    if (!mounted) return;
+    if (installed != null) {
+      context.push('/miniapp/${Uri.encodeComponent(appId)}');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$label is available to install in the Mini-App Store.'),
+          action: SnackBarAction(
+            label: 'Open Store',
+            onPressed: () => context.push('/store'),
+          ),
+        ),
+      );
     }
   }
 
@@ -213,6 +235,29 @@ class _CommunicationScreenState extends ConsumerState<CommunicationScreen> {
                         'Signal: ${_signalInstalled ? "Installed" : "Fallback"} • '
                         'Telegram: ${_telegramInstalled ? "Installed" : "Fallback"}',
                         style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            icon: const Icon(Icons.forum_outlined, size: 18),
+                            label: const Text('Open WhatsApp Web'),
+                            onPressed: () => _openMessagingMiniApp(
+                              'com.nexora.miniapp.whatsapp',
+                              'WhatsApp Web',
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.send_rounded, size: 18),
+                            label: const Text('Open Telegram Web'),
+                            onPressed: () => _openMessagingMiniApp(
+                              'com.nexora.miniapp.telegram',
+                              'Telegram Web',
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       TextField(

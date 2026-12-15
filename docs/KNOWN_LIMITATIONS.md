@@ -1,16 +1,17 @@
 # NEXORA Known Limitations
 
 1. **Physical Device / Emulator Verification:**
-   - The development environment had no physical Android device (`adb devices` empty) and no Android emulator AVDs installed (`flutter emulators` empty).
-   - Static checks (`flutter analyze` / `dart analyze lib/ test/`: 0 issues), unit/widget tests (`flutter test`: 96 passing), NDK C++ compilation (`libnexora_llama.so`), and obfuscated Android split release APK builds (`flutter build apk --release --target-platform android-arm,android-arm64 --split-per-abi --obfuscate --split-debug-info=build/symbols`) succeeded, while **all on-device runtime QA and hardware benchmarks** (PDF `< 400 ms` first page / 60 fps scroll / `< 250 MB` RAM on 500-page doc, `SurfaceProducer` composite time, File Manager `10k`-item 60 fps scroll / `< 150 ms` first paint, `WebView` rendering, `MediaStore`, `NexoraMediaService`, `NexoraDohProxy`, `NexoraLocationPlugin`, FFI inference speed, and external intents) remain marked **`Not tested`** / **`not measured`** in [`docs/QA_CHECKLIST.md`](QA_CHECKLIST.md) and [`docs/PDF_PROFILE_REPORT.md`](PDF_PROFILE_REPORT.md).
+   - Core Android runtime verified live on physical `TECNO_KI8` (`arm64-v8a` — `libnexora_llama.so` offline GGUF inference, GitHub Store & OTA `.nexora` updates, `web.whatsapp.com` Desktop Chrome UA & QR login screen, `web.telegram.org/k/` sign-in, isolated `ProfileStore`, Liquid Glass shell, landscape rotation, and multi-session Recents retention), while automated `118` unit/widget tests and split release builds succeeded cleanly.
+   - **Remaining unverified on-device items:** Live post-login authenticated WhatsApp/Telegram chat scrolling, peer messaging, voice recording, live chat upload/download flows (awaiting signed-in user accounts on device), and large-scale hardware benchmarks (500-page PDF FPS/RAM, `10k`-item File Manager FPS, `NexoraMediaService`, `NexoraDohProxy`, `NexoraLocationPlugin`) remain unverified in [`docs/QA_CHECKLIST.md`](QA_CHECKLIST.md) and [`docs/PDF_PROFILE_REPORT.md`](PDF_PROFILE_REPORT.md).
 
-2. **Android WebView Process Isolation:**
-   - Android WebView executes inside NEXORA's host process UID. Per-mini-app cookie partitions, origin isolation, disabled `file://` access, custom-scheme redirect blocking, strict CSP, and disabled `NexoraBridge` on remote `webapp` origins provide logical isolation rather than OS-level multi-process sandboxing.
+2. **Android WebView Process Isolation & Background Push:**
+   - Android WebView executes inside NEXORA's host process UID. Per-mini-app `ProfileStore` cookie partitions, origin isolation, disabled `file://` access, custom-scheme redirect blocking, strict CSP, and disabled `NexoraBridge` on remote `webapp` origins provide logical isolation rather than OS-level multi-process sandboxing.
+   - Web-based messaging clients (`WhatsApp Web`, `Telegram Web`) do not have background FCM wake-ups when NEXORA is completely closed.
 
-3. **Instagram Webapp (`nexora-miniapps/apps/instagram`) & Third-Party Web Embeds:**
-   - Meta updates Instagram Web DOM structure and obfuscated CSS classes frequently; hide rules in `css/instagram-tweaks.css` may break over time until updated independently via `cssVersion` in the `nexora-miniapps` registry.
-   - Native-only Instagram capabilities (AR camera effects, live video filters, some DM features) do not exist in the mobile web experience.
-   - Websites that block mobile WebView headers or `X-Frame-Options` (e.g., WhatsApp Web) are kept explicitly as external app/browser handoffs.
+3. **Instagram, WhatsApp & Telegram WebApps (`nexora-miniapps/apps/*`):**
+   - Meta / Telegram update upstream web DOM structures frequently; optional shell CSS rules (`cssVersion`) are best-effort and do not modify official auth, CAPTCHA, or security controls.
+   - Native-only capabilities (AR camera effects, OS-level VoIP CallKit/ConnectionService calls, and some mobile-app-only controls) do not exist in the official web clients.
+   - If a remote site ever blocks embedded WebViews despite Desktop/Mobile UA switching, users can switch UA modes (`Auto` / `Desktop Site` / `Mobile Site`) or open the page in NEXORA Browser / external browser.
 
 4. **PDF Tools, Encryption & Text Search (API 26–37):**
    - Uses native OS `PdfRenderer` + Pigeon (`PdfHostApi`) + `TextureRegistry.SurfaceProducer` (`0` heavy native `.so` libraries added vs ~12–15 MB PDFium). Text selection & freehand annotation are out of scope.

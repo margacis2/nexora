@@ -21,6 +21,7 @@ typedef WebViewRenderGoneCallback = void Function(
   bool didCrash,
   int priority,
 );
+typedef WebViewInteractionCallback = void Function(bool active);
 
 class WebViewLongPressPayload {
   const WebViewLongPressPayload({
@@ -92,6 +93,7 @@ class NexoraWebViewBridge {
   final Map<int, WebViewLongPressCallback> _longPressListeners = {};
   final Map<int, WebViewAdBlockedCallback> _adBlockedListeners = {};
   final Map<int, WebViewRenderGoneCallback> _renderGoneListeners = {};
+  final Map<int, WebViewInteractionCallback> _interactionListeners = {};
 
   @visibleForTesting
   Future<bool> Function(int? webViewId)? testFlushOverride;
@@ -143,6 +145,9 @@ class NexoraWebViewBridge {
           (args['priority'] as num?)?.toInt() ?? 0,
         );
         return null;
+      case 'onWebInteraction':
+        _interactionListeners[id]?.call((args['active'] as bool?) ?? false);
+        return null;
       default:
         return null;
     }
@@ -155,6 +160,7 @@ class NexoraWebViewBridge {
     WebViewLongPressCallback? onLongPress,
     WebViewAdBlockedCallback? onAdBlocked,
     WebViewRenderGoneCallback? onRenderProcessGone,
+    WebViewInteractionCallback? onInteraction,
   }) {
     if (onWindowOpen != null) {
       _windowOpenListeners[webViewId] = onWindowOpen;
@@ -171,6 +177,9 @@ class NexoraWebViewBridge {
     if (onRenderProcessGone != null) {
       _renderGoneListeners[webViewId] = onRenderProcessGone;
     }
+    if (onInteraction != null) {
+      _interactionListeners[webViewId] = onInteraction;
+    }
   }
 
   void detachCallbacks(int webViewId) {
@@ -179,6 +188,7 @@ class NexoraWebViewBridge {
     _longPressListeners.remove(webViewId);
     _adBlockedListeners.remove(webViewId);
     _renderGoneListeners.remove(webViewId);
+    _interactionListeners.remove(webViewId);
   }
 
   Future<bool> configureWebView({
@@ -192,6 +202,7 @@ class NexoraWebViewBridge {
     String? userAgent,
     bool adBlockEnabled = false,
     bool enableLongPress = false,
+    bool loadWithOverviewMode = false,
   }) async {
     if (!_isAndroid) return false;
     try {
@@ -206,6 +217,7 @@ class NexoraWebViewBridge {
         'userAgent': userAgent,
         'adBlockEnabled': adBlockEnabled,
         'enableLongPress': enableLongPress,
+        'loadWithOverviewMode': loadWithOverviewMode,
       });
       return res ?? false;
     } on PlatformException {
@@ -238,6 +250,24 @@ class NexoraWebViewBridge {
       final res = await _channel.invokeMethod<bool>('setWebViewUserAgent', {
         'webViewId': webViewId,
         'userAgent': userAgent,
+      });
+      return res ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  Future<bool> setWebViewViewportMode(
+    int webViewId, {
+    required bool loadWithOverviewMode,
+  }) async {
+    if (!_isAndroid) return false;
+    try {
+      final res = await _channel.invokeMethod<bool>('setWebViewViewportMode', {
+        'webViewId': webViewId,
+        'loadWithOverviewMode': loadWithOverviewMode,
       });
       return res ?? false;
     } on PlatformException {

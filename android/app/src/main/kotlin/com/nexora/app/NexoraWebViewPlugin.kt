@@ -75,6 +75,7 @@ class NexoraWebViewPlugin(
     companion object {
         const val CHANNEL = "com.nexora.app/webview_ext"
         const val MOBILE_CHROME_MATCHED_SENTINEL = "__NEXORA_MOBILE_CHROME_MATCHED__"
+        const val TABLET_CHROME_MATCHED_SENTINEL = "__NEXORA_TABLET_CHROME_MATCHED__"
         const val DESKTOP_CHROME_MATCHED_SENTINEL = "__NEXORA_DESKTOP_CHROME_MATCHED__"
     }
 
@@ -115,6 +116,8 @@ class NexoraWebViewPlugin(
                     val userAgent = call.argument<String>("userAgent")
                     val adBlockEnabled = call.argument<Boolean>("adBlockEnabled") ?: false
                     val enableLongPress = call.argument<Boolean>("enableLongPress") ?: false
+                    val loadWithOverviewMode =
+                        call.argument<Boolean>("loadWithOverviewMode") ?: false
 
                     val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
                     if (webView == null) {
@@ -133,6 +136,7 @@ class NexoraWebViewPlugin(
                         userAgent = userAgent,
                         adBlockEnabled = adBlockEnabled,
                         enableLongPress = enableLongPress,
+                        loadWithOverviewMode = loadWithOverviewMode,
                     )
                     result.success(true)
                 }
@@ -285,10 +289,24 @@ class NexoraWebViewPlugin(
                     val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
                     webView.settings.userAgentString = when (userAgent) {
                         DESKTOP_CHROME_MATCHED_SENTINEL -> buildDesktopChromeUserAgent(defaultUa)
+                        TABLET_CHROME_MATCHED_SENTINEL -> buildTabletChromeUserAgent(defaultUa)
                         MOBILE_CHROME_MATCHED_SENTINEL -> buildCleanMobileChromeUserAgent(defaultUa)
                         null, "" -> defaultUa
                         else -> buildCleanMobileChromeUserAgent(userAgent)
                     }
+                    result.success(true)
+                }
+
+                "setWebViewViewportMode" -> {
+                    val webViewId = (call.argument<Number>("webViewId") ?: -1).toLong()
+                    val overview = call.argument<Boolean>("loadWithOverviewMode") ?: false
+                    val webView = WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, webViewId)
+                    if (webView == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    webView.settings.useWideViewPort = true
+                    webView.settings.loadWithOverviewMode = overview
                     result.success(true)
                 }
 
@@ -334,6 +352,7 @@ class NexoraWebViewPlugin(
         userAgent: String?,
         adBlockEnabled: Boolean,
         enableLongPress: Boolean,
+        loadWithOverviewMode: Boolean = false,
     ) {
         if (!profileName.isNullOrBlank() &&
             profileName != "nexora_browser" &&
@@ -354,7 +373,7 @@ class NexoraWebViewPlugin(
         settings.databaseEnabled = true
         settings.allowContentAccess = true
         settings.useWideViewPort = true
-        settings.loadWithOverviewMode = true
+        settings.loadWithOverviewMode = loadWithOverviewMode
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
@@ -369,6 +388,9 @@ class NexoraWebViewPlugin(
         if (userAgent == DESKTOP_CHROME_MATCHED_SENTINEL) {
             val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
             settings.userAgentString = buildDesktopChromeUserAgent(defaultUa)
+        } else if (userAgent == TABLET_CHROME_MATCHED_SENTINEL) {
+            val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
+            settings.userAgentString = buildTabletChromeUserAgent(defaultUa)
         } else if (userAgent == MOBILE_CHROME_MATCHED_SENTINEL) {
             val defaultUa = WebSettings.getDefaultUserAgent(webView.context)
             settings.userAgentString = buildCleanMobileChromeUserAgent(defaultUa)
@@ -465,6 +487,70 @@ class NexoraWebViewPlugin(
 
         if (enableLongPress) {
             runCatching { installLongPressHandler(webView, webViewId) }
+        } else {
+            runCatching { installPassiveInteractionMonitor(webView, webViewId) }
+        }
+    }
+
+    private fun buildTabletChromeUserAgent(rawUa: String): String {
+        val cleaned = buildCleanMobileChromeUserAgent(rawUa)
+            .replace(Regex("\\bMobile\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+        if (cleaned.isNotEmpty()) return cleaned
+        val m = Regex("Chrome/(\\d+(?:\\.\\d+)*)", RegexOption.IGNORE_CASE).find(rawUa)
+        val ver = m?.groupValues?.getOrNull(1) ?: "134.0.0.0"
+        return "Mozilla/5.0 (Linux; Android 15; Pixel Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$ver Safari/537.36"
+    }
+
+    private fun installPassiveInteractionMonitor(webView: WebView, webViewId: Long) {
+        var downX = 0f
+        var downY = 0f
+        var dragging = false
+        var lastSentMs = 0L
+        val releaseRunnable = Runnable {
+            dragging = false
+            runCatching {
+                channel.invokeMethod(
+                    "onWebInteraction",
+                    mapOf("webViewId" to webViewId, "active" to false),
+                )
+            }
+        }
+        webView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    dragging = false
+                    mainHandler.removeCallbacks(releaseRunnable)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = kotlin.math.abs(event.x - downX)
+                    val dy = kotlin.math.abs(event.y - downY)
+                    if (!dragging && (dx > 16f || dy > 16f)) {
+                        dragging = true
+                        val now = System.currentTimeMillis()
+                        if (now - lastSentMs > 300L) {
+                            lastSentMs = now
+                            runCatching {
+                                channel.invokeMethod(
+                                    "onWebInteraction",
+                                    mapOf("webViewId" to webViewId, "active" to true),
+                                )
+                            }
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) {
+                        mainHandler.removeCallbacks(releaseRunnable)
+                        mainHandler.postDelayed(releaseRunnable, 900L)
+                    }
+                }
+            }
+            // Return false strictly so every touch/scroll event flows untouched to WebView.
+            false
         }
     }
 

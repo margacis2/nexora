@@ -1,19 +1,15 @@
-/* NEXORA WhatsApp Web Shell Tweaks (Lightweight & Non-Invasive) */
+/* NEXORA WhatsApp Web Shell Tweaks (Readable 1:1 Viewport & Non-Invasive) */
 html,
 body {
-  overscroll-behavior-y: contain;
+  overscroll-behavior: contain;
   -webkit-tap-highlight-color: transparent;
   -webkit-overflow-scrolling: touch;
+  touch-action: manipulation;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
-/* Fit official desktop WhatsApp Web cleanly on narrow portrait phones without horizontal clipping */
-@media screen and (orientation: portrait) and (max-device-width: 540px) {
-  body {
-    zoom: 0.56;
-  }
-}
-
-/* Leave a clean bottom cushion for keyboard/gesture insets */
+/* Safe bottom cushion for keyboard / gesture navigation without shrinking scale */
 body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

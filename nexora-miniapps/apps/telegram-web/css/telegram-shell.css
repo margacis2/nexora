@@ -1,9 +1,12 @@
-/* NEXORA Telegram Web K Shell Tweaks (Lightweight & Non-Invasive) */
+/* NEXORA Telegram Web K Shell Tweaks (Mobile-First & Non-Invasive) */
 html,
 body {
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
   -webkit-overflow-scrolling: touch;
+  touch-action: manipulation;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {

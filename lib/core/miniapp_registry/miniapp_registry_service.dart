@@ -481,14 +481,24 @@ class MiniAppRegistryService {
     }
 
     final existingOverride = await _db.getMiniAppCssOverride(appId);
-    final activeVer = existingOverride?.cssVersion ?? currentCssVersion;
-    if (activeVer == row.cssVersion && existingOverride != null) {
-      return existingOverride.cssContent;
+    final baselineVer =
+        SemVer.compareTagVersions(existingOverride?.cssVersion, currentCssVersion) > 0
+            ? existingOverride?.cssVersion
+            : currentCssVersion;
+    if (SemVer.compareTagVersions(row.cssVersion, baselineVer) <= 0) {
+      if (SemVer.compareTagVersions(existingOverride?.cssVersion, currentCssVersion) > 0) {
+        return existingOverride?.cssContent;
+      }
+      return null;
     }
 
     final uri = Uri.tryParse(row.cssUrl!);
     if (uri == null || uri.scheme.toLowerCase() != 'https') {
-      return existingOverride?.cssContent;
+      return SemVer.compareTagVersions(
+                  existingOverride?.cssVersion, currentCssVersion) >
+              0
+          ? existingOverride?.cssContent
+          : null;
     }
 
     try {

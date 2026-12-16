@@ -21,6 +21,7 @@ import '../../core/database/app_database.dart';
 import '../../core/logging/nexora_logger.dart';
 import '../../core/miniapp_installer/miniapp_manifest.dart';
 import '../../core/miniapp_runtime/miniapp_bridge_handler.dart';
+import '../../core/miniapp_runtime/miniapp_floating_control.dart';
 import '../../core/miniapp_runtime/miniapp_local_server.dart';
 import '../../core/miniapp_runtime/miniapp_navigation_policy.dart';
 import '../../core/miniapp_runtime/miniapp_session_manager.dart';
@@ -65,7 +66,11 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
 
   MiniAppShellAppearance _shellAppearance = MiniAppShellAppearance.original;
   MiniAppPerformanceMode _perfMode = MiniAppPerformanceMode.balanced;
-  String _uaOverride = 'auto'; // 'auto' | 'desktop' | 'mobile'
+  String _uaOverride = 'auto'; // 'auto' | 'mobile' | 'tablet' | 'desktop'
+  bool _overviewFitMode = false;
+  bool _floatingHandleEnabled = true;
+  FloatingHandlePosition _floatingPos = const FloatingHandlePosition();
+  bool _webInteracting = false;
   bool _lowRamDevice = false;
   String? _lastInjectedBaseUrl;
   Timer? _navDebounce;
@@ -111,6 +116,10 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     final shellRaw = await db.getSetting('miniapp_shell_appearance');
     final perfRaw = await db.getSetting('miniapp_perf_mode');
     final uaRaw = await db.getSetting('miniapp_ua_${widget.appId}');
+    final overviewRaw = await db.getSetting('miniapp_overview_${widget.appId}');
+    final fabVisibleRaw =
+        await db.getSetting('miniapp_fab_visible_${widget.appId}');
+    final fabPosRaw = await db.getSetting('miniapp_fab_pos_${widget.appId}');
     final memInfo =
         await ref.read(androidPlatformBridgeProvider).getDeviceMemoryInfo();
     final lowRam = memInfo != null &&
@@ -120,7 +129,14 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
       setState(() {
         _shellAppearance = MiniAppShellAppearance.parse(shellRaw);
         _perfMode = MiniAppPerformanceMode.parse(perfRaw);
-        _uaOverride = (uaRaw == 'desktop' || uaRaw == 'mobile') ? uaRaw! : 'auto';
+        _uaOverride = (uaRaw == 'desktop' ||
+                uaRaw == 'tablet' ||
+                uaRaw == 'mobile')
+            ? uaRaw!
+            : 'auto';
+        _overviewFitMode = overviewRaw == 'true';
+        _floatingHandleEnabled = fabVisibleRaw != 'false';
+        _floatingPos = FloatingHandlePosition.decode(fabPosRaw);
         _lowRamDevice = lowRam;
       });
     }
@@ -459,6 +475,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
         interceptPopups: true,
         interceptDownloads: manifest.isWebApp,
         userAgent: _resolveEffectiveUserAgent(manifest),
+        loadWithOverviewMode: _overviewFitMode,
       );
     }
 
@@ -471,7 +488,13 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     final savedUri = recentRow?.lastUrl != null
         ? Uri.tryParse(recentRow!.lastUrl!)
         : null;
+    final isStuckMobileWa = manifest.id == 'com.nexora.miniapp.whatsapp' &&
+        savedUri != null &&
+        savedUri.path.startsWith('/mobile') &&
+        _resolveEffectiveUserAgent(manifest) ==
+            NexoraUserAgents.desktopChromeMatchedSentinel;
     if (savedUri != null &&
+        !isStuckMobileWa &&
         MiniAppNavigationPolicy.evaluateNavigation(
               manifest: manifest,
               uri: savedUri,
@@ -569,9 +592,10 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     final override = await db.getMiniAppCssOverride(app.id);
     if (override != null &&
         override.cssContent.isNotEmpty &&
-        override.cssVersion != manifest.cssVersion) {
-      // Append remote CSS tweaks after bundled controls CSS so floating panel
-      // and control styles are never wiped out by a single-file cssUrl override.
+        SemVer.compareTagVersions(override.cssVersion, manifest.cssVersion) >
+            0) {
+      // Only append remote CSS overrides when strictly newer than the installed
+      // package's cssVersion, preventing older cached CSS from re-applying.
       cssBuf.writeln(override.cssContent);
     }
     final combinedCss = cssBuf.toString().trim();
@@ -614,12 +638,17 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     if (_uaOverride == 'desktop') {
       return NexoraUserAgents.desktopChromeMatchedSentinel;
     }
+    if (_uaOverride == 'tablet') {
+      return NexoraUserAgents.tabletChromeMatchedSentinel;
+    }
     if (_uaOverride == 'mobile') {
       return NexoraUserAgents.mobileChromeMatchedSentinel;
     }
     return switch (manifest.userAgent) {
       MiniAppUserAgentMode.desktop =>
         NexoraUserAgents.desktopChromeMatchedSentinel,
+      MiniAppUserAgentMode.tablet =>
+        NexoraUserAgents.tabletChromeMatchedSentinel,
       MiniAppUserAgentMode.mobile =>
         NexoraUserAgents.mobileChromeMatchedSentinel,
       MiniAppUserAgentMode.default_ => null,
@@ -732,6 +761,11 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
             _pageLoading = false;
             _renderCrashed = true;
           });
+        }
+      },
+      onInteraction: (active) {
+        if (mounted && _webInteracting != active) {
+          setState(() => _webInteracting = active);
         }
       },
     );
@@ -1213,7 +1247,8 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Column(
@@ -1296,7 +1331,79 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                 },
               ),
               if (manifest != null && manifest.isWebApp) ...[
+                if (app.id == 'com.nexora.miniapp.whatsapp') ...[
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(Icons.phonelink_setup_rounded),
+                    title: const Text('Link WhatsApp on This Phone'),
+                    subtitle: const Text(
+                      'Official QR or 8-character phone number linking (preserves your main app)',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showWhatsAppLinkingGuide();
+                    },
+                  ),
+                ],
                 const Divider(),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.drag_indicator_rounded),
+                  title: const Text('Floating Edge Handle'),
+                  subtitle: const Text(
+                    'Movable edge grip; hides automatically when keyboard opens',
+                  ),
+                  value: _floatingHandleEnabled,
+                  onChanged: (val) async {
+                    setState(() => _floatingHandleEnabled = val);
+                    setModalState(() {});
+                    await ref.read(appDatabaseProvider).setSetting(
+                          'miniapp_fab_visible_${app.id}',
+                          val ? 'true' : 'false',
+                        );
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Dock Left Edge'),
+                        selected: !_floatingPos.snapRight,
+                        onSelected: (_) async {
+                          final next = FloatingHandlePosition(
+                            snapRight: false,
+                            dyFraction: _floatingPos.dyFraction,
+                          );
+                          setState(() => _floatingPos = next);
+                          setModalState(() {});
+                          await ref.read(appDatabaseProvider).setSetting(
+                                'miniapp_fab_pos_${app.id}',
+                                next.encode(),
+                              );
+                        },
+                      ),
+                      ChoiceChip(
+                        label: const Text('Dock Right Edge'),
+                        selected: _floatingPos.snapRight,
+                        onSelected: (_) async {
+                          final next = FloatingHandlePosition(
+                            snapRight: true,
+                            dyFraction: _floatingPos.dyFraction,
+                          );
+                          setState(() => _floatingPos = next);
+                          setModalState(() {});
+                          await ref.read(appDatabaseProvider).setSetting(
+                                'miniapp_fab_pos_${app.id}',
+                                next.encode(),
+                              );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
@@ -1363,8 +1470,9 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                         children: [
                           for (final ua in const [
                             ('auto', 'Auto'),
-                            ('desktop', 'Desktop Site'),
                             ('mobile', 'Mobile Site'),
+                            ('tablet', 'Android Tablet'),
+                            ('desktop', 'Desktop Site'),
                           ])
                             ChoiceChip(
                               label: Text(ua.$2),
@@ -1388,13 +1496,65 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                             ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Viewport Scale',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('1:1 Readable Text'),
+                            selected: !_overviewFitMode,
+                            onSelected: (_) async {
+                              setState(() => _overviewFitMode = false);
+                              await ref.read(appDatabaseProvider).setSetting(
+                                    'miniapp_overview_${app.id}',
+                                    'false',
+                                  );
+                              if (_webViewId != null) {
+                                await NexoraWebViewBridge.instance
+                                    .setWebViewViewportMode(
+                                  _webViewId!,
+                                  loadWithOverviewMode: false,
+                                );
+                                await _controller?.reload();
+                              }
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                          ),
+                          ChoiceChip(
+                            label: const Text('Fit Screen Width'),
+                            selected: _overviewFitMode,
+                            onSelected: (_) async {
+                              setState(() => _overviewFitMode = true);
+                              await ref.read(appDatabaseProvider).setSetting(
+                                    'miniapp_overview_${app.id}',
+                                    'true',
+                                  );
+                              if (_webViewId != null) {
+                                await NexoraWebViewBridge.instance
+                                    .setWebViewViewportMode(
+                                  _webViewId!,
+                                  loadWithOverviewMode: true,
+                                );
+                                await _controller?.reload();
+                              }
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.cleaning_services_outlined),
-                  title: const Text('Clear Cache (Keep Login Session)'),
+                  title: const Text('Clear Temporary Cache (Preserve Login)'),
                   onTap: () async {
                     Navigator.pop(ctx);
                     if (_webViewId != null) {
@@ -1402,7 +1562,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                           .clearWebCache(_webViewId!);
                     }
                     await _controller?.clearCache();
-                    _showNotice('Cache cleared; login session preserved.');
+                    _showNotice('Temporary cache cleared; login session preserved.');
                   },
                 ),
                 ListTile(
@@ -1482,6 +1642,55 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
           ),
         ),
       ),
+      ),
+    );
+    if (mounted) setState(() => _hasOpenDialog = false);
+  }
+
+  Future<void> _showWhatsAppLinkingGuide() async {
+    if (!mounted) return;
+    setState(() => _hasOpenDialog = true);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Link WhatsApp Safely on This Phone'),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Use WhatsApp\'s official Linked Devices flow — never re-register your number:',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              SizedBox(height: 10),
+              Text('1. On WhatsApp Web here, tap "Log in with phone number".'),
+              SizedBox(height: 6),
+              Text(
+                '2. Enter your existing WhatsApp number to display your 8-character pairing code.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                '3. Switch to your official WhatsApp Android app (keep NEXORA open/minimized in Recents).',
+              ),
+              SizedBox(height: 6),
+              Text(
+                '4. Go to Linked devices -> Link a device -> "Link with phone number instead".',
+              ),
+              SizedBox(height: 6),
+              Text(
+                '5. Enter the 8-character code and approve. Return to NEXORA without clearing session.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
     );
     if (mounted) setState(() => _hasOpenDialog = false);
   }
@@ -1494,7 +1703,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
       builder: (ctx) => AlertDialog(
         title: Text('Clear ${app.name} Session?'),
         content: Text(
-          'This permanently deletes cookies, IndexedDB storage, and your active login session for ${app.name} inside NEXORA. Other mini-apps (like Telegram or WhatsApp) will not be affected.',
+          'This permanently logs you out of ${app.name} inside NEXORA by deleting cookies and IndexedDB storage. Logging out will require linking your device again via QR code or phone number. Other apps and your main phone apps will not be affected.',
         ),
         actions: [
           TextButton(
@@ -1618,6 +1827,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
   Widget build(BuildContext context) {
     final app = _app;
     final manifest = _manifest;
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 60;
 
     return PopScope(
       canPop: false,
@@ -1744,7 +1954,7 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                             _loading = true;
                                             _viewKeyNonce++;
                                           });
-                                          await _sessionManager.closeSession(app!.id);
+                                          await _sessionManager.recoverCrashedSession(app!.id);
                                           await _bootMiniApp();
                                         },
                                       ),
@@ -1781,145 +1991,115 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
                                                   ),
                                                 ),
                                               ),
-                                              if (_pageLoading)
-                                                Positioned(
-                                                  top: 0,
-                                                  left: 0,
-                                                  right: 0,
-                                                  child: LinearProgressIndicator(
-                                                    value: _progress > 0 &&
-                                                            _progress < 100
-                                                        ? _progress / 100.0
-                                                        : null,
-                                                    minHeight: 2.5,
+                                                if (_pageLoading)
+                                                  Positioned(
+                                                    top: 0,
+                                                    left: 0,
+                                                    right: 0,
+                                                    child: LinearProgressIndicator(
+                                                      value: _progress > 0 &&
+                                                              _progress < 100
+                                                          ? _progress / 100.0
+                                                          : null,
+                                                      minHeight: 2,
+                                                    ),
                                                   ),
-                                                ),
-                                              Positioned(
-                                                top: 6,
-                                                left: 0,
-                                                right: 0,
-                                                child: Center(
+                                                Positioned.fill(
                                                   child: Builder(
                                                     builder: (ctx) {
-                                                      final reduceMotion = MediaQuery
-                                                          .disableAnimationsOf(
-                                                        ctx,
-                                                      );
-                                                      final fallback =
-                                                          reduceMotion ||
-                                                              _lowRamDevice ||
-                                                              _perfMode ==
-                                                                  MiniAppPerformanceMode
-                                                                      .batterySaver;
-                                                      final isLightGlass =
-                                                          _shellAppearance ==
-                                                                  MiniAppShellAppearance
-                                                                      .liquidGlass &&
-                                                              Theme.of(ctx)
-                                                                      .brightness ==
-                                                                  Brightness
-                                                                      .light;
-                                                      final fgColor = _shellAppearance ==
-                                                              MiniAppShellAppearance
-                                                                  .material
-                                                          ? Theme.of(ctx)
-                                                              .colorScheme
-                                                              .onSurface
-                                                          : (isLightGlass
-                                                              ? Colors.black87
-                                                              : Colors.white);
-                                                      return NexoraShellGlassContainer(
+                                                      final fallback = _lowRamDevice ||
+                                                          _perfMode ==
+                                                              MiniAppPerformanceMode
+                                                                  .batterySaver;
+                                                      return NexoraEdgeFloatingControl(
+                                                        visible:
+                                                            _floatingHandleEnabled &&
+                                                                !isKeyboardOpen &&
+                                                                !_hasOpenDialog &&
+                                                                _fullscreenWidget ==
+                                                                    null,
+                                                        dimmed: _webInteracting,
+                                                        position: _floatingPos,
                                                         appearance:
                                                             _shellAppearance,
                                                         useLightweightFallback:
                                                             fallback,
-                                                        child: Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            InkWell(
-                                                              customBorder:
-                                                                  const StadiumBorder(),
-                                                              onTap:
-                                                                  _minimizeToRecents,
-                                                              child: Padding(
-                                                                padding:
-                                                                    const EdgeInsets
-                                                                        .fromLTRB(
-                                                                  10,
-                                                                  6,
-                                                                  8,
-                                                                  6,
-                                                                ),
-                                                                child: Row(
-                                                                  mainAxisSize:
-                                                                      MainAxisSize
-                                                                          .min,
-                                                                  children: [
-                                                                    Icon(
-                                                                      Icons
-                                                                          .apps_rounded,
-                                                                      size: 16,
-                                                                      color:
-                                                                          fgColor,
-                                                                    ),
-                                                                    const SizedBox(
-                                                                        width:
-                                                                            4),
-                                                                    Text(
-                                                                      'NEXORA',
-                                                                      style:
-                                                                          TextStyle(
-                                                                        color:
-                                                                            fgColor,
-                                                                        fontSize:
-                                                                            11,
-                                                                        fontWeight:
-                                                                            FontWeight.w700,
-                                                                      ),
-                                                                    ),
-                                                                  ],
-                                                                ),
+                                                        onPositionChanged:
+                                                            (next) async {
+                                                          setState(
+                                                            () =>
+                                                                _floatingPos = next,
+                                                          );
+                                                          if (app != null) {
+                                                            await ref
+                                                                .read(
+                                                                  appDatabaseProvider,
+                                                                )
+                                                                .setSetting(
+                                                                  'miniapp_fab_pos_${app.id}',
+                                                                  next.encode(),
+                                                                );
+                                                          }
+                                                        },
+                                                        onBack:
+                                                            _handleBackNavigation,
+                                                        onMinimizeHome:
+                                                            _minimizeToRecents,
+                                                        onOpenMenu:
+                                                            _showImmersiveMenuSheet,
+                                                        onHideHandle: () async {
+                                                          final messenger =
+                                                              ScaffoldMessenger
+                                                                  .of(ctx);
+                                                          final db = ref.read(
+                                                            appDatabaseProvider,
+                                                          );
+                                                          setState(
+                                                            () =>
+                                                                _floatingHandleEnabled =
+                                                                    false,
+                                                          );
+                                                          if (app != null) {
+                                                            await db.setSetting(
+                                                              'miniapp_fab_visible_${app.id}',
+                                                              'false',
+                                                            );
+                                                          }
+                                                          if (!mounted) return;
+                                                          messenger.showSnackBar(
+                                                            SnackBar(
+                                                              content: const Text(
+                                                                'Handle hidden. Press Back at chat root to return to NEXORA, or restore in Store.',
+                                                              ),
+                                                              action:
+                                                                  SnackBarAction(
+                                                                label: 'Undo',
+                                                                onPressed:
+                                                                    () async {
+                                                                  if (!mounted) {
+                                                                    return;
+                                                                  }
+                                                                  setState(
+                                                                    () => _floatingHandleEnabled =
+                                                                        true,
+                                                                  );
+                                                                  if (app !=
+                                                                      null) {
+                                                                    await db
+                                                                        .setSetting(
+                                                                      'miniapp_fab_visible_${app.id}',
+                                                                      'true',
+                                                                    );
+                                                                  }
+                                                                },
                                                               ),
                                                             ),
-                                                            Container(
-                                                              width: 1,
-                                                              height: 16,
-                                                              color: fgColor
-                                                                  .withValues(
-                                                                alpha: 0.24,
-                                                              ),
-                                                            ),
-                                                            InkWell(
-                                                              customBorder:
-                                                                  const StadiumBorder(),
-                                                              onTap:
-                                                                  _showImmersiveMenuSheet,
-                                                              child: Padding(
-                                                                padding:
-                                                                    const EdgeInsets
-                                                                        .fromLTRB(
-                                                                  8,
-                                                                  6,
-                                                                  10,
-                                                                  6,
-                                                                ),
-                                                                child: Icon(
-                                                                  Icons
-                                                                      .more_horiz_rounded,
-                                                                  size: 18,
-                                                                  color:
-                                                                      fgColor,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
+                                                          );
+                                                        },
                                                       );
                                                     },
                                                   ),
                                                 ),
-                                              ),
                                             ],
                                           )
                                         : Column(

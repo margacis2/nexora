@@ -9,8 +9,15 @@ class NexoraUserAgents {
       'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36';
 
+  /// Android Tablet Chrome User-Agent fallback (omits `Mobile` token so sites
+  /// that gate phone browsers to a landing page—such as web.whatsapp.com—serve
+  /// the full web client while retaining Android Chrome engine parity).
+  static const String tabletChromeAndroid =
+      'Mozilla/5.0 (Linux; Android 15; Pixel Tablet) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+
   /// Desktop Linux x86_64 Chrome User-Agent fallback for desktop-only webapps
-  /// (e.g. official WhatsApp Web QR/linked-device login flow).
+  /// (e.g. when the user explicitly requests Desktop Site).
   static const String desktopChromeLinux =
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
@@ -23,10 +30,27 @@ class NexoraUserAgents {
       '__NEXORA_MOBILE_CHROME_MATCHED__';
 
   /// Sentinel passed to Android `NexoraWebViewPlugin.configureWebView` so it
+  /// strips `; wv`, `Version/x.y`, AND the `Mobile` token while preserving the
+  /// host device's authentic Android Chrome version.
+  static const String tabletChromeMatchedSentinel =
+      '__NEXORA_TABLET_CHROME_MATCHED__';
+
+  /// Sentinel passed to Android `NexoraWebViewPlugin.configureWebView` so it
   /// builds a Chromium-version-matched desktop UA (`X11; Linux x86_64`) without
   /// `; wv` or `Mobile` tokens.
   static const String desktopChromeMatchedSentinel =
       '__NEXORA_DESKTOP_CHROME_MATCHED__';
+
+  static String buildTabletChromeUserAgent([String? systemDefaultUa]) {
+    if (systemDefaultUa == null || systemDefaultUa.trim().isEmpty) {
+      return tabletChromeAndroid;
+    }
+    final cleaned = buildMobileChromeUserAgent(systemDefaultUa)
+        .replaceAll(RegExp(r'\bMobile\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    return cleaned.isEmpty ? tabletChromeAndroid : cleaned;
+  }
 
   static String buildDesktopChromeUserAgent([String? systemDefaultUa]) {
     final m = RegExp(r'Chrome/(\d+(?:\.\d+)*)', caseSensitive: false)
@@ -100,11 +124,13 @@ enum MiniAppType {
 /// Supported User-Agent modes for `"type": "webapp"` mini-apps.
 enum MiniAppUserAgentMode {
   mobile,
+  tablet,
   desktop,
   default_;
 
   String get serializedName => switch (this) {
         MiniAppUserAgentMode.default_ => 'default',
+        MiniAppUserAgentMode.tablet => 'tablet',
         MiniAppUserAgentMode.desktop => 'desktop',
         MiniAppUserAgentMode.mobile => 'mobile',
       };
@@ -117,15 +143,16 @@ enum MiniAppUserAgentMode {
     }
     if (raw is! String) {
       throw const FormatException(
-        'userAgent must be "mobile", "desktop", or "default"',
+        'userAgent must be "mobile", "tablet", "desktop", or "default"',
       );
     }
     return switch (raw.trim().toLowerCase()) {
       'mobile' => MiniAppUserAgentMode.mobile,
+      'tablet' => MiniAppUserAgentMode.tablet,
       'desktop' => MiniAppUserAgentMode.desktop,
       'default' => MiniAppUserAgentMode.default_,
       _ => throw FormatException(
-          'Unsupported userAgent "$raw": expected "mobile", "desktop", or "default"',
+          'Unsupported userAgent "$raw": expected "mobile", "tablet", "desktop", or "default"',
         ),
     };
   }
@@ -159,6 +186,28 @@ class SemVer implements Comparable<SemVer> {
     if (major != other.major) return major.compareTo(other.major);
     if (minor != other.minor) return minor.compareTo(other.minor);
     return patch.compareTo(other.patch);
+  }
+
+  /// Compares numeric or dot-separated version strings such as `cssVersion` (`"5"` vs `"4"`).
+  /// Returns `> 0` when [a] is newer than [b], `0` if equal/unparseable, `< 0` if older.
+  static int compareTagVersions(String? a, String? b) {
+    final sa = (a ?? '').trim();
+    final sb = (b ?? '').trim();
+    if (sa.isEmpty && sb.isEmpty) return 0;
+    if (sa.isEmpty) return -1;
+    if (sb.isEmpty) return 1;
+    final pa = sa.split('.');
+    final pb = sb.split('.');
+    final len = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < len; i++) {
+      final va = i < pa.length ? int.tryParse(pa[i]) : 0;
+      final vb = i < pb.length ? int.tryParse(pb[i]) : 0;
+      if (va == null || vb == null) {
+        return sa.compareTo(sb);
+      }
+      if (va != vb) return va.compareTo(vb);
+    }
+    return 0;
   }
 
   bool operator >=(SemVer other) => compareTo(other) >= 0;

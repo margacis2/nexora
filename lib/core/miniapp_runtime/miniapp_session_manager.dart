@@ -192,6 +192,17 @@ class MiniAppSessionManager extends ChangeNotifier {
     return evictedIds;
   }
 
+  /// Disposes a crashed/stopped WebView controller without deleting the
+  /// persisted Recents URL, snapshot, or WebView cookies/storage.
+  Future<void> recoverCrashedSession(String appId) async {
+    final session = _sessions.remove(appId);
+    if (session != null) {
+      await _persistSessionMetadata(session);
+      await session.dispose();
+    }
+    notifyListeners();
+  }
+
   /// Explicitly closes a mini-app session and removes it from Recents.
   Future<void> closeSession(String appId) async {
     final session = _sessions.remove(appId);

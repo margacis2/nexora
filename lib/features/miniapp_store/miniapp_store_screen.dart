@@ -854,8 +854,66 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                           'Rollback (v${app.previousVersion})',
                                         ),
                                       ),
+                                    if (app.type == 'webapp')
+                                      OutlinedButton(
+                                        onPressed: () async {
+                                          final db = ref.read(appDatabaseProvider);
+                                          final messenger =
+                                              ScaffoldMessenger.of(context);
+                                          await db.setSetting(
+                                            'miniapp_fab_visible_${app.id}',
+                                            'true',
+                                          );
+                                          await db.setSetting(
+                                            'miniapp_fab_pos_${app.id}',
+                                            '',
+                                          );
+                                          if (context.mounted) {
+                                            messenger.showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Restored floating handle for ${app.name}',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: const Text('Reset Handle'),
+                                      ),
                                     OutlinedButton(
                                       onPressed: () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (dlgCtx) => AlertDialog(
+                                            title: Text('Uninstall ${app.name}?'),
+                                            content: Text(
+                                              'Uninstalling ${app.name} will permanently remove the mini-app, its isolated cookies, IndexedDB storage, and active linked-device sessions inside NEXORA. You may need to log in or link your device again if you reinstall later.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(dlgCtx, false),
+                                                child: const Text('Cancel'),
+                                              ),
+                                              FilledButton(
+                                                style: FilledButton.styleFrom(
+                                                  backgroundColor:
+                                                      Theme.of(dlgCtx)
+                                                          .colorScheme
+                                                          .error,
+                                                  foregroundColor:
+                                                      Theme.of(dlgCtx)
+                                                          .colorScheme
+                                                          .onError,
+                                                ),
+                                                onPressed: () =>
+                                                    Navigator.pop(dlgCtx, true),
+                                                child: const Text('Uninstall'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed != true) return;
                                         await ref
                                             .read(miniAppSessionManagerProvider)
                                             .closeSession(app.id);

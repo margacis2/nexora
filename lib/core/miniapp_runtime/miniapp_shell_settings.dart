@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 /// Strictly applies ONLY to small native shell surfaces (pill, toolbar, sheets)
 /// and NEVER places a blur overlay across the messaging WebView itself.
 enum MiniAppShellAppearance {
-  original('Original', 'Clean minimal dark/light native shell'),
-  material('Nexora Material', 'NEXORA Material 3 tonal native shell'),
-  liquidGlass('Liquid Glass', 'Apple-inspired translucent native surfaces');
+  original('Minimal Transparent', 'Minimal semi-transparent handle with zero decoration'),
+  material('Nexora Material', 'NEXORA Material 3 tonal native surfaces'),
+  liquidGlass('Liquid Glass', 'Optional translucent glass on controls & sheets only');
 
   const MiniAppShellAppearance(this.label, this.subtitle);
   final String label;
@@ -56,6 +56,7 @@ class NexoraShellGlassContainer extends StatelessWidget {
     required this.child,
     this.borderRadius = const BorderRadius.all(Radius.circular(999)),
     this.padding = EdgeInsets.zero,
+    this.minimalAlpha = 0.62,
   });
 
   final MiniAppShellAppearance appearance;
@@ -63,6 +64,7 @@ class NexoraShellGlassContainer extends StatelessWidget {
   final Widget child;
   final BorderRadius borderRadius;
   final EdgeInsetsGeometry padding;
+  final double minimalAlpha;
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +73,19 @@ class NexoraShellGlassContainer extends StatelessWidget {
 
     if (appearance == MiniAppShellAppearance.original) {
       return Material(
-        color: Colors.black.withValues(alpha: 0.72),
+        color: Colors.black.withValues(alpha: minimalAlpha),
         borderRadius: borderRadius,
-        child: Padding(padding: padding, child: child),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 0.8,
+            ),
+          ),
+          child: child,
+        ),
       );
     }
 

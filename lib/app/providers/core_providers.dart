@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/design/nexora_tokens_extension.dart';
 import '../../core/feature_flags.dart';
 import '../../core/miniapp_installer/miniapp_installer_service.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
@@ -95,6 +96,56 @@ final appRecentsServiceProvider = Provider<AppRecentsService>((ref) {
 final featureFlagsProvider =
     NotifierProvider<FeatureFlagsNotifier, FeatureFlags>(
   () => FeatureFlagsNotifier((ref) => ref.read(appDatabaseProvider)),
+);
+
+/// Manages persisted Aurora theme selection & custom JSON themes.
+class AuroraThemeNotifier extends Notifier<NexoraTokensExt> {
+  static const _keyPreset = 'aurora_theme_preset';
+  static const _keyCustomJson = 'aurora_theme_custom_json';
+
+  @override
+  NexoraTokensExt build() {
+    _hydrate();
+    return NexoraTokensExt.midnight;
+  }
+
+  Future<void> _hydrate() async {
+    final db = ref.read(appDatabaseProvider);
+    final customRaw = await db.getSetting(_keyCustomJson);
+    if (!ref.mounted) return;
+    if (customRaw != null && customRaw.isNotEmpty) {
+      try {
+        state = NexoraTokensExt.fromThemeJson(customRaw);
+        return;
+      } catch (_) {}
+    }
+    final presetRaw = await db.getSetting(_keyPreset);
+    if (!ref.mounted) return;
+    state = NexoraTokensExt.forPreset(NexoraThemePresetId.parse(presetRaw));
+  }
+
+  Future<void> selectPreset(NexoraThemePresetId preset) async {
+    final db = ref.read(appDatabaseProvider);
+    await db.setSetting(_keyCustomJson, '');
+    await db.setSetting(_keyPreset, preset.name);
+    state = NexoraTokensExt.forPreset(preset);
+  }
+
+  Future<void> setAccent(Color accent) async {
+    final updated = state.copyWith(accent: accent);
+    await applyCustomTheme(updated);
+  }
+
+  Future<void> applyCustomTheme(NexoraTokensExt custom) async {
+    final db = ref.read(appDatabaseProvider);
+    await db.setSetting(_keyCustomJson, custom.encodeJson());
+    state = custom;
+  }
+}
+
+final auroraThemeProvider =
+    NotifierProvider<AuroraThemeNotifier, NexoraTokensExt>(
+  AuroraThemeNotifier.new,
 );
 
 /// Initializes core database seed data and local notification subsystem once.

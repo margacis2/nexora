@@ -1,0 +1,41 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.messenger",
+    "name":  "Messenger",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official Messenger web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.messenger.com/",
+    "allowedHosts":  [
+                         "www.messenger.com",
+                         "*.messenger.com",
+                         "*.facebook.com",
+                         "*.fbcdn.net"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "microphone",
+                        "files.pick",
+                        "notifications"
+                    ],
+    "theme":  {
+                  "accent":  "#0084FF"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.messenger.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

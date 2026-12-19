@@ -1,0 +1,40 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.instagram",
+    "name":  "Instagram",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official Instagram web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.instagram.com/",
+    "allowedHosts":  [
+                         "www.instagram.com",
+                         "*.instagram.com",
+                         "*.cdninstagram.com",
+                         "*.fbcdn.net",
+                         "www.facebook.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#E1306C"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.instagram.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

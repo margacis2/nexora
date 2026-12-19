@@ -1,0 +1,40 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.threads",
+    "name":  "Threads",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official Threads web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.threads.net/",
+    "allowedHosts":  [
+                         "www.threads.net",
+                         "*.threads.net",
+                         "*.cdninstagram.com",
+                         "*.fbcdn.net",
+                         "www.instagram.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#111111"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.threads.net/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

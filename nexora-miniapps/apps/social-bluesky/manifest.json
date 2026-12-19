@@ -1,0 +1,39 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.bluesky",
+    "name":  "Bluesky",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official Bluesky web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://bsky.app/",
+    "allowedHosts":  [
+                         "bsky.app",
+                         "*.bsky.app",
+                         "*.bsky.social",
+                         "cdn.bsky.app"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "files.pick",
+                        "camera"
+                    ],
+    "theme":  {
+                  "accent":  "#0085FF"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://bsky.app/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

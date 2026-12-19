@@ -1,0 +1,41 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.vk",
+    "name":  "VK",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official VK mobile web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://m.vk.com/",
+    "allowedHosts":  [
+                         "m.vk.com",
+                         "vk.com",
+                         "*.vk.com",
+                         "*.userapi.com",
+                         "*.vkuser.net"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "microphone",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#0077FF"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://m.vk.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

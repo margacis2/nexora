@@ -13,7 +13,9 @@ import '../../core/miniapp_registry/miniapp_registry_service.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 import '../../shared/widgets/update_dialogs.dart';
+import 'create_miniapp_screen.dart';
 import 'miniapp_import_helper.dart';
+import 'permission_consent_sheet.dart';
 
 /// Mini-App Store supporting browsing, search, category filtering, verified
 /// `.nexora` package installation, local `.nexora` import, updates, rollback,
@@ -39,6 +41,7 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
   static const _categories = [
     'all',
     'featured',
+    'social',
     'productivity',
     'utilities',
     'education',
@@ -101,6 +104,39 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
           entryUrl: entry.packageUrl,
           license: entry.license,
           permissions: entry.permissions,
+          sourceUrl: entry.sourceRepo,
+        );
+      } else if (entry.type == 'webapp' && entry.packageSizeBytes == 0) {
+        final startUri = Uri.parse(entry.packageUrl);
+        final host = startUri.host;
+        final bareHost = host.startsWith('www.') ? host.substring(4) : (host.startsWith('m.') ? host.substring(2) : host);
+        final manifest = MiniAppManifest.parseJson(jsonEncode({
+          'schemaVersion': 2,
+          'id': entry.id,
+          'name': entry.name,
+          'version': entry.version,
+          'developer': entry.developer,
+          'description': entry.description,
+          'type': 'webapp',
+          'kind': 'web-shell',
+          'category': entry.category,
+          'startUrl': entry.packageUrl,
+          'allowedHosts': [host, bareHost, '*.$bareHost'],
+          'permissions': entry.permissions,
+          'license': entry.license,
+        }));
+        if (ref.read(featureFlagsProvider).permissionCenter && mounted) {
+          final ok = await showPermissionConsentSheet(
+            context: context,
+            manifest: manifest,
+            trustLevel: entry.id.startsWith('social.')
+                ? MiniAppTrustLevel.official
+                : MiniAppTrustLevel.community,
+          );
+          if (!ok) return;
+        }
+        await installer.installWebShellManifest(
+          manifest,
           sourceUrl: entry.sourceRepo,
         );
       } else {
@@ -522,6 +558,16 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
       title: 'Mini-App Store',
       subtitle: 'Discover & manage sandboxed .nexora apps',
       actions: [
+        if (ref.watch(featureFlagsProvider).customMiniApps)
+          IconButton(
+            tooltip: 'Create Mini-App',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CreateMiniAppScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.add_box_outlined),
+          ),
         IconButton(
           tooltip: 'Mini-App Studio',
           onPressed: () => context.push('/studio'),
@@ -853,6 +899,22 @@ class _MiniAppStoreScreenState extends ConsumerState<MiniAppStoreScreen>
                                         child: Text(
                                           'Rollback (v${app.previousVersion})',
                                         ),
+                                      ),
+                                    if (ref
+                                        .watch(featureFlagsProvider)
+                                        .permissionCenter)
+                                      OutlinedButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                MiniAppPermissionCenterScreen(
+                                              app: app,
+                                              permissions: perms,
+                                            ),
+                                          ),
+                                        ),
+                                        child: const Text('Permissions'),
                                       ),
                                     if (app.type == 'webapp')
                                       OutlinedButton(

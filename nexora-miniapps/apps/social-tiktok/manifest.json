@@ -1,0 +1,40 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.tiktok",
+    "name":  "TikTok",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official TikTok web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.tiktok.com/",
+    "allowedHosts":  [
+                         "www.tiktok.com",
+                         "*.tiktok.com",
+                         "*.tiktokcdn.com",
+                         "*.tiktokcdn-us.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "microphone",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#FE2C55"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.tiktok.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

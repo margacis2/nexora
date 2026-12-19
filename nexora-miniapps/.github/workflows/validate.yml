@@ -28,7 +28,9 @@ jobs:
               'storage', 'files.read', 'share',
               'clipboard.read', 'clipboard.write',
               'notifications', 'navigation', 'camera',
-              'microphone', 'location', 'downloads'
+              'microphone', 'location', 'downloads',
+              'media picker', 'media_picker',
+              'internet', 'files.pick', 'files.save', 'clipboard',
           }
           BAD_WILDCARD_RE = re.compile(r'^(\*|\*\.\*|\*\.[a-z0-9-]+)$')
 

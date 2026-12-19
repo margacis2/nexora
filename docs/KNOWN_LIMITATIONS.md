@@ -43,3 +43,10 @@
 
 10. **Release Signing Configuration:**
     - `android/app/build.gradle.kts` no longer falls back silently to debug signing keys. Release builds require `android/key.properties` (`docs/RELEASE_SIGNING.md`) unless explicitly invoked with `-PnexoraAllowDebugSign=true` for non-distribution local compilation checks.
+
+11. **NEXORA v0.1.1 `:web` Runtime, Social Web-Shells & Pending On-Device QA:**
+    - All v0.1.1 features (`webShellV2`, `permissionCenter`, `customMiniApps`, `auroraThemes`) ship **OFF by default** behind `FeatureFlags` until verified on hardware via [`docs/DEVICE_QA_0.1.1.md`](DEVICE_QA_0.1.1.md). The `:web` `WebShellActivity` runtime and 11 social `web-shell` manifests have **not yet been tested on a physical Android device** (unit tests + debug/release APK builds only).
+    - Android WebView does **not** support Web Push, so third-party social web-shells cannot deliver real push notifications when closed (best-effort unread count badges are parsed from leading `(N)` page titles while active).
+    - `ProfileStore` multi-profile isolation requires `WebViewFeature.MULTI_PROFILE` support in the device's Android System WebView; older WebView builds fall back to a shared session indicator.
+    - `payments` is reserved in `MiniAppManifest` and rejected unconditionally; `PaymentCapability` is an unimplemented stub (`NotImplementedPaymentCapability`).
+    - Community submissions via GitHub Issue forms accept JSON-only `web-shell` manifests (`community-unverified` + `needs-permission-review` labels, never auto-merged). Code-bearing mini-app packages require maintainer-reviewed pull requests.

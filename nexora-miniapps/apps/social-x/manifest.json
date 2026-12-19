@@ -1,0 +1,40 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.x",
+    "name":  "X",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official X web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://x.com/",
+    "allowedHosts":  [
+                         "x.com",
+                         "*.x.com",
+                         "twitter.com",
+                         "*.twitter.com",
+                         "*.twimg.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#0F1419"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://x.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

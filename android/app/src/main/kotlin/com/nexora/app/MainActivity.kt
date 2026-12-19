@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -22,6 +23,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val SECURITY_CHANNEL = "com.nexora.app/security"
         private const val PLATFORM_CHANNEL = "com.nexora.app/platform"
+        private const val WEBSHELL_CHANNEL = "com.nexora.app/webshell"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val MASTER_KEY_ALIAS = "nexora_master_aes_key_v1"
         private const val GCM_TAG_BITS = 128
@@ -64,6 +66,79 @@ class MainActivity : FlutterActivity() {
         sharePlugin = NexoraSharePlugin(applicationContext).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WEBSHELL_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "launchWebShell" -> {
+                        val appId = call.argument<String>("appId")?.trim().orEmpty()
+                        val name = call.argument<String>("name")?.trim().orEmpty()
+                        val startUrl = call.argument<String>("startUrl")?.trim().orEmpty()
+                        val allowedHosts = call.argument<List<String>>("allowedHosts") ?: emptyList()
+                        if (appId.isEmpty() || !startUrl.startsWith("https://", ignoreCase = true) || allowedHosts.isEmpty()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val accentColor = call.argument<String>("accentColor")
+                        val userAgent = call.argument<String>("userAgent") ?: "mobile"
+                        val maxWarm = (call.argument<Number>("maxWarmShells")?.toInt() ?: 2).coerceIn(1, 4)
+                        val grantsMap = call.argument<Map<String, String>>("grants") ?: emptyMap()
+                        val grantsBundle = Bundle().apply {
+                            for ((k, v) in grantsMap) putString(k, v)
+                        }
+                        val launchIntent = Intent(this, WebShellActivity::class.java).apply {
+                            data = Uri.parse("nexora-shell://$appId")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                            putExtra(WebShellActivity.EXTRA_APP_ID, appId)
+                            putExtra(WebShellActivity.EXTRA_NAME, name.ifEmpty { appId })
+                            putExtra(WebShellActivity.EXTRA_START_URL, startUrl)
+                            putStringArrayListExtra(
+                                WebShellActivity.EXTRA_ALLOWED_HOSTS,
+                                ArrayList(allowedHosts),
+                            )
+                            putExtra(WebShellActivity.EXTRA_ACCENT_COLOR, accentColor)
+                            putExtra(WebShellActivity.EXTRA_USER_AGENT, userAgent)
+                            putExtra(WebShellActivity.EXTRA_MAX_WARM, maxWarm)
+                            putExtra(WebShellActivity.EXTRA_GRANTS_JSON, grantsBundle)
+                        }
+                        startActivity(launchIntent)
+                        result.success(true)
+                    }
+                    "getUnreadBadges" -> {
+                        val prefs = getSharedPreferences(WebShellActivity.PREFS_BADGES, Context.MODE_PRIVATE)
+                        val map = mutableMapOf<String, Int>()
+                        for ((k, v) in prefs.all) {
+                            if (v is Int && v > 0) map[k] = v
+                        }
+                        result.success(map)
+                    }
+                    "clearWebShellSession" -> {
+                        val appId = call.argument<String>("appId")?.trim().orEmpty()
+                        if (appId.isNotEmpty()) {
+                            getSharedPreferences(WebShellActivity.PREFS_STATE, Context.MODE_PRIVATE)
+                                .edit()
+                                .remove("${appId}_url")
+                                .remove("${appId}_scroll")
+                                .apply()
+                            getSharedPreferences(WebShellActivity.PREFS_BADGES, Context.MODE_PRIVATE)
+                                .edit()
+                                .remove(appId)
+                                .apply()
+                            if (androidx.webkit.WebViewFeature.isFeatureSupported(
+                                    androidx.webkit.WebViewFeature.MULTI_PROFILE,
+                                )
+                            ) {
+                                runCatching {
+                                    androidx.webkit.ProfileStore.getInstance()
+                                        .deleteProfile(WebShellActivity.sanitizeProfileId(appId))
+                                }
+                            }
+                        }
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SECURITY_CHANNEL)
             .setMethodCallHandler { call, result ->

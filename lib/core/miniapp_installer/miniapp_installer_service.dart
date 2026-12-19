@@ -390,6 +390,64 @@ class MiniAppInstallerService {
         .getSingle();
   }
 
+  /// Registers a manifest-only `web-shell` (v2) mini-app without downloading a ZIP.
+  /// Enforces HTTPS-only `startUrl`, host allowlist, and no `NexoraBridge`.
+  Future<InstalledMiniApp> installWebShellManifest(
+    MiniAppManifest manifest, {
+    String? sourceUrl,
+  }) async {
+    if (!manifest.isWebShell || manifest.startUrl == null) {
+      throw const MiniAppInstallException(
+        'Only validated web-shell manifests with HTTPS startUrl can be installed here.',
+      );
+    }
+    final manifestJson = jsonEncode(manifest.toJson());
+    final rootDir = await storageRootProvider();
+    final shellDir = Directory(p.join(rootDir.path, 'miniapps', manifest.id));
+    await shellDir.create(recursive: true);
+    await File(p.join(shellDir.path, 'manifest.json'))
+        .writeAsString(manifestJson, flush: true);
+
+    final now = DateTime.now().toUtc();
+    final existing = await (_db.select(_db.installedMiniApps)
+          ..where((t) => t.id.equals(manifest.id)))
+        .getSingleOrNull();
+    await _db.into(_db.installedMiniApps).insertOnConflictUpdate(
+          InstalledMiniAppsCompanion.insert(
+            id: manifest.id,
+            name: manifest.name,
+            version: manifest.version,
+            previousVersion: Value(existing?.version),
+            developer: manifest.developer,
+            description: manifest.description,
+            type: MiniAppType.webapp.serializedName,
+            entry: manifest.startUrl!,
+            minimumHostVersion: manifest.minimumHostVersion,
+            permissionsJson: Value(jsonEncode(manifest.permissions)),
+            networkAllowed: const Value(true),
+            offlineCapable: const Value(false),
+            license: manifest.license,
+            installPath: shellDir.path,
+            sha256: _security.sha256Hex(utf8.encode(manifestJson)),
+            sourceUrl: Value(sourceUrl ?? manifest.startUrl),
+            manifestJson: Value(manifestJson),
+            isEnabled: const Value(true),
+            installedAt: existing?.installedAt ?? now,
+            updatedAt: now,
+          ),
+        );
+    await _logInstall(
+      appId: manifest.id,
+      action: existing == null ? 'install_webshell' : 'update_webshell',
+      version: manifest.version,
+      success: true,
+      message: 'Installed web-shell ${manifest.name} v${manifest.version}',
+    );
+    return (_db.select(_db.installedMiniApps)
+          ..where((t) => t.id.equals(manifest.id)))
+        .getSingle();
+  }
+
   /// Rolls back an updated mini-app to its preserved previous version snapshot.
   Future<InstalledMiniApp> rollback(String appId) async {
     final app = await (_db.select(_db.installedMiniApps)

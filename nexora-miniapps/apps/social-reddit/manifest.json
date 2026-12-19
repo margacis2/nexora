@@ -1,0 +1,40 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.reddit",
+    "name":  "Reddit",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official Reddit web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.reddit.com/",
+    "allowedHosts":  [
+                         "www.reddit.com",
+                         "*.reddit.com",
+                         "*.redd.it",
+                         "*.redditmedia.com",
+                         "*.redditstatic.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#FF4500"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.reddit.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

@@ -16,6 +16,7 @@ import '../../core/security/security_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 import '../../shared/widgets/update_dialogs.dart';
 import '../miniapp_store/miniapp_import_helper.dart';
+import 'appearance_screen.dart';
 import 'developer_flags_screen.dart';
 import 'open_source_notice_screen.dart';
 
@@ -506,6 +507,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     padding: EdgeInsets.zero,
                     child: Column(
                       children: [
+                        if (ref.watch(featureFlagsProvider).auroraThemes) ...[
+                          ListTile(
+                            leading: const Icon(Icons.palette_outlined),
+                            title: const Text('Appearance & Aurora Themes'),
+                            subtitle: Text(
+                              'Active: ${ref.watch(auroraThemeProvider).name}',
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AppearanceScreen(),
+                              ),
+                            ),
+                          ),
+                          const Divider(),
+                        ],
                         ListTile(
                           leading: const Icon(Icons.widgets_outlined),
                           title: const Text('Installed Mini-Apps'),

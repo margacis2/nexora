@@ -1,0 +1,108 @@
+name: Community Mini-App Intake
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  issues: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  intake:
+    if: contains(github.event.issue.labels.*.name, 'community-submission')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract and validate JSON manifest safely (no shell interpolation)
+        id: validate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.issue.body || '';
+            const match = body.match(/```json\s*([\s\S]*?)```/i);
+            if (!match) {
+              core.setOutput('valid', 'false');
+              core.setOutput('errors', JSON.stringify(['No ```json code block found in issue body.']));
+              return;
+            }
+            const fs = require('fs');
+            fs.writeFileSync('/tmp/submission.json', match[1].trim(), 'utf8');
+            const { execFileSync } = require('child_process');
+            try {
+              const out = execFileSync('python3', ['scripts/validate_submission.py', '/tmp/submission.json'], { encoding: 'utf8' });
+              const res = JSON.parse(out);
+              core.setOutput('valid', String(res.valid));
+              core.setOutput('errors', JSON.stringify(res.errors || []));
+              core.setOutput('warnings', JSON.stringify(res.warnings || []));
+            } catch (err) {
+              let parsed = { errors: ['Validation failed.'], warnings: [] };
+              try { parsed = JSON.parse(err.stdout || '{}'); } catch (_) {}
+              core.setOutput('valid', 'false');
+              core.setOutput('errors', JSON.stringify(parsed.errors || ['Validation failed.']));
+              core.setOutput('warnings', JSON.stringify(parsed.warnings || []));
+            }
+      - name: Comment errors when invalid
+        if: steps.validate.outputs.valid != 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const errs = JSON.parse(process.env.VALIDATION_ERRORS || '[]');
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              labels: ['needs-fix'],
+            });
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: 'Validation failed:\n' + errs.map(e => `- ${e}`).join('\n'),
+            });
+        env:
+          VALIDATION_ERRORS: ${{ steps.validate.outputs.errors }}
+      - name: Open unverified community PR when valid (never auto-merge)
+        if: steps.validate.outputs.valid == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { execFileSync } = require('child_process');
+            const manifest = JSON.parse(fs.readFileSync('/tmp/submission.json', 'utf8'));
+            const warnings = JSON.parse(process.env.VALIDATION_WARNINGS || '[]');
+            const safeSlug = manifest.id.replace(/[^a-z0-9._-]/g, '-');
+            const branch = `community/${safeSlug}-${context.issue.number}`;
+            const dir = `apps/${safeSlug}`;
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+            execFileSync('git', ['config', 'user.name', 'nexora-bot']);
+            execFileSync('git', ['config', 'user.email', 'bot@nexora.invalid']);
+            execFileSync('git', ['checkout', '-b', branch]);
+            execFileSync('git', ['add', `${dir}/manifest.json`]);
+            execFileSync('git', ['commit', '-m', `Community submission: ${manifest.id}`]);
+            execFileSync('git', ['push', 'origin', branch]);
+            const labels = ['community-unverified'];
+            if (warnings.some(w => w.startsWith('dangerous-permission:'))) {
+              labels.push('needs-permission-review');
+            }
+            const pr = await github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `[Community] ${manifest.name} (${manifest.id})`,
+              head: branch,
+              base: 'main',
+              body: `Automated PR from #${context.issue.number}. **Do not auto-merge; maintainer review required.**`,
+            });
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr.data.number,
+              labels,
+            });
+        env:
+          VALIDATION_WARNINGS: ${{ steps.validate.outputs.warnings }}

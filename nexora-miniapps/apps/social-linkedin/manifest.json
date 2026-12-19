@@ -1,0 +1,38 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.linkedin",
+    "name":  "LinkedIn",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official LinkedIn web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.linkedin.com/",
+    "allowedHosts":  [
+                         "www.linkedin.com",
+                         "*.linkedin.com",
+                         "*.licdn.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#0A66C2"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.linkedin.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

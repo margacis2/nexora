@@ -26,6 +26,7 @@ import '../../core/miniapp_runtime/miniapp_local_server.dart';
 import '../../core/miniapp_runtime/miniapp_navigation_policy.dart';
 import '../../core/miniapp_runtime/miniapp_session_manager.dart';
 import '../../core/miniapp_runtime/miniapp_shell_settings.dart';
+import '../../platform/android/nexora_webshell_bridge.dart';
 import '../../platform/android/nexora_webview_bridge.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
@@ -177,6 +178,36 @@ class _MiniAppRuntimeScreenState extends ConsumerState<MiniAppRuntimeScreen>
         });
       }
       return;
+    }
+
+    // Phase 3: When webShellV2 flag is ON, launch web-shell/webapp in the isolated `:web` Activity.
+    if (!kIsWeb &&
+        Platform.isAndroid &&
+        manifest.isWebApp &&
+        manifest.startUrl != null &&
+        ref.read(featureFlagsProvider).webShellV2) {
+      final grants = await ref
+          .read(permissionServiceProvider)
+          .getSerializedGrantsForApp(app.id, manifest.permissions);
+      final launched = await NexoraWebShellBridge.instance.launchWebShell(
+        appId: app.id,
+        name: app.name,
+        startUrl: manifest.startUrl!,
+        allowedHosts: manifest.allowedHosts,
+        accentColor: manifest.themeColor,
+        userAgent: manifest.userAgent == MiniAppUserAgentMode.desktop
+            ? 'desktop'
+            : 'mobile',
+        grants: grants,
+      );
+      if (launched && mounted) {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/home');
+        }
+        return;
+      }
     }
 
     // Resume live controller seamlessly from Recents without reloading DOM/scroll state.

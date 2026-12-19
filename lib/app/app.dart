@@ -68,15 +68,28 @@ class _NexoraAppState extends ConsumerState<NexoraApp>
   Widget build(BuildContext context) {
     final bootstrap = ref.watch(appBootstrapProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final flags = ref.watch(featureFlagsProvider);
+    final auroraTokens = ref.watch(auroraThemeProvider);
     final router = ref.watch(appRouterProvider);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    final lightTheme = flags.auroraThemes
+        ? auroraTokens.toThemeData()
+        : NexoraTheme.light(reduceMotion: reduceMotion);
+    final darkTheme = flags.auroraThemes
+        ? auroraTokens.toThemeData()
+        : NexoraTheme.dark(reduceMotion: reduceMotion);
 
     return MaterialApp.router(
       title: 'NEXORA',
       debugShowCheckedModeBanner: false,
-      theme: NexoraTheme.light(reduceMotion: reduceMotion),
-      darkTheme: NexoraTheme.dark(reduceMotion: reduceMotion),
-      themeMode: themeMode,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: flags.auroraThemes
+          ? (auroraTokens.brightness == Brightness.light
+              ? ThemeMode.light
+              : ThemeMode.dark)
+          : themeMode,
       routerConfig: router,
       builder: (context, child) {
         return bootstrap.when(

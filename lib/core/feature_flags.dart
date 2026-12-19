@@ -105,6 +105,7 @@ class FeatureFlagsNotifier extends Notifier<FeatureFlags> {
   Future<void> _hydrate() async {
     final db = _dbProvider(ref);
     final loaded = await FeatureFlags.load(db);
+    if (!ref.mounted) return;
     state = loaded;
   }
 

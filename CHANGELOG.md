@@ -1,7 +1,21 @@
 # Changelog
 
-## 0.1.1 (unreleased)
-- Safety net: added `FeatureFlags` (`webShellV2`, `permissionCenter`, `customMiniApps`, `auroraThemes`, all OFF by default) with hidden Settings > Developer toggle screen.
+## 0.1.1 (2026-12-20)
+### Added
+- **Feature Flags (`lib/core/feature_flags.dart`):** `webShellV2`, `permissionCenter`, `customMiniApps`, `auroraThemes` (all OFF by default) with hidden `Settings > Developer Flags` screen.
+- **Manifest v2 & DB v6 (`miniapp_manifest.dart`, `app_database.dart`, `permission_service.dart`):** Optional `schemaVersion`, `kind`, `externalLinks`, `homepage`, `memory.keepWarm`, fixed v2 permission vocabulary, Drift `mini_app_permission_grants` table with `ask|allow|deny` + `lastUsedAt`.
+- **Native `:web` Web-Shell Runtime (`NexoraApplication.kt`, `WebShellActivity.kt`, `nexora_webshell_bridge.dart`):** Separate process Activity (`android:process=":web"`, `documentLaunchMode="intoExisting"`), `setDataDirectorySuffix`, per-app `ProfileStore` sessions, max 2 warm shells, instant resume, offline Retry overlay, leading `(N)` unread badge parser.
+- **Social Catalog (Phase 4):** 11 web-shell manifests (`social.bluesky`, `social.facebook`, `social.messenger`, `social.instagram`, `social.linkedin`, `social.reddit`, `social.threads`, `social.tiktok`, `social.tumblr`, `social.vk`, `social.x`) and `Social` Store category.
+- **Permission Center (Phase 5):** Risk-graded consent sheet with trust badges (`Official`, `Verified`, `Community`, `Local`) and `Settings > Mini-apps > [app]` tri-state toggles.
+- **Custom Mini-Apps & Community Pipeline (Phases 6–7):** `CreateMiniAppScreen` (URL/JSON/import + GitHub issue URL builder), `manifest.schema.json`, `submit-miniapp.yml`, `validate_submission.py`, and safe `intake.yml` workflow.
+- **Aurora Theme Engine (Phase 8):** `NexoraTokensExt` `ThemeExtension` with `Midnight`, `Amoled`, `Paper`, `Aurora`, accent picker, `*.nexora-theme.json` import/export, and WCAG 2.2 `4.5:1` auto-contrast.
+- **Future Hook & QA Docs (Phase 9):** `PaymentCapability` interface + `NotImplementedPaymentCapability` stub, `docs/AUDIT_0.1.1.md`, `docs/SKILLS_NOTES.md`, `docs/DEVICE_QA_0.1.1.md`.
+### Changed
+- Bumped app version to `0.1.1+2` (`pubspec.yaml`, `SettingsScreen`, `MiniAppManifest.currentHostVersion`).
+### Security
+- Reserved and unconditionally rejected `payments` permission id; blocked IPs, `localhost`, and URL shorteners in v2 web-shell hosts; kept `NexoraBridge` strictly disabled on external pages; enforced no shell interpolation of untrusted issue bodies in `intake.yml`.
+### Known limits
+- Third-party sites cannot receive Web Push in Android WebView (leading `(N)` title badges are best-effort only). On-device `:web` multi-process QA remains pending in `docs/DEVICE_QA_0.1.1.md`.
 
 ## 2026-12-16 — Messaging Mini-Apps Mobile-First & Session-Safe Redesign
 - **Mobile-First Viewports & No Fixed `0.56` Zoom:** Removed `zoom: 0.56` from `whatsapp-shell.css` (`whatsapp-web` `v1.1.3`, `cssVersion: "5"`, `441` B CSS), updated `telegram-web` (`v1.1.1`, `cssVersion: "3"`), defaulted `loadWithOverviewMode = false` in `NexoraWebViewPlugin.kt` with runtime `1:1 Readable Text` vs `Fit Screen Width` + `Auto / Mobile / Android Tablet / Desktop` selectors, and fixed `SemVer.compareTagVersions` CSS override gating so older cached CSS never overrides newer local packages.

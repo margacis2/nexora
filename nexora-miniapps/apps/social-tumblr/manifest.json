@@ -1,0 +1,38 @@
+﻿{
+    "schemaVersion":  2,
+    "id":  "social.tumblr",
+    "name":  "Tumblr",
+    "version":  "1.0.0",
+    "developer":  "NEXORA Social Catalog",
+    "author":  "NEXORA Social Catalog",
+    "description":  "Official Tumblr web app in an isolated web-shell.",
+    "type":  "webapp",
+    "kind":  "web-shell",
+    "category":  "social",
+    "startUrl":  "https://www.tumblr.com/",
+    "allowedHosts":  [
+                         "www.tumblr.com",
+                         "*.tumblr.com",
+                         "*.media.tumblr.com"
+                     ],
+    "externalLinks":  "customTab",
+    "userAgent":  "mobile",
+    "permissions":  [
+                        "internet",
+                        "camera",
+                        "files.pick"
+                    ],
+    "theme":  {
+                  "accent":  "#36465D"
+              },
+    "memory":  {
+                   "keepWarm":  false
+               },
+    "bridge":  false,
+    "exposeBridge":  false,
+    "network":  true,
+    "offline":  false,
+    "homepage":  "https://www.tumblr.com/",
+    "license":  "MIT",
+    "minimumHostVersion":  "0.1.0"
+}

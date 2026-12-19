@@ -320,7 +320,7 @@ class MiniAppManifest {
   String? get injectJs =>
       _legacyInjectJs ?? (injectJsFiles.isNotEmpty ? injectJsFiles.first : null);
 
-  static const String currentHostVersion = '0.1.0';
+  static const String currentHostVersion = '0.1.1';
   static const int maxInjectAssetBytes = 256 * 1024;
   static final RegExp _idPattern =
       RegExp(r'^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$');

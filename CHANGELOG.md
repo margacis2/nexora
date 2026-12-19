@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+- Safety net: added `FeatureFlags` (`webShellV2`, `permissionCenter`, `customMiniApps`, `auroraThemes`, all OFF by default) with hidden Settings > Developer toggle screen.
+
 ## 2026-12-16 — Messaging Mini-Apps Mobile-First & Session-Safe Redesign
 - **Mobile-First Viewports & No Fixed `0.56` Zoom:** Removed `zoom: 0.56` from `whatsapp-shell.css` (`whatsapp-web` `v1.1.3`, `cssVersion: "5"`, `441` B CSS), updated `telegram-web` (`v1.1.1`, `cssVersion: "3"`), defaulted `loadWithOverviewMode = false` in `NexoraWebViewPlugin.kt` with runtime `1:1 Readable Text` vs `Fit Screen Width` + `Auto / Mobile / Android Tablet / Desktop` selectors, and fixed `SemVer.compareTagVersions` CSS override gating so older cached CSS never overrides newer local packages.
 - **Movable Edge Floating Handle (`miniapp_floating_control.dart`):** Replaced fixed top-center `NEXORA` pill overlay with an edge-snapping `30x46` dp draggable handle (`6` dp inset clearing Android OS edge-back gestures; Left/Right persistence), expandable action bar (`Back`, `NEXORA Home`, `Options`, `Hide Handle`), passive `onWebInteraction` scroll dimming, and automatic hiding when soft keyboard (`isKeyboardOpen` above `Scaffold`), fullscreen media, or dialogs appear.

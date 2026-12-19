@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/feature_flags.dart';
 import '../../core/miniapp_installer/miniapp_installer_service.dart';
 import '../../core/miniapp_registry/miniapp_registry_service.dart';
 import '../../core/miniapp_runtime/miniapp_session_manager.dart';
@@ -85,6 +86,11 @@ final appRecentsServiceProvider = Provider<AppRecentsService>((ref) {
   ref.onDispose(svc.dispose);
   return svc;
 });
+
+final featureFlagsProvider =
+    NotifierProvider<FeatureFlagsNotifier, FeatureFlags>(
+  () => FeatureFlagsNotifier((ref) => ref.read(appDatabaseProvider)),
+);
 
 /// Initializes core database seed data and local notification subsystem once.
 final appBootstrapProvider = FutureProvider<void>((ref) async {

@@ -16,6 +16,7 @@ import '../../core/security/security_service.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 import '../../shared/widgets/update_dialogs.dart';
 import '../miniapp_store/miniapp_import_helper.dart';
+import 'developer_flags_screen.dart';
 import 'open_source_notice_screen.dart';
 
 /// Application settings covering theming, privacy & Keystore security,
@@ -30,6 +31,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   SecurityStatusSnapshot? _securityStatus;
   bool _lockScreenPreview = false;
+  int _versionTapCount = 0;
   final Map<String, bool> _moduleNotifStates = {};
 
   @override
@@ -582,8 +584,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onTap: () => showLicensePage(
                             context: context,
                             applicationName: 'NEXORA',
-                            applicationVersion: '0.1.0+1',
+                            applicationVersion: '0.1.1+2',
                           ),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.info_outline_rounded),
+                          title: const Text('NEXORA Version'),
+                          subtitle: const Text('0.1.1+2'),
+                          onTap: () {
+                            _versionTapCount++;
+                            if (_versionTapCount >= 5) {
+                              _versionTapCount = 0;
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const DeveloperFlagsScreen(),
+                                ),
+                              );
+                            }
+                          },
                         ),
                       ],
                     ),

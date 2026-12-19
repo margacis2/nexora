@@ -93,6 +93,17 @@ class MiniAppPermissions extends Table {
   Set<Column<Object>> get primaryKey => {appId, permission};
 }
 
+class MiniAppPermissionGrants extends Table {
+  TextColumn get appId => text()();
+  TextColumn get permission => text()();
+  TextColumn get state => text().withDefault(const Constant('ask'))(); // 'ask' | 'allow' | 'deny'
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get lastUsedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {appId, permission};
+}
+
 @TableIndex(name: 'idx_install_logs_app', columns: {#appId, #createdAt})
 class MiniAppInstallLogs extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -376,6 +387,7 @@ class MediaLibraryItems extends Table {
     InstalledMiniApps,
     MiniAppStorage,
     MiniAppPermissions,
+    MiniAppPermissionGrants,
     MiniAppInstallLogs,
     MiniAppRecents,
     MiniAppCssOverrides,
@@ -404,7 +416,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? openPersistentExecutor());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -445,6 +457,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 5) {
             await m.createTable(mediaLibraryItems);
             await m.createIndex(idxMediaLibraryKind);
+          }
+          if (from < 6) {
+            await m.createTable(miniAppPermissionGrants);
           }
         },
         beforeOpen: (details) async {

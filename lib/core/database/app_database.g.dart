@@ -3248,6 +3248,380 @@ class MiniAppPermissionsCompanion extends UpdateCompanion<MiniAppPermission> {
   }
 }
 
+class $MiniAppPermissionGrantsTable extends MiniAppPermissionGrants
+    with TableInfo<$MiniAppPermissionGrantsTable, MiniAppPermissionGrant> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MiniAppPermissionGrantsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _appIdMeta = const VerificationMeta('appId');
+  @override
+  late final GeneratedColumn<String> appId = GeneratedColumn<String>(
+    'app_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _permissionMeta = const VerificationMeta(
+    'permission',
+  );
+  @override
+  late final GeneratedColumn<String> permission = GeneratedColumn<String>(
+    'permission',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ask'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastUsedAtMeta = const VerificationMeta(
+    'lastUsedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastUsedAt = GeneratedColumn<DateTime>(
+    'last_used_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    appId,
+    permission,
+    state,
+    updatedAt,
+    lastUsedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'mini_app_permission_grants';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MiniAppPermissionGrant> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('app_id')) {
+      context.handle(
+        _appIdMeta,
+        appId.isAcceptableOrUnknown(data['app_id']!, _appIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appIdMeta);
+    }
+    if (data.containsKey('permission')) {
+      context.handle(
+        _permissionMeta,
+        permission.isAcceptableOrUnknown(data['permission']!, _permissionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_permissionMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('last_used_at')) {
+      context.handle(
+        _lastUsedAtMeta,
+        lastUsedAt.isAcceptableOrUnknown(
+          data['last_used_at']!,
+          _lastUsedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {appId, permission};
+  @override
+  MiniAppPermissionGrant map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MiniAppPermissionGrant(
+      appId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_id'],
+      )!,
+      permission: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}permission'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      lastUsedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_used_at'],
+      ),
+    );
+  }
+
+  @override
+  $MiniAppPermissionGrantsTable createAlias(String alias) {
+    return $MiniAppPermissionGrantsTable(attachedDatabase, alias);
+  }
+}
+
+class MiniAppPermissionGrant extends DataClass
+    implements Insertable<MiniAppPermissionGrant> {
+  final String appId;
+  final String permission;
+  final String state;
+  final DateTime updatedAt;
+  final DateTime? lastUsedAt;
+  const MiniAppPermissionGrant({
+    required this.appId,
+    required this.permission,
+    required this.state,
+    required this.updatedAt,
+    this.lastUsedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['app_id'] = Variable<String>(appId);
+    map['permission'] = Variable<String>(permission);
+    map['state'] = Variable<String>(state);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || lastUsedAt != null) {
+      map['last_used_at'] = Variable<DateTime>(lastUsedAt);
+    }
+    return map;
+  }
+
+  MiniAppPermissionGrantsCompanion toCompanion(bool nullToAbsent) {
+    return MiniAppPermissionGrantsCompanion(
+      appId: Value(appId),
+      permission: Value(permission),
+      state: Value(state),
+      updatedAt: Value(updatedAt),
+      lastUsedAt: lastUsedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUsedAt),
+    );
+  }
+
+  factory MiniAppPermissionGrant.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MiniAppPermissionGrant(
+      appId: serializer.fromJson<String>(json['appId']),
+      permission: serializer.fromJson<String>(json['permission']),
+      state: serializer.fromJson<String>(json['state']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      lastUsedAt: serializer.fromJson<DateTime?>(json['lastUsedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'appId': serializer.toJson<String>(appId),
+      'permission': serializer.toJson<String>(permission),
+      'state': serializer.toJson<String>(state),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'lastUsedAt': serializer.toJson<DateTime?>(lastUsedAt),
+    };
+  }
+
+  MiniAppPermissionGrant copyWith({
+    String? appId,
+    String? permission,
+    String? state,
+    DateTime? updatedAt,
+    Value<DateTime?> lastUsedAt = const Value.absent(),
+  }) => MiniAppPermissionGrant(
+    appId: appId ?? this.appId,
+    permission: permission ?? this.permission,
+    state: state ?? this.state,
+    updatedAt: updatedAt ?? this.updatedAt,
+    lastUsedAt: lastUsedAt.present ? lastUsedAt.value : this.lastUsedAt,
+  );
+  MiniAppPermissionGrant copyWithCompanion(
+    MiniAppPermissionGrantsCompanion data,
+  ) {
+    return MiniAppPermissionGrant(
+      appId: data.appId.present ? data.appId.value : this.appId,
+      permission: data.permission.present
+          ? data.permission.value
+          : this.permission,
+      state: data.state.present ? data.state.value : this.state,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      lastUsedAt: data.lastUsedAt.present
+          ? data.lastUsedAt.value
+          : this.lastUsedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MiniAppPermissionGrant(')
+          ..write('appId: $appId, ')
+          ..write('permission: $permission, ')
+          ..write('state: $state, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('lastUsedAt: $lastUsedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(appId, permission, state, updatedAt, lastUsedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MiniAppPermissionGrant &&
+          other.appId == this.appId &&
+          other.permission == this.permission &&
+          other.state == this.state &&
+          other.updatedAt == this.updatedAt &&
+          other.lastUsedAt == this.lastUsedAt);
+}
+
+class MiniAppPermissionGrantsCompanion
+    extends UpdateCompanion<MiniAppPermissionGrant> {
+  final Value<String> appId;
+  final Value<String> permission;
+  final Value<String> state;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> lastUsedAt;
+  final Value<int> rowid;
+  const MiniAppPermissionGrantsCompanion({
+    this.appId = const Value.absent(),
+    this.permission = const Value.absent(),
+    this.state = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.lastUsedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MiniAppPermissionGrantsCompanion.insert({
+    required String appId,
+    required String permission,
+    this.state = const Value.absent(),
+    required DateTime updatedAt,
+    this.lastUsedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : appId = Value(appId),
+       permission = Value(permission),
+       updatedAt = Value(updatedAt);
+  static Insertable<MiniAppPermissionGrant> custom({
+    Expression<String>? appId,
+    Expression<String>? permission,
+    Expression<String>? state,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? lastUsedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (appId != null) 'app_id': appId,
+      if (permission != null) 'permission': permission,
+      if (state != null) 'state': state,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (lastUsedAt != null) 'last_used_at': lastUsedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MiniAppPermissionGrantsCompanion copyWith({
+    Value<String>? appId,
+    Value<String>? permission,
+    Value<String>? state,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? lastUsedAt,
+    Value<int>? rowid,
+  }) {
+    return MiniAppPermissionGrantsCompanion(
+      appId: appId ?? this.appId,
+      permission: permission ?? this.permission,
+      state: state ?? this.state,
+      updatedAt: updatedAt ?? this.updatedAt,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (appId.present) {
+      map['app_id'] = Variable<String>(appId.value);
+    }
+    if (permission.present) {
+      map['permission'] = Variable<String>(permission.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (lastUsedAt.present) {
+      map['last_used_at'] = Variable<DateTime>(lastUsedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MiniAppPermissionGrantsCompanion(')
+          ..write('appId: $appId, ')
+          ..write('permission: $permission, ')
+          ..write('state: $state, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MiniAppInstallLogsTable extends MiniAppInstallLogs
     with TableInfo<$MiniAppInstallLogsTable, MiniAppInstallLog> {
   @override
@@ -13953,6 +14327,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MiniAppStorageTable miniAppStorage = $MiniAppStorageTable(this);
   late final $MiniAppPermissionsTable miniAppPermissions =
       $MiniAppPermissionsTable(this);
+  late final $MiniAppPermissionGrantsTable miniAppPermissionGrants =
+      $MiniAppPermissionGrantsTable(this);
   late final $MiniAppInstallLogsTable miniAppInstallLogs =
       $MiniAppInstallLogsTable(this);
   late final $MiniAppRecentsTable miniAppRecents = $MiniAppRecentsTable(this);
@@ -14061,6 +14437,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     installedMiniApps,
     miniAppStorage,
     miniAppPermissions,
+    miniAppPermissionGrants,
     miniAppInstallLogs,
     miniAppRecents,
     miniAppCssOverrides,
@@ -15815,6 +16192,241 @@ typedef $$MiniAppPermissionsTableProcessedTableManager =
         >,
       ),
       MiniAppPermission,
+      PrefetchHooks Function()
+    >;
+typedef $$MiniAppPermissionGrantsTableCreateCompanionBuilder =
+    MiniAppPermissionGrantsCompanion Function({
+      required String appId,
+      required String permission,
+      Value<String> state,
+      required DateTime updatedAt,
+      Value<DateTime?> lastUsedAt,
+      Value<int> rowid,
+    });
+typedef $$MiniAppPermissionGrantsTableUpdateCompanionBuilder =
+    MiniAppPermissionGrantsCompanion Function({
+      Value<String> appId,
+      Value<String> permission,
+      Value<String> state,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> lastUsedAt,
+      Value<int> rowid,
+    });
+
+class $$MiniAppPermissionGrantsTableFilterComposer
+    extends Composer<_$AppDatabase, $MiniAppPermissionGrantsTable> {
+  $$MiniAppPermissionGrantsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get permission => $composableBuilder(
+    column: $table.permission,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MiniAppPermissionGrantsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MiniAppPermissionGrantsTable> {
+  $$MiniAppPermissionGrantsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get permission => $composableBuilder(
+    column: $table.permission,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MiniAppPermissionGrantsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MiniAppPermissionGrantsTable> {
+  $$MiniAppPermissionGrantsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get appId =>
+      $composableBuilder(column: $table.appId, builder: (column) => column);
+
+  GeneratedColumn<String> get permission => $composableBuilder(
+    column: $table.permission,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$MiniAppPermissionGrantsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MiniAppPermissionGrantsTable,
+          MiniAppPermissionGrant,
+          $$MiniAppPermissionGrantsTableFilterComposer,
+          $$MiniAppPermissionGrantsTableOrderingComposer,
+          $$MiniAppPermissionGrantsTableAnnotationComposer,
+          $$MiniAppPermissionGrantsTableCreateCompanionBuilder,
+          $$MiniAppPermissionGrantsTableUpdateCompanionBuilder,
+          (
+            MiniAppPermissionGrant,
+            BaseReferences<
+              _$AppDatabase,
+              $MiniAppPermissionGrantsTable,
+              MiniAppPermissionGrant
+            >,
+          ),
+          MiniAppPermissionGrant,
+          PrefetchHooks Function()
+        > {
+  $$MiniAppPermissionGrantsTableTableManager(
+    _$AppDatabase db,
+    $MiniAppPermissionGrantsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MiniAppPermissionGrantsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$MiniAppPermissionGrantsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MiniAppPermissionGrantsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> appId = const Value.absent(),
+                Value<String> permission = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> lastUsedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MiniAppPermissionGrantsCompanion(
+                appId: appId,
+                permission: permission,
+                state: state,
+                updatedAt: updatedAt,
+                lastUsedAt: lastUsedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String appId,
+                required String permission,
+                Value<String> state = const Value.absent(),
+                required DateTime updatedAt,
+                Value<DateTime?> lastUsedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MiniAppPermissionGrantsCompanion.insert(
+                appId: appId,
+                permission: permission,
+                state: state,
+                updatedAt: updatedAt,
+                lastUsedAt: lastUsedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $MiniAppPermissionGrantsTable,
+                    MiniAppPermissionGrant
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MiniAppPermissionGrantsTable,
+                    MiniAppPermissionGrant
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MiniAppPermissionGrantsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MiniAppPermissionGrantsTable,
+      MiniAppPermissionGrant,
+      $$MiniAppPermissionGrantsTableFilterComposer,
+      $$MiniAppPermissionGrantsTableOrderingComposer,
+      $$MiniAppPermissionGrantsTableAnnotationComposer,
+      $$MiniAppPermissionGrantsTableCreateCompanionBuilder,
+      $$MiniAppPermissionGrantsTableUpdateCompanionBuilder,
+      (
+        MiniAppPermissionGrant,
+        BaseReferences<
+          _$AppDatabase,
+          $MiniAppPermissionGrantsTable,
+          MiniAppPermissionGrant
+        >,
+      ),
+      MiniAppPermissionGrant,
       PrefetchHooks Function()
     >;
 typedef $$MiniAppInstallLogsTableCreateCompanionBuilder =
@@ -21633,6 +22245,11 @@ class $AppDatabaseManager {
       $$MiniAppStorageTableTableManager(_db, _db.miniAppStorage);
   $$MiniAppPermissionsTableTableManager get miniAppPermissions =>
       $$MiniAppPermissionsTableTableManager(_db, _db.miniAppPermissions);
+  $$MiniAppPermissionGrantsTableTableManager get miniAppPermissionGrants =>
+      $$MiniAppPermissionGrantsTableTableManager(
+        _db,
+        _db.miniAppPermissionGrants,
+      );
   $$MiniAppInstallLogsTableTableManager get miniAppInstallLogs =>
       $$MiniAppInstallLogsTableTableManager(_db, _db.miniAppInstallLogs);
   $$MiniAppRecentsTableTableManager get miniAppRecents =>

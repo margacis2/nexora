@@ -10,6 +10,7 @@ import '../../core/miniapp_runtime/miniapp_session_manager.dart';
 import '../../core/modules/module_registry.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/permissions/permission_manager.dart';
+import '../../core/permissions/permission_service.dart';
 import '../../core/recents/app_recents_service.dart';
 import '../../core/search/universal_search_service.dart';
 import '../../core/security/security_service.dart';
@@ -48,6 +49,10 @@ final universalSearchServiceProvider = Provider<UniversalSearchService>((ref) {
 
 final permissionManagerProvider = Provider<PermissionManager>((ref) {
   return PermissionManager(ref.watch(appDatabaseProvider));
+});
+
+final permissionServiceProvider = Provider<PermissionService>((ref) {
+  return PermissionService(ref.watch(appDatabaseProvider));
 });
 
 final miniAppInstallerProvider = Provider<MiniAppInstallerService>((ref) {

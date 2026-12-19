@@ -80,6 +80,44 @@ class NexoraUserAgents {
   }
 }
 
+/// Supported manifest v2 mini-app execution kinds.
+enum MiniAppKind {
+  package,
+  webShell,
+  native,
+  external;
+
+  String get serializedName => switch (this) {
+        MiniAppKind.webShell => 'web-shell',
+        _ => name,
+      };
+
+  static MiniAppKind parse(Object? raw, {required MiniAppType fallbackType}) {
+    if (raw == null || (raw is String && raw.trim().isEmpty)) {
+      return switch (fallbackType) {
+        MiniAppType.webapp => MiniAppKind.webShell,
+        MiniAppType.native => MiniAppKind.native,
+        MiniAppType.external => MiniAppKind.external,
+        _ => MiniAppKind.package,
+      };
+    }
+    if (raw is! String) {
+      throw const FormatException(
+        'kind must be "package", "web-shell", "native", or "external"',
+      );
+    }
+    return switch (raw.trim().toLowerCase()) {
+      'package' => MiniAppKind.package,
+      'web-shell' || 'webshell' => MiniAppKind.webShell,
+      'native' => MiniAppKind.native,
+      'external' => MiniAppKind.external,
+      _ => throw FormatException(
+          'Unsupported manifest kind "$raw": expected package, web-shell, native, or external',
+        ),
+    };
+  }
+}
+
 /// Supported mini-app runtime categories.
 enum MiniAppType {
   web,
@@ -221,24 +259,60 @@ class SemVer implements Comparable<SemVer> {
 class MiniAppPermissionCatalog {
   const MiniAppPermissionCatalog._();
 
-  static const Set<String> allowedPermissions = {
-    'storage',
-    'files.read',
-    'share',
-    'clipboard.read',
-    'clipboard.write',
-    'notifications',
-    'navigation',
+  static const Set<String> v2Permissions = {
+    'internet',
     'camera',
     'microphone',
     'location',
+    'files.pick',
+    'files.save',
+    'clipboard',
+    'notifications',
+    'share',
+  };
+
+  /// Reserved capability IDs rejected unconditionally in v0.1.1.
+  static const Set<String> reservedPermissions = {
+    'payments',
+  };
+
+  static const Set<String> allowedPermissions = {
+    ...v2Permissions,
+    'storage',
+    'files.read',
+    'clipboard.read',
+    'clipboard.write',
+    'navigation',
     'downloads',
     'media picker',
     'media_picker',
   };
 
+  /// Risk level for consent UI badges (`low`, `medium`, `high`).
+  static String riskLevelFor(String permission) {
+    return switch (permission) {
+      'camera' || 'microphone' || 'location' => 'high',
+      'files.pick' ||
+      'files.save' ||
+      'files.read' ||
+      'downloads' ||
+      'media picker' ||
+      'media_picker' ||
+      'clipboard' ||
+      'clipboard.read' ||
+      'clipboard.write' ||
+      'notifications' =>
+        'medium',
+      _ => 'low',
+    };
+  }
+
   static String labelFor(String permission) {
     return switch (permission) {
+      'internet' => 'Internet Access',
+      'files.pick' => 'Pick Photos, Videos & Files',
+      'files.save' => 'Save Downloads & Files',
+      'clipboard' => 'Clipboard Access',
       'storage' => 'Isolated Mini-App Storage',
       'files.read' => 'Pick Local File (User Prompt)',
       'share' => 'System Share Sheet',
@@ -257,6 +331,10 @@ class MiniAppPermissionCatalog {
 
   static String descriptionFor(String permission) {
     return switch (permission) {
+      'internet' => 'Connect to HTTPS endpoints permitted for this mini-app.',
+      'files.pick' => 'Choose photos, videos, or documents via the Android picker.',
+      'files.save' => 'Save files downloaded by this mini-app to device storage.',
+      'clipboard' => 'Read or copy clipboard text when triggered by you.',
       'storage' =>
         'Save key-value settings inside a private namespace unreachable by other mini-apps.',
       'files.read' =>
@@ -307,6 +385,11 @@ class MiniAppManifest {
     this.category,
     this.themeColor,
     this.storageLimitMb,
+    this.schemaVersion = 1,
+    this.kind,
+    this.externalLinks = 'customTab',
+    this.homepage,
+    this.keepWarm = false,
   })  : _legacyInjectCss = injectCss,
         _legacyInjectJs = injectJs;
 
@@ -326,6 +409,40 @@ class MiniAppManifest {
       RegExp(r'^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$');
   static final RegExp _hostLabelPattern =
       RegExp(r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$');
+  static final RegExp _ipv4Pattern = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+  static const Set<String> _blockedShorteners = {
+    'bit.ly',
+    'tinyurl.com',
+    't.co',
+    'goo.gl',
+    'ow.ly',
+    'is.gd',
+    'rb.gy',
+    'shorturl.at',
+    'cutt.ly',
+    'buff.ly',
+    'tiny.cc',
+  };
+
+  /// Validates that [host] is not an IP address, `localhost`, or known URL shortener.
+  static void validateWebShellHostSafety(String host) {
+    final normalized = host.trim().toLowerCase().replaceFirst(RegExp(r'^\*\.'), '');
+    if (normalized.isEmpty ||
+        normalized == 'localhost' ||
+        normalized.endsWith('.localhost') ||
+        normalized.endsWith('.local') ||
+        _ipv4Pattern.hasMatch(normalized) ||
+        normalized.contains(':')) {
+      throw FormatException(
+        'Disallowed web-shell host "$host": IP addresses and localhost are forbidden.',
+      );
+    }
+    if (_blockedShorteners.contains(normalized)) {
+      throw FormatException(
+        'Disallowed web-shell host "$host": URL shorteners are forbidden.',
+      );
+    }
+  }
 
   final String id;
   final String name;
@@ -350,9 +467,18 @@ class MiniAppManifest {
   final String? category;
   final String? themeColor;
   final int? storageLimitMb;
+  final int schemaVersion;
+  final MiniAppKind? kind;
+  final String externalLinks;
+  final String? homepage;
+  final bool keepWarm;
 
-  bool get isWebApp => type.isWebApp;
-  bool get isStaticLocal => type.isStaticLocal;
+  MiniAppKind get resolvedKind =>
+      kind ?? MiniAppKind.parse(null, fallbackType: type);
+
+  bool get isWebShell => resolvedKind == MiniAppKind.webShell;
+  bool get isWebApp => type.isWebApp || isWebShell;
+  bool get isStaticLocal => type.isStaticLocal && !isWebShell;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -389,6 +515,11 @@ class MiniAppManifest {
         if (category != null) 'category': category,
         if (themeColor != null) 'themeColor': themeColor,
         if (storageLimitMb != null) 'storageLimitMb': storageLimitMb,
+        if (schemaVersion > 1) 'schemaVersion': schemaVersion,
+        if (kind != null) 'kind': kind!.serializedName,
+        if (externalLinks != 'customTab') 'externalLinks': externalLinks,
+        if (homepage != null) 'homepage': homepage,
+        if (keepWarm) 'memory': {'keepWarm': keepWarm},
       };
 
   /// Validates a single `allowedHosts` entry (exact host or single-level
@@ -473,9 +604,30 @@ class MiniAppManifest {
     final version = _requireString(decoded, 'version');
     SemVer.parse(version);
 
-    final developer = _requireString(decoded, 'developer');
-    final description = _requireString(decoded, 'description');
-    final type = MiniAppType.parse(_requireString(decoded, 'type'));
+    final rawSchema = decoded['schemaVersion'];
+    final schemaVersion = rawSchema is int && rawSchema >= 1 ? rawSchema : 1;
+    final rawType = (decoded['type'] as String?)?.trim();
+    final rawKind = decoded['kind'];
+    final parsedType = (rawType != null && rawType.isNotEmpty)
+        ? MiniAppType.parse(rawType)
+        : (rawKind?.toString().trim().toLowerCase() == 'web-shell'
+            ? MiniAppType.webapp
+            : (rawKind?.toString().trim().toLowerCase() == 'external'
+                ? MiniAppType.external
+                : (rawKind?.toString().trim().toLowerCase() == 'native'
+                    ? MiniAppType.native
+                    : MiniAppType.web)));
+    final type = parsedType;
+    final explicitKind =
+        rawKind != null ? MiniAppKind.parse(rawKind, fallbackType: type) : null;
+    final isStrictV2 =
+        schemaVersion >= 2 || explicitKind == MiniAppKind.webShell;
+    final developer = ((decoded['developer'] as String?)?.trim().isNotEmpty == true)
+        ? (decoded['developer'] as String).trim()
+        : ((decoded['author'] as String?)?.trim().isNotEmpty == true
+            ? (decoded['author'] as String).trim()
+            : 'Community Developer');
+    final description = ((decoded['description'] as String?)?.trim()) ?? '';
     final minHostRaw =
         (decoded['minimumHostVersion'] as String?)?.trim() ?? '0.1.0';
     final minHost = SemVer.parse(minHostRaw);
@@ -515,6 +667,12 @@ class MiniAppManifest {
         return validateAllowedHostPattern(e);
       }).toList(growable: false);
 
+      if (isStrictV2) {
+        validateWebShellHostSafety(uri.host);
+        for (final h in allowedHosts) {
+          validateWebShellHostSafety(h);
+        }
+      }
       if (!isHostAllowed(uri.host, allowedHosts)) {
         throw FormatException(
           'Webapp startUrl host "${uri.host}" must be included in allowedHosts',
@@ -554,12 +712,23 @@ class MiniAppManifest {
     }
     final permissions = <String>[];
     for (final item in (rawPerms as List<dynamic>? ?? const [])) {
-      if (item is! String ||
-          !MiniAppPermissionCatalog.allowedPermissions.contains(item)) {
+      if (item is! String) {
         throw FormatException('Disallowed or invalid permission: "$item"');
       }
-      if (!permissions.contains(item)) {
-        permissions.add(item);
+      final trimmed = item.trim();
+      if (MiniAppPermissionCatalog.reservedPermissions.contains(trimmed)) {
+        throw FormatException(
+          'Permission "$trimmed" is reserved and rejected in v0.1.1.',
+        );
+      }
+      final validSet = isStrictV2
+          ? MiniAppPermissionCatalog.v2Permissions
+          : MiniAppPermissionCatalog.allowedPermissions;
+      if (!validSet.contains(trimmed)) {
+        throw FormatException('Disallowed or invalid permission: "$item"');
+      }
+      if (!permissions.contains(trimmed)) {
+        permissions.add(trimmed);
       }
     }
 
@@ -606,7 +775,18 @@ class MiniAppManifest {
     }
 
     final category = (decoded['category'] as String?)?.trim();
-    final themeColor = (decoded['themeColor'] as String?)?.trim();
+    final themeColor = (decoded['themeColor'] as String?)?.trim() ??
+        ((decoded['theme'] is Map)
+            ? ((decoded['theme'] as Map)['accent'] as String?)?.trim()
+            : null);
+    final externalLinks =
+        (decoded['externalLinks'] as String?)?.trim().isNotEmpty == true
+            ? (decoded['externalLinks'] as String).trim()
+            : 'customTab';
+    final homepage = (decoded['homepage'] as String?)?.trim();
+    final keepWarm = (decoded['memory'] is Map)
+        ? ((decoded['memory'] as Map)['keepWarm'] == true)
+        : (decoded['keepWarm'] == true);
     final rawStorageLimit = decoded['storageLimitMb'];
     final storageLimitMb = rawStorageLimit is int && rawStorageLimit > 0
         ? rawStorageLimit
@@ -639,6 +819,11 @@ class MiniAppManifest {
       category: (category == null || category.isEmpty) ? null : category,
       themeColor: (themeColor == null || themeColor.isEmpty) ? null : themeColor,
       storageLimitMb: storageLimitMb,
+      schemaVersion: schemaVersion,
+      kind: explicitKind,
+      externalLinks: externalLinks,
+      homepage: (homepage == null || homepage.isEmpty) ? null : homepage,
+      keepWarm: keepWarm,
     );
   }
 

@@ -387,6 +387,15 @@ class MiniAppRegistryService {
     }
 
     if (anyRemoteSuccess && combined.isNotEmpty) {
+      // Preserve bundled catalog entries (e.g. new v2 social web-shells) that
+      // are not yet published on the remote branch; remote entries always win.
+      try {
+        final rawBundled =
+            await rootBundle.loadString('assets/registry/apps.json');
+        for (final entry in parseAndValidateRegistry(rawBundled)) {
+          combined.putIfAbsent(entry.id, () => entry);
+        }
+      } catch (_) {}
       final merged = combined.values.toList();
       await _persistEntries(merged);
       return RegistrySyncResult(

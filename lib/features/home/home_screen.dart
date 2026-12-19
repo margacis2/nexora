@@ -42,9 +42,11 @@ class HomeScreen extends ConsumerWidget {
 
   String _greetingForNow(DateTime now) {
     final hour = now.hour;
+    if (hour < 5) return 'Good night';
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 21) return 'Good evening';
+    return 'Good night';
   }
 
   Future<void> _openModule(
@@ -179,6 +181,18 @@ class HomeScreen extends ConsumerWidget {
                           label: const Text('NEXORA Share'),
                           onPressed: () => context.push('/share'),
                         ),
+                        if (ref.watch(featureFlagsProvider).blueskyNative)
+                          ActionChip(
+                            avatar: const Icon(Icons.cloud_outlined, size: 18),
+                            label: const Text('Bluesky Native'),
+                            onPressed: () => context.push('/social/bluesky'),
+                          ),
+                        if (ref.watch(featureFlagsProvider).declarativeApps)
+                          ActionChip(
+                            avatar: const Icon(Icons.bolt_rounded, size: 18),
+                            label: const Text('Habit Tracker (Native)'),
+                            onPressed: () => context.push('/declarative-demo'),
+                          ),
                       ],
                     ),
                     const SizedBox(height: NexoraShapes.spaceLg),
@@ -381,12 +395,15 @@ class _HomeHeroHeader extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  greeting,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    greeting,
+                    maxLines: 1,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],

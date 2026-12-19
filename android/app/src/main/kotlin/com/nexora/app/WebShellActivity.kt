@@ -7,7 +7,13 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +22,7 @@ import android.os.Message
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
@@ -29,6 +36,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -105,7 +113,11 @@ class WebShellActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        actionBar?.hide()
         readIntentArgs(intent)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = accentColor
         registerShellAndEnforceCap()
         buildUi()
         initWebView(restoreSavedState = true)
@@ -182,17 +194,20 @@ class WebShellActivity : Activity() {
             setPadding(padH, padV, padH, padV)
         }
 
-        val backBtn = TextView(this).apply {
-            text = "\u2190"
-            setTextColor(Color.WHITE)
-            textSize = 20f
-            setPadding(dp(8), dp(4), dp(12), dp(4))
+        val backBtn = ImageButton(this).apply {
+            setImageDrawable(ShellIconDrawable(isClose = false))
+            contentDescription = "Back"
+            background = null
+            val size = dp(40)
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener { onBackPressed() }
         }
 
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(4), 0, dp(4), 0)
         }
         val titleView = TextView(this).apply {
             text = appName
@@ -209,11 +224,13 @@ class WebShellActivity : Activity() {
         titleCol.addView(titleView)
         titleCol.addView(subtitleView)
 
-        val closeBtn = TextView(this).apply {
-            text = "\u2715"
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            setPadding(dp(12), dp(4), dp(8), dp(4))
+        val closeBtn = ImageButton(this).apply {
+            setImageDrawable(ShellIconDrawable(isClose = true))
+            contentDescription = "Close"
+            background = null
+            val size = dp(40)
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             setOnClickListener {
                 saveShellState()
                 finish()
@@ -736,5 +753,49 @@ class WebShellActivity : Activity() {
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private class ShellIconDrawable(private val isClose: Boolean) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val path = Path()
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val w = b.width().toFloat()
+            val h = b.height().toFloat()
+            paint.strokeWidth = (minOf(w, h) * 0.11f).coerceAtLeast(3f)
+            path.reset()
+            if (isClose) {
+                val p = minOf(w, h) * 0.22f
+                path.moveTo(b.left + p, b.top + p)
+                path.lineTo(b.right - p, b.bottom - p)
+                path.moveTo(b.right - p, b.top + p)
+                path.lineTo(b.left + p, b.bottom - p)
+            } else {
+                val cy = b.exactCenterY()
+                path.moveTo(b.right - w * 0.18f, cy)
+                path.lineTo(b.left + w * 0.22f, cy)
+                path.moveTo(b.left + w * 0.46f, cy - h * 0.26f)
+                path.lineTo(b.left + w * 0.20f, cy)
+                path.lineTo(b.left + w * 0.46f, cy + h * 0.26f)
+            }
+            canvas.drawPath(path, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 }

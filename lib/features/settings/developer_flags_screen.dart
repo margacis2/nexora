@@ -19,10 +19,15 @@ class DeveloperFlagsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Developer Flags')),
       body: ListView(
-        padding: const EdgeInsets.all(NexoraShapes.spaceMd),
+        padding: const EdgeInsets.fromLTRB(
+          NexoraShapes.spaceMd,
+          NexoraShapes.spaceMd,
+          NexoraShapes.spaceMd,
+          108,
+        ),
         children: [
           const NexoraSectionHeader(
-            title: 'v0.1.1 Feature Flags',
+            title: 'v0.1.1 & v0.2 Feature Flags',
             subtitle: 'All flags default to OFF. Changes take effect immediately.',
           ),
           const SizedBox(height: NexoraShapes.spaceSm),

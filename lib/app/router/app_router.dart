@@ -14,6 +14,8 @@ import '../../features/games/games_screen.dart' deferred as games_mod;
 import '../../features/home/home_screen.dart';
 import '../../features/maps/maps_screen.dart' deferred as maps_mod;
 import '../../features/media_center/media_center_screen.dart' deferred as media_mod;
+import '../../features/miniapp_runtime/declarative_miniapp_screen.dart'
+    deferred as decl_mod;
 import '../../features/miniapp_runtime/miniapp_recents_screen.dart';
 import '../../features/miniapp_runtime/miniapp_runtime_screen.dart' deferred as runtime_mod;
 import '../../features/miniapp_store/miniapp_store_screen.dart' deferred as store_mod;
@@ -28,6 +30,7 @@ import '../../features/search/search_screen.dart';
 import '../../features/settings/notifications_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/share/nexora_share_screen.dart' deferred as share_mod;
+import '../../features/social/bluesky_screen.dart' deferred as bsky_mod;
 import '../../shared/widgets/adaptive_shell.dart';
 import '../../shared/widgets/nexora_ui_components.dart';
 
@@ -341,6 +344,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             libraryKey: 'share',
             loader: share_mod.loadLibrary,
             builder: () => share_mod.NexoraShareScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/social/bluesky',
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'communication',
+          child: _DeferredFeatureRoute(
+            libraryKey: 'bluesky',
+            loader: bsky_mod.loadLibrary,
+            builder: () => bsky_mod.BlueskyScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/declarative-demo',
+        builder: (context, state) => NexoraModuleScope(
+          moduleId: 'store',
+          child: _DeferredFeatureRoute(
+            libraryKey: 'declarative',
+            loader: decl_mod.loadLibrary,
+            builder: () => decl_mod.DeclarativeMiniAppScreen(),
           ),
         ),
       ),

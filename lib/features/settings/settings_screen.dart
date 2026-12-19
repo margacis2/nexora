@@ -300,21 +300,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: SegmentedButton<ThemeMode>(
+                            showSelectedIcon: false,
+                            style: const ButtonStyle(
+                              visualDensity: VisualDensity.compact,
+                              padding: WidgetStatePropertyAll(
+                                EdgeInsets.symmetric(horizontal: 6),
+                              ),
+                            ),
                             segments: const [
                               ButtonSegment(
                                 value: ThemeMode.system,
-                                label: Text('System'),
-                                icon: Icon(Icons.brightness_auto_outlined),
+                                label: Text(
+                                  'System',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                icon: Icon(Icons.brightness_auto_outlined,
+                                    size: 16),
                               ),
                               ButtonSegment(
                                 value: ThemeMode.light,
-                                label: Text('Light'),
-                                icon: Icon(Icons.light_mode_outlined),
+                                label: Text(
+                                  'Light',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                icon: Icon(Icons.light_mode_outlined, size: 16),
                               ),
                               ButtonSegment(
                                 value: ThemeMode.dark,
-                                label: Text('Dark'),
-                                icon: Icon(Icons.dark_mode_outlined),
+                                label: Text(
+                                  'Dark',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                icon: Icon(Icons.dark_mode_outlined, size: 16),
                               ),
                             ],
                             selected: {themeMode},

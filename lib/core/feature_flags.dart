@@ -12,17 +12,23 @@ class FeatureFlags {
     this.permissionCenter = false,
     this.customMiniApps = false,
     this.auroraThemes = false,
+    this.blueskyNative = false,
+    this.declarativeApps = false,
   });
 
   final bool webShellV2;
   final bool permissionCenter;
   final bool customMiniApps;
   final bool auroraThemes;
+  final bool blueskyNative;
+  final bool declarativeApps;
 
   static const String keyWebShellV2 = 'ff_web_shell_v2';
   static const String keyPermissionCenter = 'ff_permission_center';
   static const String keyCustomMiniApps = 'ff_custom_mini_apps';
   static const String keyAuroraThemes = 'ff_aurora_themes';
+  static const String keyBlueskyNative = 'ff_bluesky_native';
+  static const String keyDeclarativeApps = 'ff_declarative_apps';
 
   static const List<({String key, String label, String description})> catalog =
       [
@@ -50,6 +56,18 @@ class FeatureFlags {
       description:
           'Enable Midnight, Amoled, Paper, Aurora, and custom JSON theme packs with auto-contrast.',
     ),
+    (
+      key: keyBlueskyNative,
+      label: 'Bluesky Native Client (v0.2)',
+      description:
+          'Browse public AT Protocol feeds, search, threads & optional App Password login natively.',
+    ),
+    (
+      key: keyDeclarativeApps,
+      label: 'Declarative Native Mini-Apps (v0.2)',
+      description:
+          'Run zero-WebView JSON-driven native mini-apps with persistent isolated state.',
+    ),
   ];
 
   bool getByKey(String key) => switch (key) {
@@ -57,6 +75,8 @@ class FeatureFlags {
         keyPermissionCenter => permissionCenter,
         keyCustomMiniApps => customMiniApps,
         keyAuroraThemes => auroraThemes,
+        keyBlueskyNative => blueskyNative,
+        keyDeclarativeApps => declarativeApps,
         _ => false,
       };
 
@@ -65,12 +85,16 @@ class FeatureFlags {
     bool? permissionCenter,
     bool? customMiniApps,
     bool? auroraThemes,
+    bool? blueskyNative,
+    bool? declarativeApps,
   }) {
     return FeatureFlags(
       webShellV2: webShellV2 ?? this.webShellV2,
       permissionCenter: permissionCenter ?? this.permissionCenter,
       customMiniApps: customMiniApps ?? this.customMiniApps,
       auroraThemes: auroraThemes ?? this.auroraThemes,
+      blueskyNative: blueskyNative ?? this.blueskyNative,
+      declarativeApps: declarativeApps ?? this.declarativeApps,
     );
   }
 
@@ -80,12 +104,16 @@ class FeatureFlags {
       db.getSetting(keyPermissionCenter),
       db.getSetting(keyCustomMiniApps),
       db.getSetting(keyAuroraThemes),
+      db.getSetting(keyBlueskyNative),
+      db.getSetting(keyDeclarativeApps),
     ]);
     return FeatureFlags(
       webShellV2: results[0] == 'true',
       permissionCenter: results[1] == 'true',
       customMiniApps: results[2] == 'true',
       auroraThemes: results[3] == 'true',
+      blueskyNative: results[4] == 'true',
+      declarativeApps: results[5] == 'true',
     );
   }
 }
@@ -118,6 +146,8 @@ class FeatureFlagsNotifier extends Notifier<FeatureFlags> {
         state.copyWith(permissionCenter: value),
       FeatureFlags.keyCustomMiniApps => state.copyWith(customMiniApps: value),
       FeatureFlags.keyAuroraThemes => state.copyWith(auroraThemes: value),
+      FeatureFlags.keyBlueskyNative => state.copyWith(blueskyNative: value),
+      FeatureFlags.keyDeclarativeApps => state.copyWith(declarativeApps: value),
       _ => state,
     };
   }

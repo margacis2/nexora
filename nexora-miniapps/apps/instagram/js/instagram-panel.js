@@ -220,7 +220,7 @@
     styleSection(secReels, tReels);
     secReels.appendChild(tReels);
 
-    // Direct 1x / 1.5x / 2x speed selector for active Reels
+    // Direct 0.5x / 1x / 1.5x / 2x speed selector for active Reels
     var speedLabel = doc.createElement('div');
     speedLabel.style.fontSize = '14px';
     speedLabel.style.marginTop = '4px';
@@ -229,10 +229,12 @@
 
     var speedRow = doc.createElement('div');
     speedRow.style.display = 'flex';
-    speedRow.style.gap = '8px';
+    speedRow.style.gap = '6px';
     speedRow.style.margin = '8px 0';
-    var activeRate = prefs.reelsPlaybackRate || (prefs.reels2xLocked ? 2.0 : 1.0);
-    var rates = [1.0, 1.5, 2.0];
+    var activeRate = (typeof prefs.reelsPlaybackRate === 'number')
+      ? prefs.reelsPlaybackRate
+      : (prefs.reels2xLocked ? 2.0 : 1.0);
+    var rates = [0.5, 1.0, 1.5, 2.0];
     for (var r = 0; r < rates.length; r++) {
       (function (rateVal) {
         var b = doc.createElement('button');
@@ -261,8 +263,8 @@
     secReels.appendChild(speedRow);
 
     secReels.appendChild(toggleRow(
-      'On-screen 1x/2x Reels button',
-      'Quick tap pill while watching Reels',
+      'On-screen Reels speed pill',
+      'Tap to cycle 1x / 1.5x / 2x / 0.5x',
       prefs.showReelsSpeedPill,
       function (v) { ns.updatePrefs({ showReelsSpeedPill: v }); }
     ));

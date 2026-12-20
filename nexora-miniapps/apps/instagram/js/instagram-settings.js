@@ -58,7 +58,16 @@
     out.reelsSpeedGestures = typeof raw.reelsSpeedGestures === 'boolean' ? raw.reelsSpeedGestures : out.reelsSpeedGestures;
     out.reels2xLocked = typeof raw.reels2xLocked === 'boolean' ? raw.reels2xLocked : out.reels2xLocked;
     if (typeof raw.reelsPlaybackRate === 'number' && isFinite(raw.reelsPlaybackRate)) {
-      out.reelsPlaybackRate = raw.reelsPlaybackRate >= 1.9 ? 2.0 : (raw.reelsPlaybackRate >= 1.4 ? 1.5 : 1.0);
+      if (raw.reelsPlaybackRate < 0.75) {
+        out.reelsPlaybackRate = 0.5;
+      } else if (raw.reelsPlaybackRate < 1.25) {
+        out.reelsPlaybackRate = 1.0;
+      } else if (raw.reelsPlaybackRate < 1.75) {
+        out.reelsPlaybackRate = 1.5;
+      } else {
+        out.reelsPlaybackRate = 2.0;
+      }
+      out.reels2xLocked = out.reelsPlaybackRate === 2.0;
     } else if (out.reels2xLocked) {
       out.reelsPlaybackRate = 2.0;
     }

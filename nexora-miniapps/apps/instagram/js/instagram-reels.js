@@ -59,11 +59,28 @@
     }
   }
 
+  function normalizePlaybackRate(rate) {
+    if (typeof rate !== 'number' || !isFinite(rate)) return 1.0;
+    if (rate < 0.75) return 0.5;
+    if (rate < 1.25) return 1.0;
+    if (rate < 1.75) return 1.5;
+    return 2.0;
+  }
+
+  function formatRateLabel(rate) {
+    if (rate === 0.5) return '0.5x';
+    if (rate === 1.5) return '1.5x';
+    if (rate === 2.0) return '2x';
+    return '1x';
+  }
+
   function applyPlaybackRate(video, targetRate) {
     if (!video) return { ok: false, rate: 1.0 };
+    var clean = normalizePlaybackRate(targetRate);
     try {
-      video.playbackRate = targetRate;
-      var accepted = Math.abs(video.playbackRate - targetRate) < 0.05;
+      video.defaultPlaybackRate = clean;
+      video.playbackRate = clean;
+      var accepted = Math.abs(video.playbackRate - clean) < 0.05;
       return { ok: accepted, rate: video.playbackRate };
     } catch (_) {
       return { ok: false, rate: video.playbackRate || 1.0 };
@@ -103,13 +120,13 @@
   }
 
   function targetPlaybackRate(prefs) {
-    if (prefs && typeof prefs.reelsPlaybackRate === 'number' && prefs.reelsPlaybackRate > 1.05) {
-      return prefs.reelsPlaybackRate;
+    if (prefs && typeof prefs.reelsPlaybackRate === 'number' && isFinite(prefs.reelsPlaybackRate)) {
+      return normalizePlaybackRate(prefs.reelsPlaybackRate);
     }
     if ((prefs && prefs.reels2xLocked) || _locked || _rate2xActive) {
       return 2.0;
     }
-    return _originalRate || 1.0;
+    return 1.0;
   }
 
   function updateSpeedButtonVisual(prefs) {
@@ -121,12 +138,12 @@
     _speedBtnEl.style.display = show ? 'flex' : 'none';
     if (!show) return;
     var rate = targetPlaybackRate(prefs);
-    var isFast = rate > 1.05;
-    _speedBtnEl.textContent = isFast ? (rate === 1.5 ? '1.5x' : '2x') : '1x';
-    _speedBtnEl.style.background = isFast
+    var isModified = Math.abs(rate - 1.0) > 0.05;
+    _speedBtnEl.textContent = formatRateLabel(rate);
+    _speedBtnEl.style.background = isModified
       ? 'linear-gradient(135deg, #4f46e5, #06b6d4)'
       : 'rgba(15, 20, 34, 0.86)';
-    _speedBtnEl.style.borderColor = isFast ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.22)';
+    _speedBtnEl.style.borderColor = isModified ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.22)';
   }
 
   function syncVideoRate(prefs) {
@@ -137,13 +154,13 @@
       }
       _activeVideo = video;
       if (video) {
-        _originalRate = (video.playbackRate && video.playbackRate <= 1.05) ? video.playbackRate : 1.0;
+        _originalRate = 1.0;
         var listener = function () {
           var want = targetPlaybackRate(ns.getPrefs());
-          if (want > 1.05 && Math.abs(video.playbackRate - want) > 0.05) {
+          if (Math.abs(want - 1.0) > 0.05 && Math.abs(video.playbackRate - want) > 0.05) {
             var retry = applyPlaybackRate(video, want);
             if (!retry.ok && _pillEl) {
-              showPill(want + 'x restricted by player', false);
+              showPill(formatRateLabel(want) + ' restricted by player', false);
             }
           }
         };
@@ -155,16 +172,18 @@
     updateSpeedButtonVisual(prefs);
     if (!video) return;
     var desired = targetPlaybackRate(prefs);
-    if (desired > 1.05) {
+    if (Math.abs(desired - 1.0) > 0.05) {
       var res = applyPlaybackRate(video, desired);
       if (res.ok) {
-        var label = desired === 1.5 ? '1.5x SPEED' : ((_locked || prefs.reels2xLocked) ? '2x LOCKED' : '2x SPEED');
+        var label = desired === 2.0
+          ? ((_locked || (prefs && prefs.reels2xLocked)) ? '2x LOCKED' : '2x SPEED')
+          : (formatRateLabel(desired) + ' SPEED');
         showPill(label, true);
       } else {
-        showPill('2x unsupported on this video', false);
+        showPill(formatRateLabel(desired) + ' unsupported on this video', false);
       }
     } else {
-      applyPlaybackRate(video, _originalRate || 1.0);
+      applyPlaybackRate(video, 1.0);
       if (_pillEl) _pillEl.classList.remove('visible');
     }
   }
@@ -272,7 +291,8 @@
         _speedBtnEl.onclick = function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
           var cur = targetPlaybackRate(ns.getPrefs());
-          ns.setReelsPlaybackRate(cur > 1.05 ? 1.0 : 2.0);
+          var nextRate = cur === 1.0 ? 1.5 : (cur === 1.5 ? 2.0 : (cur === 2.0 ? 0.5 : 1.0));
+          ns.setReelsPlaybackRate(nextRate);
         };
         doc.body.appendChild(_speedBtnEl);
       }
@@ -303,27 +323,30 @@
     _zoneEl.style.display = prefs.reelsSpeedGestures ? 'block' : 'none';
   }
 
+  ns.normalizePlaybackRate = normalizePlaybackRate;
+  ns.targetPlaybackRate = targetPlaybackRate;
   ns.computeGestureTransition = computeGestureTransition;
   ns.applyPlaybackRate = applyPlaybackRate;
   ns.setReelsPlaybackRate = function (rate) {
-    var clean = rate >= 1.9 ? 2.0 : (rate >= 1.4 ? 1.5 : 1.0);
-    _locked = clean > 1.05;
+    var clean = normalizePlaybackRate(rate);
+    var isModified = Math.abs(clean - 1.0) > 0.05;
+    _locked = clean === 2.0;
     _rate2xActive = _locked;
-    ns.updatePrefs({ reels2xLocked: clean >= 1.9, reelsPlaybackRate: clean });
+    ns.updatePrefs({ reels2xLocked: _locked, reelsPlaybackRate: clean });
     var video = findActiveVideo();
     if (!video) {
       return {
         ok: true,
-        active: _locked,
+        active: isModified,
         rate: clean,
-        message: clean > 1.05
-          ? 'Saved ' + clean + 'x speed. Will apply automatically as soon as a Reel plays.'
+        message: isModified
+          ? 'Saved ' + formatRateLabel(clean) + ' speed. Will apply automatically as soon as a Reel plays.'
           : 'Restored 1x normal speed.'
       };
     }
     var res = applyPlaybackRate(video, clean);
     syncVideoRate(ns.getPrefs());
-    if (!res.ok && clean > 1.05) {
+    if (!res.ok && isModified) {
       return {
         ok: false,
         active: false,
@@ -333,14 +356,16 @@
     }
     return {
       ok: true,
-      active: _locked,
+      active: isModified,
       rate: res.rate,
-      message: clean > 1.05 ? (clean + 'x speed active on current Reel.') : 'Restored 1x normal speed.'
+      message: isModified
+        ? (formatRateLabel(clean) + ' speed active on current Reel.')
+        : 'Restored 1x normal speed.'
     };
   };
   ns.toggleManual2xSpeed = function () {
     var cur = targetPlaybackRate(ns.getPrefs());
-    return ns.setReelsPlaybackRate(cur > 1.05 ? 1.0 : 2.0);
+    return ns.setReelsPlaybackRate(cur === 2.0 ? 1.0 : 2.0);
   };
 
   ns.cleanupReels = function () {
@@ -418,7 +443,7 @@
 
   ns.initReels = function () {
     var prefs = ns.getPrefs();
-    _locked = !!prefs.reels2xLocked || (prefs.reelsPlaybackRate > 1.05);
+    _locked = targetPlaybackRate(prefs) === 2.0;
     _rate2xActive = _locked;
     if (!_playCaptureBound && global.document && global.document.addEventListener) {
       _playCaptureBound = true;
@@ -433,8 +458,9 @@
 
   if (typeof ns.subscribeApply === 'function') {
     ns.subscribeApply(function (prefs) {
-      _locked = !!prefs.reels2xLocked || (prefs.reelsPlaybackRate > 1.05);
-      if (_locked) _rate2xActive = true;
+      var rate = targetPlaybackRate(prefs);
+      _locked = rate === 2.0;
+      _rate2xActive = _locked;
       ensureElements(prefs);
       syncVideoRate(prefs);
     });

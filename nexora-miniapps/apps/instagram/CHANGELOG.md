@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.9
+- **Fixed 5+ Reel Lag / Hang / Stuck Playback:** Removed $O(N^2)$ `querySelectorAll('video')` inside `IntersectionObserver`, stopped mutating `preload` repeatedly against Instagram's MSE/blob loader, unobserves detached `<video>` nodes & strips off-screen `ratechange` listeners, skipped image scans on `/reels/`, throttled `MutationObserver` to `1200ms` on `/reels/`, fast-pathed `1.0x` playback with zero `getBoundingClientRect()` reflows on `play`, skipped redundant `ensurePanelUi()` writes, and removed forced `contain`/`translateZ(0)` GPU texture allocations (`cssVersion: 12`).
+
 ## 1.2.8
 - **Fixed Reels Playback Speed (`0.5x` / `1x` / `1.5x` / `2x`):** Fixed stuck `reels2xLocked` / `_locked` / `_rate2xActive` flags that forced `2x` even after selecting `1x` or `1.5x`; made `reelsPlaybackRate` the single source of truth; added **`0.5x`** slow-motion speed to `sanitizePrefs`, `applyPlaybackRate`, `syncVideoRate`, the `NX` panel selector, and the quick-tap pill cycle (`1x -> 1.5x -> 2x -> 0.5x`). Also sets `video.defaultPlaybackRate` so looping/seeking keeps the selected speed.
 

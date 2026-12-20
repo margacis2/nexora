@@ -126,8 +126,10 @@
   function scheduleApply() {
     if (_isScrolling) return;
     if (_debounceTimer) return;
+    var onReels = !!(global.location && String(global.location.pathname || '').indexOf('/reel') === 0);
+    var minGap = onReels ? 1200 : 520;
     var elapsed = Date.now() - _lastApplyAt;
-    var delay = elapsed < 480 ? (480 - elapsed) : 220;
+    var delay = elapsed < minGap ? (minGap - elapsed) : (onReels ? 450 : 220);
     _debounceTimer = setTimeout(function () {
       _debounceTimer = null;
       if (_isScrolling) return;

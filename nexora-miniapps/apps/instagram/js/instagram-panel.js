@@ -594,6 +594,9 @@
 
   if (typeof ns.subscribeApply === 'function') {
     ns.subscribeApply(function (prefs) {
+      if (_fab && _fab.isConnected && _backdrop && _backdrop.isConnected) {
+        return;
+      }
       ensurePanelUi(prefs);
     });
   }

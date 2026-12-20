@@ -22,6 +22,8 @@
     gestureCorner: 'top-right',
     gestureSensitivityPx: 28,
     commentsSplitLayout: false,
+    commentSheetEnabled: true,
+    openHomeReelsInViewer: true,
     compactMode: false,
     largeText: false,
     reduceClutter: false,
@@ -65,6 +67,8 @@
       out.mediaQuality = raw.mediaQuality;
     }
     out.commentsSplitLayout = typeof raw.commentsSplitLayout === 'boolean' ? raw.commentsSplitLayout : out.commentsSplitLayout;
+    out.commentSheetEnabled = typeof raw.commentSheetEnabled === 'boolean' ? raw.commentSheetEnabled : out.commentSheetEnabled;
+    out.openHomeReelsInViewer = typeof raw.openHomeReelsInViewer === 'boolean' ? raw.openHomeReelsInViewer : out.openHomeReelsInViewer;
     out.compactMode = typeof raw.compactMode === 'boolean' ? raw.compactMode : out.compactMode;
     out.largeText = typeof raw.largeText === 'boolean' ? raw.largeText : out.largeText;
     out.reduceClutter = typeof raw.reduceClutter === 'boolean' ? raw.reduceClutter : out.reduceClutter;

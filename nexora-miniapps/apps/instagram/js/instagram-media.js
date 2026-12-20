@@ -14,6 +14,8 @@
   var ns = global.NexoraInstagram = global.NexoraInstagram || {};
   var _videoObserver = null;
   var _observedVideos = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+  var _lastImgCount = -1;
+  var _lastImgPath = '';
 
   function detectDeviceProfile() {
     var nav = global.navigator || {};
@@ -60,25 +62,36 @@
     if (_videoObserver || typeof global.IntersectionObserver !== 'function') return;
     _videoObserver = new global.IntersectionObserver(function (entries) {
       var tier = resolveMediaQuality(ns.getPrefs());
+      var allVideos = global.document ? global.document.querySelectorAll('video') : [];
       for (var i = 0; i < entries.length; i++) {
         var entry = entries[i];
         var v = entry.target;
         if (!v) continue;
         if (entry.intersectionRatio < 0.2) {
-          // Off-screen video: pause and drop preload so WebView doesn't decode multiple HD streams.
+          // Off-screen video: pause, release GPU compositor layer, and drop preload.
+          v.removeAttribute('data-nx-active-video');
           try {
             if (!v.paused) v.pause();
           } catch (_) {}
-          if (tier === 'low' || tier === 'medium') {
-            v.preload = 'none';
-          } else if (tier === 'high') {
-            v.preload = 'metadata';
+          v.preload = 'none';
+        } else if (entry.intersectionRatio >= 0.5) {
+          // Active Reel/video: promote to GPU compositor layer & preload next item only.
+          v.setAttribute('data-nx-active-video', '1');
+          v.preload = (tier === 'low') ? 'metadata' : 'auto';
+          for (var k = 0; k < allVideos.length; k++) {
+            if (allVideos[k] === v) {
+              var next = allVideos[k + 1];
+              if (next && next.preload === 'none') {
+                next.preload = 'metadata';
+              }
+              break;
+            }
           }
         } else {
-          v.preload = (tier === 'low') ? 'metadata' : 'auto';
+          v.preload = (tier === 'low') ? 'none' : 'metadata';
         }
       }
-    }, { threshold: [0, 0.2, 0.6] });
+    }, { threshold: [0, 0.2, 0.5] });
   }
 
   function applyMediaTweaks(prefs) {
@@ -93,10 +106,8 @@
     for (var i = 0; i < videos.length; i++) {
       var v = videos[i];
       v.setAttribute('playsinline', '');
-      if (tier === 'low') {
-        v.preload = v.paused ? 'none' : 'metadata';
-      } else if (tier === 'medium') {
-        if (v.paused) v.preload = 'none';
+      if (v.paused && v.getAttribute('data-nx-active-video') !== '1') {
+        v.preload = (tier === 'low' || tier === 'medium') ? 'none' : 'metadata';
       }
       if (_videoObserver && _observedVideos && !_observedVideos.has(v)) {
         _observedVideos.add(v);
@@ -104,16 +115,21 @@
       }
     }
 
-    // 2. Cap image decode / srcset selection width for Low/Medium/High tiers.
+    // 2. Cap image decode / srcset selection width only when image count or route changed.
     if (maxW > 0) {
+      var path = global.location ? String(global.location.pathname || '') : '';
       var imgs = doc.querySelectorAll('img');
-      for (var j = 0; j < imgs.length; j++) {
-        var img = imgs[j];
-        if (!img.decoding) img.decoding = 'async';
-        if (!img.loading) img.loading = 'lazy';
-        if (img.srcset && img.getAttribute('data-nx-sized') !== tier) {
-          img.sizes = maxW + 'px';
-          img.setAttribute('data-nx-sized', tier);
+      if (imgs.length !== _lastImgCount || path !== _lastImgPath) {
+        _lastImgCount = imgs.length;
+        _lastImgPath = path;
+        for (var j = 0; j < imgs.length; j++) {
+          var img = imgs[j];
+          if (!img.decoding) img.decoding = 'async';
+          if (!img.loading) img.loading = 'lazy';
+          if (img.srcset && img.getAttribute('data-nx-sized') !== tier) {
+            img.sizes = maxW + 'px';
+            img.setAttribute('data-nx-sized', tier);
+          }
         }
       }
     }

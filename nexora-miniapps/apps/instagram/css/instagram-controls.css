@@ -230,3 +230,74 @@ html.nx-ig-split-active body {
     overflow-y: auto !important;
   }
 }
+
+/* v1.2.7 Draggable 3-State Comment Sheet Handle */
+.nx-ig-sheet-handle {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 36px;
+  z-index: 2147483644;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(20, 24, 38, 0.96), rgba(20, 24, 38, 0.0));
+  touch-action: none;
+  user-select: none;
+}
+.nx-ig-sheet-pill {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.52);
+}
+.nx-ig-sheet-actions {
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  display: flex;
+  gap: 6px;
+}
+.nx-ig-sheet-actions button {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(20, 24, 38, 0.9);
+  color: #f4f6fb;
+  font: 700 11px/1 system-ui, sans-serif;
+  border-radius: 999px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+/* v1.2.7 Continuous Explore Discovery Bar */
+.nx-ig-discovery-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 2147483638;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(11, 13, 20, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+}
+.nx-ig-discovery-bar button {
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 700 11px/1 system-ui, sans-serif;
+  border-radius: 999px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.nx-ig-discovery-bar button:disabled {
+  opacity: 0.35;
+}
+.nx-ig-discovery-count {
+  color: #a9b4ce;
+  font: 700 11px/1 system-ui, sans-serif;
+  padding: 0 4px;
+}

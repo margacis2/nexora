@@ -121,14 +121,26 @@
 
   var _isScrolling = false;
   var _scrollTimer = null;
+  var _lastApplyAt = 0;
 
   function scheduleApply() {
     if (_isScrolling) return;
-    if (_debounceTimer) clearTimeout(_debounceTimer);
+    if (_debounceTimer) return;
+    var elapsed = Date.now() - _lastApplyAt;
+    var delay = elapsed < 480 ? (480 - elapsed) : 220;
     _debounceTimer = setTimeout(function () {
       _debounceTimer = null;
-      if (!_isScrolling) ns.applyAll();
-    }, 340);
+      if (_isScrolling) return;
+      var run = function () {
+        _lastApplyAt = Date.now();
+        ns.applyAll();
+      };
+      if (typeof global.requestAnimationFrame === 'function') {
+        global.requestAnimationFrame(run);
+      } else {
+        run();
+      }
+    }, delay);
   }
 
   ns.startObserver = function () {
@@ -138,7 +150,9 @@
     _observer = new MutationObserver(function (mutations) {
       for (var i = 0; i < mutations.length; i++) {
         var t = mutations[i].target;
-        if (t && t.classList && String(t.className || '').indexOf('nx-ig-') !== -1) {
+        if (!t) continue;
+        if (t.tagName === 'VIDEO' || t.tagName === 'PROGRESS') continue;
+        if (t.classList && String(t.className || '').indexOf('nx-ig-') !== -1) {
           continue;
         }
         scheduleApply();

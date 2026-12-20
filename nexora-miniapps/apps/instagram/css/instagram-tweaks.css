@@ -1,9 +1,11 @@
 /*
- * NEXORA Instagram Webapp Cosmetic & Ergonomic Tweaks (cssVersion: 3)
+ * NEXORA Instagram Webapp Cosmetic & Ergonomic Tweaks (cssVersion: 11)
  *
  * Preserves Instagram's official UI, login, security, and account controls.
- * Adds safe-area insets, smooth scrolling, optional clutter reduction,
- * compact mode, larger text mode, and hideable app-install banners.
+ * v1.2.7 performance pass:
+ * - Removed `scroll-behavior: smooth` on html/body (fought fling gestures).
+ * - Added compositor layer promotion strictly for the active playing video.
+ * - Added lightweight containment on feed <article> cards.
  */
 
 :root {
@@ -16,11 +18,21 @@ body {
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
-  scroll-behavior: smooth;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Lightweight layout containment on feed cards for smoother scrolling */
+article {
+  contain: layout style;
+}
+
+/* Promote ONLY the active visible Reel video to a GPU compositor layer */
+video[data-nx-active-video="1"] {
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /* Smooth momentum scrolling inside comment drawers & modal sheets */
@@ -28,6 +40,14 @@ div[role="dialog"],
 div[role="dialog"] > div {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+
+/* Auto-hide floating NX chrome when Android soft keyboard is open */
+html[data-nx-kb="1"] .nx-ig-fab,
+html[data-nx-kb="1"] #nx-ig-speed-toggle-pill,
+html[data-nx-kb="1"] #nx-ig-discovery-bar {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* Appearance & Accessibility modifiers toggled via data attributes on <html> */

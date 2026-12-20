@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.7
+- **3-State Draggable Comment Bottom Sheet (`js/instagram-comments-layout.js`):** Upgraded comment overlays to a draggable half-screen (`56dvh`), expanded (`92dvh`), and closed sheet with tap-to-toggle handle, `Half`/`Full`/`Close` buttons, `visualViewport` Android soft-keyboard resizing, independent comment scrolling, and exact feed `scrollY` restoration.
+- **Continuous Explore Discovery (`js/instagram-discovery.js`):** Harvests real `/p/...` and `/reel/...` links from the user's loaded Explore grid DOM (zero invented posts) into a session queue with a floating `Explore / Prev / i/N / Next` bar and exact Explore grid `scrollY` restoration.
+- **Home Feed Reel Tap-to-Open (`js/instagram-reels.js`):** Intercepts single taps on inline Home feed Reel video previews so tapping opens the canonical `/reel/<id>/` viewer instead of pausing/muting inline (never intercepts mute/like/comment/share/menu/links).
+- **Reels Performance Pass (`js/instagram-core.js`, `js/instagram-media.js`, `css/instagram-tweaks.css`, `cssVersion: 11`):** rAF-throttled `MutationObserver` with `480ms` cooldown ignoring `<video>`/`<progress>` churn, single active video + next-Reel `preload="metadata"` preloader, strict GPU compositor promotion (`data-nx-active-video="1"`), removed global `scroll-behavior: smooth`, and avoided redundant `querySelectorAll('img')` scans.
+- **Keyboard-Safe Floating Chrome (`css/instagram-tweaks.css`):** Auto-hides `.nx-ig-fab`, `#nx-ig-speed-toggle-pill`, and `#nx-ig-discovery-bar` whenever the Android soft keyboard opens (`data-nx-kb="1"`).
+
 ## 1.2.0
 - Unified `nexora-miniapps/apps/instagram/` (`com.nexora.web.instagram`) as the canonical source of truth.
 - Added draggable floating `NX` button with persisted coordinates + corner presets, smooth panel open/close transitions, Home Feed shortcut (`https://www.instagram.com/`), manual 2x speed toggle fallback, and explicit `isAuthOrSecurityContext` safety guards for login/CAPTCHA/verification pages.

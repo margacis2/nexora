@@ -367,6 +367,55 @@
     _activeVideo = null;
   };
 
+  var _homeReelTapBound = false;
+
+  // Finds the canonical /reel/<id>/ URL for an inline Home feed Reel preview.
+  function findHomeReelUrl(target) {
+    if (!target || !target.closest) return null;
+    if (global.location) {
+      var path = String(global.location.pathname || '/');
+      if (path !== '/' && path !== '') return null;
+    }
+    // Never hijack interactive controls (mute, like, comment, share, menu, links).
+    if (target.closest('button, [role="button"], a[href], input, textarea, [aria-label*="audio" i], [aria-label*="mute" i], [aria-label*="like" i], [aria-label*="comment" i], [aria-label*="share" i], [aria-label*="more" i]')) {
+      return null;
+    }
+    var video = target.tagName === 'VIDEO' ? target : target.closest('video');
+    if (!video) return null;
+    var article = video.closest('article');
+    if (!article) return null;
+    var link = article.querySelector('a[href*="/reel/"], a[href*="/reels/"]');
+    if (!link) return null;
+    var raw = link.getAttribute ? link.getAttribute('href') : link.href;
+    if (!raw) return null;
+    try {
+      var u = new global.URL(raw, 'https://www.instagram.com');
+      if (u.hostname.indexOf('instagram.com') === -1) return null;
+      if (/^\/(reel|reels)\/[A-Za-z0-9_-]+\/?/.test(u.pathname)) {
+        return 'https://www.instagram.com' + (u.pathname.endsWith('/') ? u.pathname : (u.pathname + '/'));
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function bindHomeReelTapToOpen() {
+    if (_homeReelTapBound || !global.document || !global.document.addEventListener) return;
+    _homeReelTapBound = true;
+    global.document.addEventListener('click', function (e) {
+      var prefs = ns.getPrefs ? ns.getPrefs() : null;
+      if (prefs && prefs.openHomeReelsInViewer === false) return;
+      var reelUrl = findHomeReelUrl(e.target);
+      if (!reelUrl) return;
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      try {
+        if (global.location) global.location.assign(reelUrl);
+      } catch (_) {}
+    }, true);
+  }
+
+  ns.findHomeReelUrl = findHomeReelUrl;
+
   ns.initReels = function () {
     var prefs = ns.getPrefs();
     _locked = !!prefs.reels2xLocked || (prefs.reelsPlaybackRate > 1.05);
@@ -377,6 +426,7 @@
         syncVideoRate(ns.getPrefs());
       }, true);
     }
+    bindHomeReelTapToOpen();
     ensureElements(prefs);
     syncVideoRate(prefs);
   };

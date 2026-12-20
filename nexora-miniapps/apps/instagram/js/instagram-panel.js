@@ -599,6 +599,7 @@
   function bootstrap() {
     if (typeof ns.initCore === 'function') ns.initCore();
     if (typeof ns.initReels === 'function') ns.initReels();
+    if (typeof ns.initDiscovery === 'function') ns.initDiscovery();
     ensurePanelUi(ns.getPrefs());
     if (global.__nexoraIgPanelInit) return;
     global.__nexoraIgPanelInit = true;

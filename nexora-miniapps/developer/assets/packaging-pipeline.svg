@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 190" width="960" height="190" role="img" aria-label="NEXORA Mini-App Packaging and Publishing Pipeline">
+  <defs>
+    <linearGradient id="pbg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B0D14"/>
+      <stop offset="50%" stop-color="#131726"/>
+      <stop offset="100%" stop-color="#0B0D14"/>
+    </linearGradient>
+    <linearGradient id="trackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="33%" stop-color="#7C3AED"/>
+      <stop offset="66%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <style>
+      .hdr { font: 700 12px/1 'Segoe UI', system-ui, sans-serif; fill: #94A3B8; letter-spacing: 1.1px; }
+      .lbl { font: 700 13px/1.2 'Segoe UI', system-ui, sans-serif; fill: #F8FAFC; }
+      .dsc { font: 500 11px/1.2 'Segoe UI', ui-monospace, monospace; fill: #94A3B8; }
+      .num { font: 800 12px/1 'Segoe UI', system-ui, sans-serif; fill: #FFFFFF; }
+      .dashFlow { stroke-dasharray: 7 7; animation: dashMove 1.4s linear infinite; }
+      .n1 { animation: nodeLit 5s ease-in-out infinite 0s; }
+      .n2 { animation: nodeLit 5s ease-in-out infinite 1s; }
+      .n3 { animation: nodeLit 5s ease-in-out infinite 2s; }
+      .n4 { animation: nodeLit 5s ease-in-out infinite 3s; }
+      .n5 { animation: nodeLit 5s ease-in-out infinite 4s; }
+      @keyframes dashMove { to { stroke-dashoffset: -14; } }
+      @keyframes nodeLit {
+        0%, 100% { stroke-opacity: 0.35; }
+        12%, 22% { stroke-opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dashFlow, .n1, .n2, .n3, .n4, .n5 { animation: none; }
+      }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="190" rx="18" fill="url(#pbg)" stroke="rgba(148,163,184,0.22)"/>
+  <text x="32" y="30" class="hdr">END-TO-END PACKAGING &amp; PUBLISHING PIPELINE</text>
+
+  <!-- Connector track -->
+  <line x1="104" y1="88" x2="856" y2="88" stroke="rgba(148,163,184,0.22)" stroke-width="3" stroke-linecap="round"/>
+  <line class="dashFlow" x1="104" y1="88" x2="856" y2="88" stroke="url(#trackGrad)" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Moving packet dot -->
+  <circle r="6" cy="88" fill="#22D3EE">
+    <animate attributeName="cx" values="104;856" dur="5s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;1;0" keyTimes="0;0.06;0.5;0.94;1" dur="5s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Stage 1 -->
+  <g transform="translate(26, 48)">
+    <rect class="n1" x="0" y="0" width="156" height="112" rx="14" fill="#141826" stroke="#4F46E5" stroke-width="1.6"/>
+    <circle cx="78" cy="40" r="18" fill="#4F46E5"/>
+    <text x="78" y="44" text-anchor="middle" class="num">1</text>
+    <text x="78" y="76" text-anchor="middle" class="lbl">Source Folder</text>
+    <text x="78" y="96" text-anchor="middle" class="dsc">apps/&lt;slug&gt;/</text>
+  </g>
+
+  <!-- Stage 2 -->
+  <g transform="translate(214, 48)">
+    <rect class="n2" x="0" y="0" width="156" height="112" rx="14" fill="#141826" stroke="#6366F1" stroke-width="1.6"/>
+    <circle cx="78" cy="40" r="18" fill="#6366F1"/>
+    <text x="78" y="44" text-anchor="middle" class="num">2</text>
+    <text x="78" y="76" text-anchor="middle" class="lbl">Manifest + Layer</text>
+    <text x="78" y="96" text-anchor="middle" class="dsc">manifest / CSS / JS</text>
+  </g>
+
+  <!-- Stage 3 -->
+  <g transform="translate(402, 48)">
+    <rect class="n3" x="0" y="0" width="156" height="112" rx="14" fill="#141826" stroke="#7C3AED" stroke-width="1.6"/>
+    <circle cx="78" cy="40" r="18" fill="#7C3AED"/>
+    <text x="78" y="44" text-anchor="middle" class="num">3</text>
+    <text x="78" y="76" text-anchor="middle" class="lbl">Pack Archive</text>
+    <text x="78" y="96" text-anchor="middle" class="dsc">&lt;slug&gt;.nexora</text>
+  </g>
+
+  <!-- Stage 4 -->
+  <g transform="translate(590, 48)">
+    <rect class="n4" x="0" y="0" width="156" height="112" rx="14" fill="#141826" stroke="#06B6D4" stroke-width="1.6"/>
+    <circle cx="78" cy="40" r="18" fill="#06B6D4"/>
+    <text x="78" y="44" text-anchor="middle" class="num">4</text>
+    <text x="78" y="76" text-anchor="middle" class="lbl">Hash &amp; Validate</text>
+    <text x="78" y="96" text-anchor="middle" class="dsc">SHA-256 + CI</text>
+  </g>
+
+  <!-- Stage 5 -->
+  <g transform="translate(778, 48)">
+    <rect class="n5" x="0" y="0" width="156" height="112" rx="14" fill="#141826" stroke="#10B981" stroke-width="1.6"/>
+    <circle cx="78" cy="40" r="18" fill="#10B981"/>
+    <text x="78" y="44" text-anchor="middle" class="num">5</text>
+    <text x="78" y="76" text-anchor="middle" class="lbl">Push &amp; Sync</text>
+    <text x="78" y="96" text-anchor="middle" class="dsc">apps.json -&gt; Store</text>
+  </g>
+</svg>

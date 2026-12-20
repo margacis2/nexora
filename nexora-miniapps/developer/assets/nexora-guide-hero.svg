@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" width="960" height="280" role="img" aria-label="NEXORA Mini-App Builder's Guide">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0D14"/>
+      <stop offset="52%" stop-color="#141826"/>
+      <stop offset="100%" stop-color="#11152A"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="55%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F46E5" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#7C3AED" stop-opacity="0.9"/>
+      <stop offset="65%" stop-color="#06B6D4" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4F46E5" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="960" height="280" rx="24"/>
+    </clipPath>
+    <style>
+      .title { font: 800 38px/1.12 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #F8FAFC; letter-spacing: -0.6px; }
+      .sub { font: 500 16px/1.4 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #94A3B8; }
+      .pillText { font: 700 11px/1 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #E0E7FF; letter-spacing: 0.9px; }
+      .chipText { font: 600 12px/1 'Segoe UI', system-ui, -apple-system, sans-serif; fill: #CBD5E1; }
+      .cubeLabel { font: 700 12px/1 'Segoe UI', ui-monospace, monospace; fill: #E0F2FE; }
+      .gridLine { stroke: rgba(148, 163, 184, 0.08); stroke-width: 1; }
+      .pulse { animation: pulseGlow 4.2s ease-in-out infinite; transform-origin: center; }
+      .floatCube { animation: floatY 3.8s ease-in-out infinite; }
+      .orbit1 { animation: orbitSpin 12s linear infinite; transform-origin: 790px 140px; }
+      .orbit2 { animation: orbitSpinRev 18s linear infinite; transform-origin: 790px 140px; }
+      .shimmer { animation: slideBar 3.2s linear infinite; }
+      .blink { animation: blinkCur 1.1s steps(2, start) infinite; }
+      @keyframes pulseGlow { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+      @keyframes floatY { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-9px); } }
+      @keyframes orbitSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes orbitSpinRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+      @keyframes slideBar { 0% { transform: translateX(-260px); } 100% { transform: translateX(960px); } }
+      @keyframes blinkCur { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse, .floatCube, .orbit1, .orbit2, .shimmer, .blink { animation: none; }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <rect x="0" y="0" width="960" height="280" fill="url(#bg)"/>
+
+    <!-- Subtle tech grid -->
+    <g>
+      <line class="gridLine" x1="0" y1="56" x2="960" y2="56"/>
+      <line class="gridLine" x1="0" y1="112" x2="960" y2="112"/>
+      <line class="gridLine" x1="0" y1="168" x2="960" y2="168"/>
+      <line class="gridLine" x1="0" y1="224" x2="960" y2="224"/>
+      <line class="gridLine" x1="160" y1="0" x2="160" y2="280"/>
+      <line class="gridLine" x1="320" y1="0" x2="320" y2="280"/>
+      <line class="gridLine" x1="480" y1="0" x2="480" y2="280"/>
+      <line class="gridLine" x1="640" y1="0" x2="640" y2="280"/>
+      <line class="gridLine" x1="800" y1="0" x2="800" y2="280"/>
+    </g>
+
+    <!-- Ambient gradient orbs -->
+    <circle class="pulse" cx="790" cy="140" r="190" fill="url(#glowA)"/>
+    <circle class="pulse" cx="170" cy="240" r="150" fill="url(#glowB)"/>
+
+    <!-- Animated accent rail at top -->
+    <rect x="0" y="0" width="960" height="3" fill="rgba(124,58,237,0.18)"/>
+    <rect class="shimmer" x="0" y="0" width="260" height="3" fill="url(#accentLine)"/>
+
+    <!-- Left content -->
+    <g transform="translate(56, 48)">
+      <rect x="0" y="0" width="232" height="28" rx="14" fill="rgba(79,70,229,0.22)" stroke="rgba(124,58,237,0.55)" stroke-width="1"/>
+      <circle cx="15" cy="14" r="4" fill="#10B981">
+        <animate attributeName="opacity" values="1;0.35;1" dur="2s" repeatCount="indefinite"/>
+      </circle>
+      <text x="27" y="18" class="pillText">NEXORA ECOSYSTEM · DOCS</text>
+
+      <text x="0" y="80" class="title">Mini-App Builder's Guide</text>
+      <text x="0" y="114" class="sub">Deep manual walkthrough: craft <tspan fill="#22D3EE" font-weight="600">.nexora</tspan> packages, customize</text>
+      <text x="0" y="138" class="sub">with CSS &amp; JS, verify SHA-256, and push to <tspan fill="#C4B5FD" font-weight="600">nexora-miniapps</tspan><tspan class="blink" fill="#06B6D4">_</tspan></text>
+
+      <!-- Feature chips -->
+      <g transform="translate(0, 162)">
+        <rect x="0" y="0" width="110" height="28" rx="14" fill="rgba(15,23,42,0.85)" stroke="rgba(79,70,229,0.45)"/>
+        <text x="55" y="18" text-anchor="middle" class="chipText">manifest.json</text>
+
+        <rect x="120" y="0" width="102" height="28" rx="14" fill="rgba(15,23,42,0.85)" stroke="rgba(124,58,237,0.45)"/>
+        <text x="171" y="18" text-anchor="middle" class="chipText">CSS + JS Layer</text>
+
+        <rect x="232" y="0" width="114" height="28" rx="14" fill="rgba(15,23,42,0.85)" stroke="rgba(6,182,212,0.45)"/>
+        <text x="289" y="18" text-anchor="middle" class="chipText">SHA-256 Guard</text>
+
+        <rect x="356" y="0" width="122" height="28" rx="14" fill="rgba(15,23,42,0.85)" stroke="rgba(16,185,129,0.45)"/>
+        <text x="417" y="18" text-anchor="middle" class="chipText">GitHub Registry</text>
+      </g>
+    </g>
+
+    <!-- Right animated orbital .nexora package visual -->
+    <circle cx="790" cy="140" r="88" fill="none" stroke="rgba(124,58,237,0.32)" stroke-width="1.2" stroke-dasharray="5 6"/>
+    <circle cx="790" cy="140" r="118" fill="none" stroke="rgba(6,182,212,0.22)" stroke-width="1" stroke-dasharray="3 8"/>
+
+    <g class="orbit1">
+      <circle cx="790" cy="52" r="5" fill="#22D3EE"/>
+      <circle cx="790" cy="228" r="4" fill="#A78BFA"/>
+    </g>
+    <g class="orbit2">
+      <circle cx="908" cy="140" r="4.5" fill="#10B981"/>
+      <circle cx="672" cy="140" r="3.5" fill="#818CF8"/>
+    </g>
+
+    <g class="floatCube" transform="translate(790, 140)">
+      <!-- Isometric .nexora cube -->
+      <polygon points="0,-46 42,-22 0,2 -42,-22" fill="url(#brand)" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+      <polygon points="-42,-22 0,2 0,48 -42,24" fill="#312E81" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+      <polygon points="42,-22 0,2 0,48 42,24" fill="#1E1B4B" stroke="rgba(6,182,212,0.45)" stroke-width="1"/>
+      <rect x="-34" y="60" width="68" height="22" rx="11" fill="rgba(11,13,20,0.9)" stroke="rgba(6,182,212,0.55)" stroke-width="1"/>
+      <text x="0" y="75" text-anchor="middle" class="cubeLabel">.nexora</text>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="959" height="279" rx="23.5" fill="none" stroke="rgba(148,163,184,0.22)"/>
+</svg>

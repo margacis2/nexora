@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-label="NEXORA WebApp CSS and JS Injection Lifecycle">
+  <defs>
+    <linearGradient id="ibg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0D14"/>
+      <stop offset="100%" stop-color="#141826"/>
+    </linearGradient>
+    <style>
+      .ihdr { font: 700 12px/1 'Segoe UI', system-ui, sans-serif; fill: #94A3B8; letter-spacing: 1.1px; }
+      .ititle { font: 700 13px/1.2 'Segoe UI', system-ui, sans-serif; fill: #F8FAFC; }
+      .isub { font: 500 10.5px/1.3 'Segoe UI', ui-monospace, monospace; fill: #94A3B8; }
+      .flow { stroke-dasharray: 6 6; animation: move 1.5s linear infinite; }
+      .badge { font: 700 10px/1 'Segoe UI', system-ui, sans-serif; fill: #34D399; }
+      .badgeWarn { font: 700 10px/1 'Segoe UI', system-ui, sans-serif; fill: #FBBF24; }
+      @keyframes move { to { stroke-dashoffset: -12; } }
+      @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="220" rx="18" fill="url(#ibg)" stroke="rgba(148,163,184,0.22)"/>
+  <text x="30" y="30" class="ihdr">WEBAPP RUNTIME INJECTION LIFECYCLE (type: "webapp")</text>
+
+  <!-- Main horizontal flow arrows -->
+  <line class="flow" x1="184" y1="100" x2="226" y2="100" stroke="#7C3AED" stroke-width="2.5"/>
+  <line class="flow" x1="398" y1="100" x2="440" y2="100" stroke="#06B6D4" stroke-width="2.5"/>
+  <line class="flow" x1="612" y1="100" x2="654" y2="100" stroke="#10B981" stroke-width="2.5"/>
+
+  <!-- Box 1 -->
+  <g transform="translate(26, 56)">
+    <rect x="0" y="0" width="158" height="88" rx="14" fill="#181C2E" stroke="#4F46E5" stroke-width="1.4"/>
+    <text x="79" y="30" text-anchor="middle" class="ititle">1. HTTPS Gate</text>
+    <text x="79" y="51" text-anchor="middle" class="isub">startUrl +</text>
+    <text x="79" y="67" text-anchor="middle" class="isub">allowedHosts[]</text>
+  </g>
+
+  <!-- Box 2 -->
+  <g transform="translate(226, 56)">
+    <rect x="0" y="0" width="172" height="88" rx="14" fill="#181C2E" stroke="#7C3AED" stroke-width="1.4"/>
+    <text x="86" y="30" text-anchor="middle" class="ititle">2. Inject CSS</text>
+    <text x="86" y="51" text-anchor="middle" class="isub">#nexora-injected-css</text>
+    <text x="86" y="67" text-anchor="middle" class="isub">colorScheme + OTA</text>
+  </g>
+
+  <!-- Box 3 -->
+  <g transform="translate(440, 56)">
+    <rect x="0" y="0" width="172" height="88" rx="14" fill="#181C2E" stroke="#06B6D4" stroke-width="1.4"/>
+    <text x="86" y="30" text-anchor="middle" class="ititle">3. Inject JS Array</text>
+    <text x="86" y="51" text-anchor="middle" class="isub">chunks[0..N] in</text>
+    <text x="86" y="67" text-anchor="middle" class="isub">exact manifest order</text>
+  </g>
+
+  <!-- Box 4 -->
+  <g transform="translate(654, 56)">
+    <rect x="0" y="0" width="280" height="88" rx="14" fill="#181C2E" stroke="#10B981" stroke-width="1.4"/>
+    <text x="140" y="30" text-anchor="middle" class="ititle">4. Isolated Session Active</text>
+    <text x="140" y="51" text-anchor="middle" class="isub">ProfileStore cookies preserved</text>
+    <text x="140" y="67" text-anchor="middle" class="isub">NexoraBridge: OFF by default</text>
+  </g>
+
+  <!-- Bottom security & OTA bar -->
+  <g transform="translate(26, 162)">
+    <rect x="0" y="0" width="440" height="34" rx="10" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.38)"/>
+    <circle cx="16" cy="17" r="4" fill="#10B981">
+      <animate attributeName="r" values="3.5;5;3.5" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+    <text x="28" y="21" class="badge">SAFETY: Blocks intent://, market://, custom schemes &amp; preserves login</text>
+
+    <rect x="458" y="0" width="450" height="34" rx="10" fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.38)"/>
+    <circle cx="474" cy="17" r="4" fill="#FBBF24">
+      <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+    </circle>
+    <text x="486" y="21" class="badgeWarn">OTA CSS: Appends remote cssUrl ONLY when cssVersion &gt; installed</text>
+  </g>
+</svg>
